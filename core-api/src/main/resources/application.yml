@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: core-api
+  datasource:
+    # Usuário da aplicação: sem privilégio de dono, sujeito ao Row Level Security.
+    url: ${CORE_DB_URL:jdbc:postgresql://localhost:5432/performa_core}
+    username: ${CORE_DB_APP_USER:performa_app}
+    password: ${CORE_DB_APP_PASSWORD:performa_app}
+  flyway:
+    # Migrações rodam com o dono do banco.
+    url: ${CORE_DB_URL:jdbc:postgresql://localhost:5432/performa_core}
+    user: ${CORE_DB_OWNER_USER:performa_core}
+    password: ${CORE_DB_OWNER_PASSWORD:performa_core}
+    placeholders:
+      appUser: ${CORE_DB_APP_USER:performa_app}
+      appPassword: ${CORE_DB_APP_PASSWORD:performa_app}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # O "iss" do token é o endereço público; as chaves vêm pela rede interna (no Compose, auth-server:9000).
+          issuer-uri: ${AUTH_ISSUER:http://localhost:9000}
+          jwk-set-uri: ${AUTH_JWKS_URI:${AUTH_ISSUER:http://localhost:9000}/oauth2/jwks}
+  modulith:
+    events:
+      jdbc:
+        # A tabela event_publication vem do Flyway (V2), não da inicialização automática.
+        schema-initialization:
+          enabled: false
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith
+  endpoint:
+    health:
+      probes:
+        enabled: true

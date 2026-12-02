@@ -1,0 +1,6 @@
+**/target
+web
+docs
+deploy
+.git
+.github

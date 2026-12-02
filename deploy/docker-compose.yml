@@ -1,0 +1,157 @@
+# Ambiente local completo. Uso: cd deploy && cp .env.example .env && docker compose up --build
+#
+#   Service Manager  http://localhost:8081   (time Performa)
+#   Smart Cloud      http://localhost:8082   (clientes)
+#   Auth Server      http://localhost:9000
+#
+# Armazenamento S3 (MinIO local, S3 na AWS) entra junto com o gerador de PDF dos contratos.
+#
+# O mesmo arquivo serve de base para a VPS: lá, os endereços públicos viram
+# manager./smartcloud./auth.performacloud.com.br atrás do Cloudflare Tunnel e BFF_COOKIE_SECURE=true.
+
+name: performa
+
+x-java-health: &java-health
+  interval: 10s
+  start_period: 40s
+  retries: 12
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?defina no .env}
+      CORE_DB_OWNER_PASSWORD: ${CORE_DB_OWNER_PASSWORD:?defina no .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./postgres:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  auth-server:
+    build:
+      context: ..
+      args: { MODULE: auth-server }
+    restart: unless-stopped
+    environment:
+      AUTH_DB_URL: jdbc:postgresql://postgres:5432/performa_auth
+      AUTH_DB_USER: performa_auth
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      AUTH_ISSUER: http://localhost:9000
+      AUTH_JWK_KEY_ID: ${AUTH_JWK_KEY_ID:-}
+      AUTH_JWK_PRIVATE_KEY_PEM: ${AUTH_JWK_PRIVATE_KEY_PEM:-}
+      SERVICE_MANAGER_URL: http://localhost:8081
+      SMART_CLOUD_URL: http://localhost:8082
+      SERVICE_MANAGER_CLIENT_SECRET: ${SERVICE_MANAGER_CLIENT_SECRET:?defina no .env}
+      SMART_CLOUD_CLIENT_SECRET: ${SMART_CLOUD_CLIENT_SECRET:?defina no .env}
+      PERFORMA_ADMIN_EMAIL: ${PERFORMA_ADMIN_EMAIL:-}
+      PERFORMA_ADMIN_PASSWORD: ${PERFORMA_ADMIN_PASSWORD:-}
+      PERFORMA_ADMIN_NAME: ${PERFORMA_ADMIN_NAME:-Administrador Performa}
+    ports:
+      - "127.0.0.1:9000:9000"
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9000/actuator/health/readiness || exit 1"]
+
+  core-api:
+    build:
+      context: ..
+      args: { MODULE: core-api }
+    restart: unless-stopped
+    environment:
+      PORT: 8080
+      CORE_DB_URL: jdbc:postgresql://postgres:5432/performa_core
+      CORE_DB_OWNER_USER: performa_core
+      CORE_DB_OWNER_PASSWORD: ${CORE_DB_OWNER_PASSWORD}
+      CORE_DB_APP_USER: performa_app
+      CORE_DB_APP_PASSWORD: ${CORE_DB_APP_PASSWORD:?defina no .env}
+      # O "iss" dos tokens é o endereço público; as chaves vêm pela rede interna.
+      AUTH_ISSUER: http://localhost:9000
+      AUTH_JWKS_URI: http://auth-server:9000/oauth2/jwks
+    depends_on:
+      postgres: { condition: service_healthy }
+      auth-server: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness || exit 1"]
+
+  web-service-manager:
+    build:
+      context: ../web
+      args: { APP: service-manager }
+    restart: unless-stopped
+
+  web-smart-cloud:
+    build:
+      context: ../web
+      args: { APP: smart-cloud }
+    restart: unless-stopped
+
+  bff-service-manager:
+    build:
+      context: ..
+      args: { MODULE: bff }
+    restart: unless-stopped
+    environment: &bff-env
+      PORT: 8081
+      BFF_NAME: service-manager-bff
+      BFF_CLIENT_ID: service-manager-bff
+      BFF_CLIENT_SECRET: ${SERVICE_MANAGER_CLIENT_SECRET}
+      # Cookies ignoram a porta: em localhost, cada face precisa de um nome de cookie próprio.
+      BFF_COOKIE_NAME: SM_SESSION
+      BFF_COOKIE_SECURE: "false"
+      REDIS_HOST: redis
+      AUTH_PUBLIC_URL: http://localhost:9000
+      AUTH_INTERNAL_URL: http://auth-server:9000
+      CORE_API_URL: http://core-api:8080
+      WEB_URL: http://web-service-manager:8080
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      redis: { condition: service_healthy }
+      core-api: { condition: service_healthy }
+      web-service-manager: { condition: service_started }
+
+  bff-smart-cloud:
+    build:
+      context: ..
+      args: { MODULE: bff }
+    restart: unless-stopped
+    environment:
+      <<: *bff-env
+      PORT: 8082
+      BFF_NAME: smart-cloud-bff
+      BFF_CLIENT_ID: smart-cloud-bff
+      BFF_CLIENT_SECRET: ${SMART_CLOUD_CLIENT_SECRET}
+      BFF_COOKIE_NAME: SC_SESSION
+      WEB_URL: http://web-smart-cloud:8080
+    ports:
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      redis: { condition: service_healthy }
+      core-api: { condition: service_healthy }
+      web-smart-cloud: { condition: service_started }
+
+volumes:
+  postgres:
+  redis:

@@ -1,0 +1,34 @@
+@use 'tokens';
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg-alt);
+  color: var(--ink);
+  font: 16px/1.5 var(--font);
+}
+
+h1 { margin: 0 0 16px; font-size: 1.5rem; }
+
+:focus-visible { outline: 3px solid var(--brand-dark); outline-offset: 2px; }
+
+.cartao { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+
+.botao {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px;
+  border: 0; border-radius: 999px; background: var(--brand-dark); color: #fff;
+  font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.botao:hover { background: #a93a19; }
+.botao:disabled { opacity: .6; cursor: not-allowed; }
+
+.alerta { padding: 12px; border-radius: 10px; background: var(--perigo-bg); color: var(--perigo); }
+
+label { display: block; margin: 16px 0 6px; font-weight: 600; }
+input, select {
+  width: 100%; min-height: 44px; padding: 10px 12px; font: inherit;
+  border: 1px solid var(--ink-2); border-radius: 10px; background: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

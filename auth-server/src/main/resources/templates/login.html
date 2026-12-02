@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar | Performa</title>
+  <link rel="stylesheet" th:href="@{/css/login.css}">
+</head>
+<body>
+<main class="card" aria-labelledby="titulo">
+  <p class="marca">Performa</p>
+  <h1 id="titulo">Entrar</h1>
+
+  <div class="alerta" role="alert" th:if="${param.error}">
+    E-mail ou senha incorretos. Confira e tente de novo.
+  </div>
+  <div class="aviso" role="status" th:if="${param.logout}">
+    Você saiu com segurança.
+  </div>
+
+  <form th:action="@{/login}" method="post" novalidate>
+    <label for="email">E-mail</label>
+    <input id="email" name="email" type="email" autocomplete="username" required autofocus>
+
+    <label for="senha">Senha</label>
+    <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+
+    <button type="submit">Entrar</button>
+  </form>
+
+  <p class="rodape">Ambiente protegido. Seus dados ficam no Brasil e o acesso é registrado.</p>
+</main>
+</body>
+</html>
