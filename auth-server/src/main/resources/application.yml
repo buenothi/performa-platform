@@ -1,0 +1,59 @@
+spring:
+  application:
+    name: auth-server
+  datasource:
+    url: ${AUTH_DB_URL:jdbc:postgresql://localhost:5432/performa_auth}
+    username: ${AUTH_DB_USER:performa_auth}
+    password: ${AUTH_DB_PASSWORD:performa_auth}
+  flyway:
+    locations: classpath:db/migration
+  thymeleaf:
+    cache: true
+
+server:
+  port: ${PORT:9000}
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+performa:
+  auth:
+    issuer: ${AUTH_ISSUER:http://localhost:9000}
+    jwk:
+      key-id: ${AUTH_JWK_KEY_ID:}
+      private-key-pem: ${AUTH_JWK_PRIVATE_KEY_PEM:}
+    bootstrap:
+      admin-email: ${PERFORMA_ADMIN_EMAIL:}
+      admin-password: ${PERFORMA_ADMIN_PASSWORD:}
+      admin-name: ${PERFORMA_ADMIN_NAME:Administrador Performa}
+    clients:
+      - client-id: service-manager-bff
+        name: Performa Service Manager
+        secret: ${SERVICE_MANAGER_CLIENT_SECRET:}
+        tenant-type: OPERADOR
+        redirect-uris:
+          - ${SERVICE_MANAGER_URL:http://localhost:8081}/login/oauth2/code/performa
+        post-logout-redirect-uris:
+          - ${SERVICE_MANAGER_URL:http://localhost:8081}/
+        refresh-token-ttl: 12h
+      - client-id: smart-cloud-bff
+        name: Performa Smart Cloud
+        secret: ${SMART_CLOUD_CLIENT_SECRET:}
+        tenant-type: CLIENTE
+        redirect-uris:
+          - ${SMART_CLOUD_URL:http://localhost:8082}/login/oauth2/code/performa
+        post-logout-redirect-uris:
+          - ${SMART_CLOUD_URL:http://localhost:8082}/
+        refresh-token-ttl: 30d
+
+logging:
+  level:
+    org.springframework.security: INFO

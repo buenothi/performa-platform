@@ -1,0 +1,275 @@
+openapi: 3.1.0
+info:
+  title: Performa Platform · Core API
+  version: 0.1.0
+  description: |
+    API do núcleo da plataforma (Performa Service Manager e Performa Smart Cloud).
+    Contract-first (ADR-0009): mude este arquivo antes do código.
+
+    O navegador nunca chama esta API direto: o BFF de cada face repassa `/api/**` com o
+    access token do usuário (ADR-0002). O token traz `tid`, `tenant_type` e `roles`, e o
+    Postgres isola os dados por tenant com RLS (ADR-0005).
+
+    Erros seguem Problem Details (RFC 9457). Escritas sobre um recurso existente exigem
+    `If-Match` com o `ETag` recebido (concorrência otimista).
+servers:
+  - url: http://localhost:8080
+    description: Core API local (direto, com Bearer)
+  - url: http://localhost:8081
+    description: Via BFF do Service Manager (com cookie de sessão)
+security:
+  - bearer: []
+tags:
+  - name: Sessão
+  - name: Empresas
+    description: Cadastro de empresas clientes (time Performa).
+  - name: Minha empresa
+    description: A empresa do usuário logado (clientes).
+paths:
+  /api/v1/me:
+    get:
+      tags: [Sessão]
+      operationId: me
+      summary: Quem está logado, em qual tenant e com quais permissões
+      responses:
+        '200':
+          description: Usuário da sessão
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+  /api/v1/empresas:
+    get:
+      tags: [Empresas]
+      operationId: listarEmpresas
+      summary: Lista empresas
+      description: Exige `clientes:ler`. Operadores veem todas; clientes não têm essa permissão.
+      parameters:
+        - name: estagio
+          in: query
+          schema: { $ref: '#/components/schemas/Estagio' }
+        - name: limite
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Empresas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Empresa' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Empresas]
+      operationId: criarEmpresa
+      summary: Cadastra uma empresa
+      description: Exige `clientes:criar`. Publica o evento `EmpresaCriada`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovaEmpresa' }
+      responses:
+        '201':
+          description: Criada
+          headers:
+            Location: { schema: { type: string } }
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Empresa' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409':
+          description: Já existe empresa com esse documento
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/empresas/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Empresas]
+      operationId: buscarEmpresa
+      summary: Busca uma empresa
+      responses:
+        '200':
+          description: Empresa
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Empresa' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Empresas]
+      operationId: atualizarEmpresa
+      summary: Atualiza os dados cadastrais
+      description: Exige `clientes:editar`. O documento não muda depois do cadastro.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: ETag recebido na última leitura.
+          schema: { type: string, examples: ['"0"'] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AtualizacaoEmpresa' }
+      responses:
+        '200':
+          description: Atualizada
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Empresa' }
+        '400':
+          description: Dados inválidos, ou If-Match ausente ou malformado
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '412':
+          description: Alguém alterou a empresa depois da sua leitura
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/minha-empresa:
+    get:
+      tags: [Minha empresa]
+      operationId: minhaEmpresa
+      summary: A empresa do tenant do usuário
+      description: Exige `minha-empresa:ler`. Só faz sentido para usuários de tenant CLIENTE.
+      responses:
+        '200':
+          description: Empresa
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Empresa' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token emitido pelo Auth Server (issuer único, ADR-0003).
+  headers:
+    ETag:
+      description: Versão do recurso, para usar no If-Match.
+      schema: { type: string, examples: ['"3"'] }
+  responses:
+    NaoAutenticado:
+      description: Sem token válido
+    SemPermissao:
+      description: O usuário não tem a permissão exigida
+    NaoEncontrado:
+      description: Recurso não existe ou não pertence ao tenant
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    Invalido:
+      description: Dados inválidos (por exemplo, CNPJ ou CPF com dígito errado)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+  schemas:
+    TipoTenant:
+      type: string
+      enum: [OPERADOR, CLIENTE]
+    TipoPessoa:
+      type: string
+      enum: [PJ, PF]
+    Segmento:
+      type: string
+      enum: [ADVOCACIA, CLINICA, CORRETORA, OUTRO]
+    Estagio:
+      type: string
+      enum: [LEAD, DIAGNOSTICO, PROPOSTA, ONBOARDING, ATIVO, SUSPENSO, ENCERRADO]
+    Me:
+      type: object
+      required: [usuarioId, tenantId, tenantType, papeis, permissoes]
+      properties:
+        usuarioId: { type: string, format: uuid }
+        tenantId: { type: string, format: uuid }
+        tenantType: { $ref: '#/components/schemas/TipoTenant' }
+        papeis:
+          type: array
+          items: { type: string }
+          examples: [[PERFORMA_ADMIN]]
+        permissoes:
+          type: array
+          items: { type: string }
+          examples: [['clientes:ler', 'clientes:criar']]
+    NovaEmpresa:
+      type: object
+      required: [documento, razaoSocial]
+      properties:
+        documento:
+          type: string
+          description: CNPJ (PJ) ou CPF (PF), com ou sem pontuação.
+          examples: ['11.222.333/0001-81']
+        razaoSocial: { type: string, maxLength: 200 }
+        nomeFantasia: { type: [string, 'null'], maxLength: 200 }
+        segmento:
+          oneOf:
+            - $ref: '#/components/schemas/Segmento'
+            - type: 'null'
+        qtdUsuarios: { type: [integer, 'null'], minimum: 0 }
+    AtualizacaoEmpresa:
+      type: object
+      required: [razaoSocial]
+      properties:
+        razaoSocial: { type: string, maxLength: 200 }
+        nomeFantasia: { type: [string, 'null'], maxLength: 200 }
+        segmento:
+          oneOf:
+            - $ref: '#/components/schemas/Segmento'
+            - type: 'null'
+        qtdUsuarios: { type: [integer, 'null'], minimum: 0 }
+    Empresa:
+      type: object
+      required: [id, tipoPessoa, documento, razaoSocial, estagio, criadoEm, atualizadoEm, versao]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Também é o tenant_id do cliente.
+        tipoPessoa: { $ref: '#/components/schemas/TipoPessoa' }
+        documento: { type: string, description: Só dígitos. }
+        razaoSocial: { type: string }
+        nomeFantasia: { type: [string, 'null'] }
+        segmento:
+          oneOf:
+            - $ref: '#/components/schemas/Segmento'
+            - type: 'null'
+        qtdUsuarios: { type: [integer, 'null'] }
+        estagio: { $ref: '#/components/schemas/Estagio' }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+        versao: { type: integer, format: int64 }
+    Problema:
+      type: object
+      description: Problem Details (RFC 9457)
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }

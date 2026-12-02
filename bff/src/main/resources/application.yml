@@ -1,0 +1,71 @@
+spring:
+  application:
+    name: ${BFF_NAME:service-manager-bff}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  session:
+    timeout: ${BFF_SESSION_TIMEOUT:12h}
+    redis:
+      namespace: ${BFF_NAME:service-manager-bff}
+  security:
+    oauth2:
+      client:
+        registration:
+          performa:
+            provider: performa
+            client-id: ${BFF_CLIENT_ID:service-manager-bff}
+            client-secret: ${BFF_CLIENT_SECRET:}
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope: openid,profile,email
+        provider:
+          performa:
+            # O navegador vai ao endereço público; o BFF fala com o Auth Server pela rede interna.
+            authorization-uri: ${AUTH_PUBLIC_URL:http://localhost:9000}/oauth2/authorize
+            token-uri: ${AUTH_INTERNAL_URL:http://localhost:9000}/oauth2/token
+            jwk-set-uri: ${AUTH_INTERNAL_URL:http://localhost:9000}/oauth2/jwks
+            user-info-uri: ${AUTH_INTERNAL_URL:http://localhost:9000}/userinfo
+            user-name-attribute: sub
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: core-api
+              uri: ${CORE_API_URL:http://localhost:8080}
+              predicates:
+                - Path=/api/**
+              filters:
+                - TokenRelay=
+            # A rota do app Angular (todo o resto) fica em RotaWebConfig.
+
+performa:
+  bff:
+    # End-session do OIDC no Auth Server (endereço público, o navegador navega até ele).
+    end-session-uri: ${AUTH_PUBLIC_URL:http://localhost:9000}/connect/logout
+    # App Angular desta face (nginx no Compose, ng serve em desenvolvimento).
+    web-url: ${WEB_URL:http://localhost:4200}
+
+server:
+  port: ${PORT:8081}
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        # Nome distinto por face: cookies ignoram a porta, e em localhost as duas faces dividiriam o cookie.
+        name: ${BFF_COOKIE_NAME:PERFORMA_SESSION}
+        http-only: true
+        same-site: lax
+        secure: ${BFF_COOKIE_SECURE:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
