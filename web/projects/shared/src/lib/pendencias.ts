@@ -9,6 +9,8 @@ export interface Pendencia {
   ok: boolean;
   /** Onde se resolve: dados da empresa ou contatos. */
   onde: 'empresa' | 'contatos';
+  /** Id do campo no formulário da empresa, para o link levar direto a ele. */
+  campo?: string;
 }
 
 /**
@@ -22,9 +24,11 @@ export function pendenciasDoCadastro(empresa: Empresa, contatos: Contato[]): Pen
     {
       id: 'sede',
       rotulo: 'Endereço da sede',
-      acao: sede && !sede.codigoIbge ? 'Busque o CEP para trazer o código IBGE' : 'Informe o endereço da sede',
+      // O código IBGE vem da busca do CEP; para quem preenche, a ação é só confirmar o CEP.
+      acao: sede && !sede.codigoIbge ? 'Confirme o CEP da sede' : 'Informe o endereço da sede',
       ok: !!sede?.codigoIbge,
       onde: 'empresa',
+      campo: 'sede-cep',
     },
     {
       id: 'usuarios',
@@ -32,6 +36,7 @@ export function pendenciasDoCadastro(empresa: Empresa, contatos: Contato[]): Pen
       acao: 'Informe quantas pessoas vão usar',
       ok: (empresa.qtdUsuarios ?? 0) > 0,
       onde: 'empresa',
+      campo: 'qtd-usuarios',
     },
     { id: 'focal', rotulo: 'Ponto focal', acao: 'Marque um contato como ponto focal', ok: tem('FOCAL'), onde: 'contatos' },
     {

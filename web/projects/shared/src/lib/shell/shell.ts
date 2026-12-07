@@ -101,6 +101,8 @@ export interface ItemMenu {
       .topo nav { order: 3; flex-basis: 100%; }
     }
     .topo nav a.ativo { background: var(--bg-alt); }
+    /* Smart Cloud: alvos de toque de 44 px no menu e no Sair. */
+    .topo nav a, .topo > button { min-height: 44px; }
     main { max-width: 1200px; margin: 0 auto; padding: 24px; }
     main.estreito { max-width: 880px; padding: 16px; }
     main:focus { outline: none; }

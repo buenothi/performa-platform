@@ -75,6 +75,7 @@ export class FichaEmpresa implements OnInit {
     return e ? pendenciasDoCadastro(e, this.contatos()) : [];
   });
   protected readonly faltam = computed(() => this.pendencias().filter((p) => !p.ok).length);
+  protected readonly proxima = computed(() => this.pendencias().find((p) => !p.ok) ?? null);
   protected readonly posicaoNoCiclo = computed(() => this.ciclo.indexOf(this.empresa()?.estagio ?? 'LEAD'));
   protected readonly sede = computed(() => this.empresa()?.enderecos.find((e) => e.tipo === 'SEDE') ?? null);
   protected readonly cobranca = computed(() => this.empresa()?.enderecos.find((e) => e.tipo === 'COBRANCA') ?? null);

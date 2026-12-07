@@ -31,14 +31,22 @@ import { forkJoin } from 'rxjs';
 
           @if (abertas().length) {
             <ul class="cartoes">
-              @for (p of abertas(); track p.id) {
-                <li class="cartao">
+              <!-- Um botão principal só: a próxima pendência. As outras ficam com botão de contorno. -->
+              @for (p of abertas(); track p.id; let primeira = $first) {
+                <li class="cartao" [class.proxima]="primeira">
+                  @if (primeira) { <p class="etiqueta">Próximo passo</p> }
                   <h3>{{ p.rotulo }}</h3>
                   <p>{{ p.acao }}.</p>
                   @if (podeEditar()) {
-                    <a mat-flat-button [routerLink]="p.onde === 'empresa' ? '/empresa' : '/contatos'">
-                      {{ p.onde === 'empresa' ? 'Completar dados' : 'Ir para contatos' }}
-                    </a>
+                    @if (primeira) {
+                      <a mat-flat-button [routerLink]="p.onde === 'empresa' ? '/empresa' : '/contatos'" [fragment]="p.campo">
+                        {{ p.onde === 'empresa' ? 'Completar agora' : 'Ir para contatos' }}
+                      </a>
+                    } @else {
+                      <a mat-stroked-button [routerLink]="p.onde === 'empresa' ? '/empresa' : '/contatos'" [fragment]="p.campo">
+                        {{ p.onde === 'empresa' ? 'Completar' : 'Ir para contatos' }}
+                      </a>
+                    }
                   }
                 </li>
               }
@@ -68,6 +76,8 @@ import { forkJoin } from 'rxjs';
     .cartao p { margin: 0 0 12px; color: var(--ink-2); }
     .cartao a { width: 100%; min-height: 44px; }
     .pronto { border-color: var(--ok); }
+    .proxima { border-color: var(--brand-dark); }
+    .etiqueta { margin: 0 0 4px !important; font-size: .8125rem; font-weight: 700; color: var(--brand-dark) !important; text-transform: uppercase; letter-spacing: .04em; }
     .nota { color: var(--ink-2); }
     @media (min-width: 600px) { .cartao a { width: auto; } }
   `,

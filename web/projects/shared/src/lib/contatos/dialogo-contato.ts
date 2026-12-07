@@ -54,6 +54,12 @@ function telefone(c: AbstractControl): ValidationErrors | null {
           <mat-label>Cargo</mat-label>
           <input matInput formControlName="cargo" autocomplete="organization-title" />
         </mat-form-field>
+        <fieldset formGroupName="papeis">
+          <legend>Papéis</legend>
+          @for (p of papeis; track p[0]) {
+            <mat-checkbox [formControlName]="p[0]">{{ p[1] }}</mat-checkbox>
+          }
+        </fieldset>
         <mat-form-field>
           <mat-label>E-mail</mat-label>
           <input matInput type="email" formControlName="email" autocomplete="email" />
@@ -81,12 +87,6 @@ function telefone(c: AbstractControl): ValidationErrors | null {
           <mat-error>CPF inválido.</mat-error>
         </mat-form-field>
 
-        <fieldset formGroupName="papeis">
-          <legend>Papéis</legend>
-          @for (p of papeis; track p[0]) {
-            <mat-checkbox [formControlName]="p[0]">{{ p[1] }}</mat-checkbox>
-          }
-        </fieldset>
         <mat-checkbox formControlName="consentimentoComunicacao">
           Aceita receber comunicações da Performa por e-mail e WhatsApp
         </mat-checkbox>
@@ -98,6 +98,8 @@ function telefone(c: AbstractControl): ValidationErrors | null {
     </form>
   `,
   styles: `
+    :host { display: flex; flex-direction: column; height: 100%; }
+    form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     mat-dialog-content { display: flex; flex-direction: column; gap: 12px; padding-top: 8px !important; }
     mat-form-field { width: 100%; }
     .dupla { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
