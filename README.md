@@ -13,9 +13,9 @@ UX e ADRs) está no [documento de projeto](https://claude.ai/artifact/U7kXLdQ5qx
 | Pasta | O que é | Porta local |
 |---|---|---|
 | [`auth-server/`](auth-server/) | Spring Authorization Server: login, clientes OAuth, tokens com `tid`, `tenant_type` e `roles` | 9000 |
-| [`core-api/`](core-api/) | Monólito modular (Spring Modulith): clientes, auditoria e os próximos módulos. Postgres com RLS por tenant | 8080 |
+| [`core-api/`](core-api/) | Monólito modular (Spring Modulith): clientes, contatos, auditoria e os próximos módulos. Postgres com RLS por tenant | 8080 |
 | [`bff/`](bff/) | Spring Cloud Gateway por face: faz o login, guarda os tokens na sessão (Redis) e repassa `/api/**` | 8081 e 8082 |
-| [`web/`](web/) | Workspace Angular com `service-manager`, `smart-cloud` e a biblioteca `shared` | 4200 e 4201 |
+| [`web/`](web/) | Workspace Angular (Angular Material com a marca Performa) com `service-manager`, `smart-cloud` e a biblioteca `shared` | 4200 e 4201 |
 | [`docs/`](docs/) | ADRs e o contrato OpenAPI (contract-first) | |
 | [`deploy/`](deploy/) | Docker Compose do ambiente completo | |
 
@@ -46,7 +46,21 @@ docker compose up --build
 - Auth Server: http://localhost:9000
 
 O primeiro administrador da Performa é criado no primeiro start, só se ainda não existir nenhum. Usuários de
-clientes ainda não têm tela de convite; isso vem no próximo módulo.
+clientes ainda não têm tela de convite; até ela chegar, crie um para testar o Smart Cloud com
+`./scripts/usuario-cliente-de-teste.sh <id-da-empresa> <email> <senha>` (o id está na URL da ficha da empresa).
+
+## O que já funciona
+
+| Face | Tela | O que faz |
+|---|---|---|
+| Service Manager | Empresas | Lista com busca por nome ou CNPJ/CPF e filtro por estágio |
+| Service Manager | Nova empresa | Digita o CNPJ, busca os dados na Receita (BrasilAPI) e completa a ficha |
+| Service Manager | Ficha da empresa | Estágio no ciclo de vida, pendências "Antes do contrato", abas Resumo, Contatos, Faturamento, Contratos e Histórico |
+| Service Manager | Editar cadastro | Inscrições, porte, origem, endereços da sede e de cobrança (o CEP traz o código IBGE) |
+| Smart Cloud | Início | Progresso do cadastro e um cartão por pendência, pensado para o celular |
+| Smart Cloud | Minha empresa e Contatos | O cliente completa a própria ficha e cadastra os contatos |
+
+Faturamento e Contratos aparecem na ficha como abas vazias até os módulos chegarem.
 
 ## Desenvolver
 
@@ -56,6 +70,10 @@ Requer Java 21, Maven 3.9, Node 22 e Docker (os testes de integração usam Test
 mvn verify                       # testes unitários e de integração de todos os serviços
 cd web && npm ci && npm test     # testes do Angular
 ```
+
+Sem Docker, os testes de integração do Core API rodam contra um Postgres local vazio:
+`TEST_PG_URL=jdbc:postgresql://localhost:5432/core_test mvn -pl core-api verify` (usuário `TEST_PG_USER`,
+padrão `postgres`, e senha `TEST_PG_PASSWORD`).
 
 Para rodar um serviço fora do Docker, suba só a infraestrutura (`docker compose up postgres redis` em
 `deploy/`) e rode `mvn -pl <serviço> spring-boot:run`, passando as senhas do `.env` como variáveis de

@@ -1,0 +1,166 @@
+@if (empresa(); as e) {
+  <nav class="trilha" aria-label="Você está em"><a routerLink="/empresas">Empresas</a> / {{ e.razaoSocial }}</nav>
+
+  <header class="topo">
+    <div class="titulo">
+      <h1>{{ e.razaoSocial }}</h1>
+      <span class="badge destaque">{{ estagios[e.estagio] }}</span>
+    </div>
+    <div class="acoes">
+      @if (sessao.pode('clientes:editar')) {
+        <a mat-stroked-button [routerLink]="['/empresas', e.id, 'editar']">Editar cadastro</a>
+      }
+      <span matTooltip="Chega com o módulo de contratos" tabindex="0" aria-describedby="cta-ajuda">
+        <button mat-flat-button type="button" disabled>Novo contrato</button>
+      </span>
+      <span id="cta-ajuda" class="sr">O botão Novo contrato chega com o módulo de contratos.</span>
+    </div>
+  </header>
+
+  <section class="ciclo" aria-label="Ciclo de vida">
+    <ol>
+      @for (etapa of ciclo; track etapa; let i = $index) {
+        <li [class.feita]="i < posicaoNoCiclo()" [class.atual]="etapa === e.estagio"
+            [attr.aria-current]="etapa === e.estagio ? 'step' : null">
+          <span class="ponto" aria-hidden="true"></span>
+          <span class="rotulo">{{ estagios[etapa] }}</span>
+        </li>
+      }
+    </ol>
+    @if (e.estagio === 'SUSPENSO' || e.estagio === 'ENCERRADO') {
+      <p class="desvio"><span class="badge alerta-leve">{{ estagios[e.estagio] }}</span> fora do ciclo normal</p>
+    }
+    @if (sessao.pode('clientes:editar')) {
+      <button mat-button type="button" [matMenuTriggerFor]="menuEstagio" [disabled]="mudandoEstagio()">
+        {{ mudandoEstagio() ? 'Mudando…' : 'Mudar estágio' }}
+      </button>
+      <mat-menu #menuEstagio="matMenu">
+        @for (s of todosEstagios; track s[0]) {
+          <button mat-menu-item type="button" (click)="mudarEstagio(s[0])" [disabled]="s[0] === e.estagio">{{ s[1] }}</button>
+        }
+      </mat-menu>
+    }
+  </section>
+
+  <mat-tab-group [selectedIndex]="aba()" (selectedIndexChange)="trocarAba($event)" animationDuration="0ms" mat-stretch-tabs="false">
+    <mat-tab label="Resumo">
+      <div class="resumo">
+        <section class="cartao" aria-labelledby="t-cadastro">
+          <h2 id="t-cadastro">Dados cadastrais</h2>
+          <dl>
+            <dt>{{ e.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF' }}</dt><dd class="mono">{{ doc(e.documento) }}</dd>
+            @if (e.nomeFantasia) { <dt>Nome fantasia</dt><dd>{{ e.nomeFantasia }}</dd> }
+            <dt>Segmento</dt><dd>{{ e.segmento ? segmentos[e.segmento] : 'Não informado' }}</dd>
+            <dt>Porte</dt><dd>{{ e.porte ? portes[e.porte] : 'Não informado' }}</dd>
+            <dt>Usuários</dt><dd>{{ e.qtdUsuarios ?? 'Não informado' }}</dd>
+            @if (e.inscricaoEstadual) { <dt>Inscr. estadual</dt><dd>{{ e.inscricaoEstadual }}</dd> }
+            @if (e.inscricaoMunicipal) { <dt>Inscr. municipal</dt><dd>{{ e.inscricaoMunicipal }}</dd> }
+            <dt>Origem</dt><dd>{{ e.origem ? origens[e.origem] : 'Não informada' }}</dd>
+          </dl>
+        </section>
+
+        <section class="cartao" aria-labelledby="t-contatos">
+          <h2 id="t-contatos">Contatos ({{ contatos().length }})</h2>
+          @if (contatos().length) {
+            <ul class="simples">
+              @for (c of contatos().slice(0, 4); track c.id) {
+                <li><strong>{{ c.nome }}</strong>: {{ papeisDe(c) }}</li>
+              }
+            </ul>
+          } @else {
+            <p class="mudo">Nenhum contato ainda.</p>
+          }
+          <button mat-button type="button" (click)="irPara('contatos')">Ver contatos</button>
+        </section>
+
+        <section class="cartao pendencias" [class.tudo-ok]="faltam() === 0" aria-labelledby="t-pendencias">
+          <h2 id="t-pendencias">Antes do contrato</h2>
+          <p class="mudo">{{ faltam() === 0 ? 'Cadastro pronto para o contrato.' : (faltam() === 1 ? 'Falta 1 item.' : 'Faltam ' + faltam() + ' itens.') }}</p>
+          <ul class="simples">
+            @for (p of pendencias(); track p.id) {
+              <li [class.ok]="p.ok">
+                <span class="marca" aria-hidden="true">{{ p.ok ? '✓' : '!' }}</span>
+                <span>
+                  <strong>{{ p.rotulo }}</strong>
+                  <span class="sr">{{ p.ok ? ': ok' : ': pendente' }}</span>
+                  @if (!p.ok) {
+                    <br />
+                    @if (p.onde === 'contatos') {
+                      <button class="link" type="button" (click)="irPara('contatos')">{{ p.acao }}</button>
+                    } @else {
+                      <a class="link" [routerLink]="['/empresas', e.id, 'editar']">{{ p.acao }}</a>
+                    }
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+          <p class="mudo nota">Faturamento entra aqui quando o módulo chegar.</p>
+        </section>
+
+        <section class="cartao largo" aria-labelledby="t-enderecos">
+          <h2 id="t-enderecos">Endereços</h2>
+          @if (sede() || cobranca()) {
+            <div class="enderecos">
+              @for (end of [sede(), cobranca()]; track $index) {
+                @if (end) {
+                  <address>
+                    <strong>{{ end.tipo === 'SEDE' ? 'Sede' : 'Cobrança' }}</strong><br />
+                    {{ end.logradouro }}, {{ end.numero }}@if (end.complemento) {, {{ end.complemento }}}<br />
+                    @if (end.bairro) {{{ end.bairro }}, }{{ end.municipio }}/{{ end.uf }} · CEP {{ cep(end.cep) }}
+                  </address>
+                }
+              }
+            </div>
+          } @else {
+            <p class="mudo">Nenhum endereço cadastrado.</p>
+          }
+        </section>
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Contatos">
+      <div class="aba">
+        @if (sessao.pode('contatos:editar') && contatos().length) {
+          <div class="barra-aba"><button mat-flat-button type="button" (click)="novoContato()">Novo contato</button></div>
+        }
+        <pf-lista-contatos [contatos]="contatos()" [podeEditar]="sessao.pode('contatos:editar')"
+                           (novo)="novoContato()" (editar)="editarContato($event)" (remover)="removerContato($event)" />
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Faturamento">
+      <div class="aba"><p class="vazio">O perfil de cobrança chega com o módulo de faturamento.</p></div>
+    </mat-tab>
+
+    <mat-tab label="Contratos">
+      <div class="aba"><p class="vazio">Propostas e contratos chegam com o módulo de contratos.</p></div>
+    </mat-tab>
+
+    <mat-tab label="Histórico">
+      <div class="aba">
+        @if (historico(); as h) {
+          @if (h.length) {
+            <ol class="linha-do-tempo">
+              @for (ev of h; track $index) {
+                <li>
+                  <time [attr.datetime]="ev.em">{{ ev.em | date: 'dd/MM/yyyy HH:mm' }}</time>
+                  <span>{{ texto(ev) }} <span class="mudo">{{ autor(ev, sessao.me()?.usuarioId) }}</span></span>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="vazio">Nada registrado ainda.</p>
+          }
+        } @else {
+          <div class="esqueleto" aria-busy="true" aria-label="Carregando histórico"></div>
+        }
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+} @else if (erro()) {
+  <p class="alerta" role="alert">{{ erro() }}</p>
+  <a routerLink="/empresas">Voltar para empresas</a>
+} @else {
+  <div class="esqueleto" aria-busy="true" aria-label="Carregando a ficha"></div>
+}

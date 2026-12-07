@@ -1,24 +1,62 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
-import { Sessao, formatarDocumento } from '@performa/shared';
-import { ESTAGIOS, Empresa, EmpresasApi, SEGMENTOS } from './empresas-api';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatTableModule } from '@angular/material/table';
+import { Router, RouterLink } from '@angular/router';
+import {
+  ESTAGIOS,
+  Empresa,
+  EmpresasApi,
+  Estagio,
+  SEGMENTOS,
+  Sessao,
+  formatarDocumento,
+  opcoes,
+} from '@performa/shared';
+import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, startWith, switchMap, tap } from 'rxjs';
 
 @Component({
   selector: 'app-lista-empresas',
-  imports: [RouterLink, DatePipe],
+  imports: [
+    DatePipe,
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatChipsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatTableModule,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cabecalho">
       <h1>Empresas</h1>
       @if (sessao.pode('clientes:criar')) {
-        <a class="botao" routerLink="/empresas/nova">Nova empresa</a>
+        <a mat-flat-button routerLink="/empresas/nova">Nova empresa</a>
       }
+    </div>
+
+    <div class="filtros">
+      <mat-form-field class="busca">
+        <mat-label>Buscar por nome ou CNPJ/CPF</mat-label>
+        <input matInput type="search" [formControl]="busca" autocomplete="off" />
+      </mat-form-field>
+      <mat-chip-listbox aria-label="Filtrar por estágio" [value]="estagio()" (change)="filtrarEstagio($event.value)">
+        <mat-chip-option [value]="null">Todos</mat-chip-option>
+        @for (e of estagios; track e[0]) {
+          <mat-chip-option [value]="e[0]">{{ e[1] }}</mat-chip-option>
+        }
+      </mat-chip-listbox>
     </div>
 
     @switch (estado()) {
       @case ('carregando') {
-        <p aria-live="polite">Carregando empresas…</p>
+        <div class="esqueleto" aria-busy="true" aria-label="Carregando empresas"></div>
       }
       @case ('erro') {
         <p class="alerta" role="alert">Não foi possível carregar as empresas. Tente de novo em instantes.</p>
@@ -26,35 +64,44 @@ import { ESTAGIOS, Empresa, EmpresasApi, SEGMENTOS } from './empresas-api';
       @default {
         @if (empresas().length === 0) {
           <div class="cartao vazio">
-            <p>Nenhuma empresa cadastrada ainda.</p>
+            @if (filtrando()) {
+              <p>Nenhuma empresa com esse filtro.</p>
+            } @else {
+              <p>Nenhuma empresa ainda. Comece pelo CNPJ do primeiro cliente.</p>
+              @if (sessao.pode('clientes:criar')) {
+                <a mat-flat-button routerLink="/empresas/nova">Nova empresa</a>
+              }
+            }
           </div>
         } @else {
           <div class="cartao tabela">
-            <table>
+            <table mat-table [dataSource]="empresas()">
               <caption class="sr">Empresas cadastradas</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Razão social</th>
-                  <th scope="col">Documento</th>
-                  <th scope="col">Segmento</th>
-                  <th scope="col">Estágio</th>
-                  <th scope="col">Cadastro</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (e of empresas(); track e.id) {
-                  <tr>
-                    <td>
-                      {{ e.razaoSocial }}
-                      @if (e.nomeFantasia) { <span class="fantasia">{{ e.nomeFantasia }}</span> }
-                    </td>
-                    <td class="mono">{{ documento(e.documento) }}</td>
-                    <td>{{ e.segmento ? segmentos[e.segmento] : '—' }}</td>
-                    <td><span class="estagio">{{ estagios[e.estagio] }}</span></td>
-                    <td>{{ e.criadoEm | date: 'dd/MM/yyyy' }}</td>
-                  </tr>
-                }
-              </tbody>
+              <ng-container matColumnDef="razaoSocial">
+                <th mat-header-cell *matHeaderCellDef scope="col">Empresa</th>
+                <td mat-cell *matCellDef="let e">
+                  <a class="nome" [routerLink]="['/empresas', e.id]">{{ e.razaoSocial }}</a>
+                  @if (e.nomeFantasia) { <span class="fantasia">{{ e.nomeFantasia }}</span> }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="documento">
+                <th mat-header-cell *matHeaderCellDef scope="col">Documento</th>
+                <td mat-cell *matCellDef="let e" class="mono">{{ documento(e.documento) }}</td>
+              </ng-container>
+              <ng-container matColumnDef="segmento">
+                <th mat-header-cell *matHeaderCellDef scope="col">Segmento</th>
+                <td mat-cell *matCellDef="let e">{{ e.segmento ? segmentos[e.segmento] : '—' }}</td>
+              </ng-container>
+              <ng-container matColumnDef="estagio">
+                <th mat-header-cell *matHeaderCellDef scope="col">Estágio</th>
+                <td mat-cell *matCellDef="let e"><span class="badge">{{ rotuloEstagio[e.estagio] }}</span></td>
+              </ng-container>
+              <ng-container matColumnDef="criadoEm">
+                <th mat-header-cell *matHeaderCellDef scope="col">Cadastro</th>
+                <td mat-cell *matCellDef="let e">{{ e.criadoEm | date: 'dd/MM/yyyy' }}</td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+              <tr mat-row *matRowDef="let e; columns: colunas" class="linha" (click)="abrir(e)"></tr>
             </table>
           </div>
         }
@@ -64,35 +111,62 @@ import { ESTAGIOS, Empresa, EmpresasApi, SEGMENTOS } from './empresas-api';
   styles: `
     .cabecalho { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
     .cabecalho h1 { margin: 0; }
+    .filtros { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin-bottom: 16px; }
+    .busca { flex: 1 1 280px; max-width: 420px; }
     .vazio { text-align: center; color: var(--ink-2); }
     .tabela { padding: 0; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { font-size: .875rem; color: var(--ink-2); }
-    tbody tr:last-child td { border-bottom: 0; }
+    table { width: 100%; }
+    .linha { cursor: pointer; }
+    .linha:hover { background: var(--bg-alt); }
+    .nome { color: var(--ink); font-weight: 600; text-decoration: none; }
+    .nome:hover { text-decoration: underline; }
     .fantasia { display: block; font-size: .875rem; color: var(--ink-2); }
     .mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .estagio { padding: 2px 10px; border-radius: 999px; background: var(--bg-alt); font-size: .875rem; }
-    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   `,
 })
 export class ListaEmpresas {
   protected readonly sessao = inject(Sessao);
+  private readonly router = inject(Router);
   protected readonly empresas = signal<Empresa[]>([]);
   protected readonly estado = signal<'carregando' | 'ok' | 'erro'>('carregando');
-  protected readonly segmentos = SEGMENTOS;
-  protected readonly estagios = ESTAGIOS;
+  protected readonly estagio = signal<Estagio | null>(null);
+  protected readonly filtrando = signal(false);
+  protected readonly busca = new FormControl('', { nonNullable: true });
+  protected readonly colunas = ['razaoSocial', 'documento', 'segmento', 'estagio', 'criadoEm'];
+  protected readonly segmentos: Record<string, string> = SEGMENTOS;
+  protected readonly rotuloEstagio: Record<string, string> = ESTAGIOS;
+  protected readonly estagios = opcoes(ESTAGIOS);
   protected readonly documento = formatarDocumento;
+  private readonly estagioMudou = new Subject<void>();
 
   constructor() {
-    inject(EmpresasApi)
-      .listar()
-      .subscribe({
-        next: (lista) => {
-          this.empresas.set(lista);
-          this.estado.set('ok');
-        },
-        error: () => this.estado.set('erro'),
+    const api = inject(EmpresasApi);
+    merge(this.busca.valueChanges.pipe(debounceTime(300), distinctUntilChanged()), this.estagioMudou)
+      .pipe(
+        startWith(null),
+        tap(() => this.filtrando.set(!!this.busca.value.trim() || !!this.estagio())),
+        switchMap(() =>
+          api.listar({ estagio: this.estagio(), busca: this.busca.value }).pipe(
+            catchError(() => {
+              this.estado.set('erro');
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe((lista) => {
+        this.empresas.set(lista);
+        this.estado.set('ok');
       });
+  }
+
+  protected filtrarEstagio(e: Estagio | null | undefined): void {
+    this.estagio.set(e ?? null);
+    this.estagioMudou.next();
+  }
+
+  protected abrir(e: Empresa): void {
+    this.router.navigate(['/empresas', e.id]);
   }
 }

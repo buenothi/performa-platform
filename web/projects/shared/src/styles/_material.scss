@@ -1,0 +1,43 @@
+@use '@angular/material' as mat;
+
+// Tema do Angular Material com a marca Performa. A paleta laranja do Material é a base; os papéis principais
+// são sobrescritos com os tokens do site (--brand-dark para ação, --ink para texto, --line para bordas),
+// para manter contraste AA (o laranja claro da marca fica só em destaques, nunca em texto sobre branco).
+@mixin tema($densidade: 0) {
+  html {
+    color-scheme: light;
+    @include mat.theme((
+      color: (primary: mat.$orange-palette, tertiary: mat.$red-palette, theme-type: light),
+      typography: (plain-family: (system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif),
+                   brand-family: (system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif)),
+      density: $densidade,
+    ));
+    @include mat.theme-overrides((
+      primary: #c8461f,
+      on-primary: #ffffff,
+      primary-container: #fde5dc,
+      on-primary-container: #5a1a07,
+      secondary-container: #fde5dc,
+      on-secondary-container: #5a1a07,
+      surface: #ffffff,
+      surface-container-lowest: #ffffff,
+      surface-container-low: #ffffff,
+      surface-container: #ffffff,
+      surface-container-high: #ffffff,
+      surface-container-highest: #f6f7f9,
+      background: #f6f7f9,
+      on-surface: #1b1f27,
+      on-surface-variant: #4a5160,
+      outline: #6b7280,
+      outline-variant: #e4e6eb,
+      error: #8a1c0c,
+      corner-medium: 14px,
+      corner-large: 14px,
+    ));
+    @include mat.card-overrides((
+      outlined-container-shape: 14px,
+      outlined-outline-color: #e4e6eb,
+    ));
+    @include mat.dialog-overrides((container-shape: 14px));
+  }
+}

@@ -25,6 +25,12 @@ tags:
     description: Cadastro de empresas clientes (time Performa).
   - name: Minha empresa
     description: A empresa do usuário logado (clientes).
+  - name: Contatos
+    description: Pessoas da empresa cliente e seus papéis.
+  - name: Consultas
+    description: Pré-preenchimento por CNPJ e CEP.
+  - name: Histórico
+    description: Trilha de auditoria da empresa.
 paths:
   /api/v1/me:
     get:
@@ -48,6 +54,10 @@ paths:
         - name: estagio
           in: query
           schema: { $ref: '#/components/schemas/Estagio' }
+        - name: busca
+          in: query
+          description: Trecho da razão social ou do nome fantasia, ou início do documento.
+          schema: { type: string, maxLength: 100 }
         - name: limite
           in: query
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
@@ -124,7 +134,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/AtualizacaoEmpresa' }
+            schema: { $ref: '#/components/schemas/DadosCadastrais' }
       responses:
         '200':
           description: Atualizada
@@ -146,6 +156,159 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/empresas/{id}/acoes/mudar-estagio:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Empresas]
+      operationId: mudarEstagioDaEmpresa
+      summary: Move a empresa para outro estágio do ciclo de vida
+      description: Exige `clientes:editar`. Publica `EstagioDaEmpresaAlterado`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estagio]
+              properties:
+                estagio: { $ref: '#/components/schemas/Estagio' }
+      responses:
+        '200':
+          description: Estágio alterado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Empresa' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+  /api/v1/empresas/{id}/historico:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Histórico]
+      operationId: historicoDaEmpresa
+      summary: Últimos 100 eventos da empresa e dos seus contatos, do mais recente ao mais antigo
+      description: Exige `clientes:ler`. Não traz dado pessoal, só o que mudou.
+      responses:
+        '200':
+          description: Eventos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/EventoHistorico' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/empresas/{empresaId}/contatos:
+    parameters:
+      - $ref: '#/components/parameters/EmpresaId'
+    get:
+      tags: [Contatos]
+      operationId: listarContatos
+      summary: Contatos ativos da empresa
+      description: Exige `contatos:ler`.
+      responses:
+        '200':
+          description: Contatos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Contato' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    post:
+      tags: [Contatos]
+      operationId: criarContato
+      summary: Cadastra um contato
+      description: Exige `contatos:editar`. Pelo menos um meio de contato (e-mail, telefone ou WhatsApp).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosContato' }
+      responses:
+        '201':
+          description: Criado
+          headers:
+            Location: { schema: { type: string } }
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contato' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/empresas/{empresaId}/contatos/{contatoId}:
+    parameters:
+      - $ref: '#/components/parameters/EmpresaId'
+      - $ref: '#/components/parameters/ContatoId'
+    get:
+      tags: [Contatos]
+      operationId: buscarContato
+      summary: Busca um contato
+      description: Exige `contatos:ler`.
+      responses:
+        '200':
+          description: Contato
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contato' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Contatos]
+      operationId: atualizarContato
+      summary: Atualiza um contato
+      description: Exige `contatos:editar`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosContato' }
+      responses:
+        '200':
+          description: Atualizado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contato' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+    delete:
+      tags: [Contatos]
+      operationId: removerContato
+      summary: Remove o contato anonimizando os dados pessoais (LGPD)
+      description: Exige `contatos:editar`. O registro fica, sem dado pessoal, para o histórico de contratos.
+      responses:
+        '204': { description: Removido }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
   /api/v1/minha-empresa:
     get:
       tags: [Minha empresa]
@@ -163,6 +326,149 @@ paths:
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Minha empresa]
+      operationId: atualizarMinhaEmpresa
+      summary: O cliente completa o próprio cadastro
+      description: Exige `minha-empresa:editar`. O campo `origem` é ignorado (só o time Performa o define).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosCadastrais' }
+      responses:
+        '200':
+          description: Atualizada
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Empresa' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+  /api/v1/minha-empresa/contatos:
+    get:
+      tags: [Minha empresa]
+      operationId: listarMeusContatos
+      summary: Contatos da empresa do usuário
+      description: Exige `minha-empresa:ler`.
+      responses:
+        '200':
+          description: Contatos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Contato' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Minha empresa]
+      operationId: criarMeuContato
+      summary: O cliente cadastra um contato da própria empresa
+      description: Exige `minha-empresa:editar`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosContato' }
+      responses:
+        '201':
+          description: Criado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contato' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/minha-empresa/contatos/{contatoId}:
+    parameters:
+      - $ref: '#/components/parameters/ContatoId'
+    put:
+      tags: [Minha empresa]
+      operationId: atualizarMeuContato
+      summary: O cliente atualiza um contato da própria empresa
+      description: Exige `minha-empresa:editar`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosContato' }
+      responses:
+        '200':
+          description: Atualizado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contato' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+    delete:
+      tags: [Minha empresa]
+      operationId: removerMeuContato
+      summary: O cliente remove (anonimiza) um contato da própria empresa
+      description: Exige `minha-empresa:editar`.
+      responses:
+        '204': { description: Removido }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/consultas/cnpj/{cnpj}:
+    get:
+      tags: [Consultas]
+      operationId: consultarCnpj
+      summary: Dados públicos do CNPJ (Receita, via BrasilAPI) para pré-preencher o cadastro
+      description: Exige `clientes:criar`.
+      parameters:
+        - name: cnpj
+          in: path
+          required: true
+          schema: { type: string, examples: ['11222333000181'] }
+      responses:
+        '200':
+          description: Dados encontrados
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DadosCnpj' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '503': { $ref: '#/components/responses/ConsultaIndisponivel' }
+  /api/v1/consultas/cep/{cep}:
+    get:
+      tags: [Consultas]
+      operationId: consultarCep
+      summary: Endereço do CEP (ViaCEP), com o código IBGE do município
+      description: Exige `clientes:editar` ou `minha-empresa:editar`.
+      parameters:
+        - name: cep
+          in: path
+          required: true
+          schema: { type: string, examples: ['01310100'] }
+      responses:
+        '200':
+          description: Endereço
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DadosCep' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '503': { $ref: '#/components/responses/ConsultaIndisponivel' }
 components:
   securitySchemes:
     bearer:
@@ -170,6 +476,23 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token emitido pelo Auth Server (issuer único, ADR-0003).
+  parameters:
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag recebido na última leitura.
+      schema: { type: string, examples: ['"0"'] }
+    EmpresaId:
+      name: empresaId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ContatoId:
+      name: contatoId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
   headers:
     ETag:
       description: Versão do recurso, para usar no If-Match.
@@ -181,6 +504,16 @@ components:
       description: O usuário não tem a permissão exigida
     NaoEncontrado:
       description: Recurso não existe ou não pertence ao tenant
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    VersaoDesatualizada:
+      description: Alguém alterou o recurso depois da sua leitura
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    ConsultaIndisponivel:
+      description: O serviço público de consulta não respondeu; o cadastro pode ser preenchido à mão
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
@@ -202,6 +535,32 @@ components:
     Estagio:
       type: string
       enum: [LEAD, DIAGNOSTICO, PROPOSTA, ONBOARDING, ATIVO, SUSPENSO, ENCERRADO]
+    Porte:
+      type: string
+      enum: [MEI, ME, EPP, MEDIO, GRANDE]
+    Origem:
+      type: string
+      description: Como o cliente chegou. Só o time Performa vê e define.
+      enum: [INDICACAO, CONTADOR_PARCEIRO, SITE, REDES_SOCIAIS, PROSPECCAO, OUTRO]
+    TipoEndereco:
+      type: string
+      enum: [SEDE, COBRANCA, ENTREGA]
+    PapelContato:
+      type: string
+      enum: [FOCAL, FINANCEIRO, TECNICO, SIGNATARIO, DECISOR]
+    Endereco:
+      type: object
+      required: [tipo, cep, logradouro, numero, municipio, uf]
+      properties:
+        tipo: { $ref: '#/components/schemas/TipoEndereco' }
+        cep: { type: string, description: 'Com ou sem hífen na entrada; só dígitos na saída.', examples: ['01310100'] }
+        logradouro: { type: string, maxLength: 200 }
+        numero: { type: string, maxLength: 20 }
+        complemento: { type: [string, 'null'], maxLength: 100 }
+        bairro: { type: [string, 'null'], maxLength: 100 }
+        municipio: { type: string, maxLength: 100 }
+        codigoIbge: { type: [string, 'null'], description: 'Código IBGE do município (7 dígitos), exigido pela NFS-e.' }
+        uf: { type: string, minLength: 2, maxLength: 2 }
     Me:
       type: object
       required: [usuarioId, tenantId, tenantType, papeis, permissoes]
@@ -218,31 +577,42 @@ components:
           items: { type: string }
           examples: [['clientes:ler', 'clientes:criar']]
     NovaEmpresa:
+      allOf:
+        - type: object
+          required: [documento]
+          properties:
+            documento:
+              type: string
+              description: CNPJ (PJ) ou CPF (PF), com ou sem pontuação.
+              examples: ['11.222.333/0001-81']
+        - $ref: '#/components/schemas/DadosCadastrais'
+    DadosCadastrais:
       type: object
-      required: [documento, razaoSocial]
-      properties:
-        documento:
-          type: string
-          description: CNPJ (PJ) ou CPF (PF), com ou sem pontuação.
-          examples: ['11.222.333/0001-81']
-        razaoSocial: { type: string, maxLength: 200 }
-        nomeFantasia: { type: [string, 'null'], maxLength: 200 }
-        segmento:
-          oneOf:
-            - $ref: '#/components/schemas/Segmento'
-            - type: 'null'
-        qtdUsuarios: { type: [integer, 'null'], minimum: 0 }
-    AtualizacaoEmpresa:
-      type: object
+      description: Substitui o cadastro inteiro. Endereço de um tipo que não vier na lista é removido.
       required: [razaoSocial]
       properties:
         razaoSocial: { type: string, maxLength: 200 }
         nomeFantasia: { type: [string, 'null'], maxLength: 200 }
+        inscricaoEstadual: { type: [string, 'null'], maxLength: 20 }
+        inscricaoMunicipal: { type: [string, 'null'], maxLength: 20 }
         segmento:
           oneOf:
             - $ref: '#/components/schemas/Segmento'
             - type: 'null'
+        porte:
+          oneOf:
+            - $ref: '#/components/schemas/Porte'
+            - type: 'null'
         qtdUsuarios: { type: [integer, 'null'], minimum: 0 }
+        origem:
+          oneOf:
+            - $ref: '#/components/schemas/Origem'
+            - type: 'null'
+        enderecos:
+          type: array
+          maxItems: 3
+          description: No máximo um de cada tipo.
+          items: { $ref: '#/components/schemas/Endereco' }
     Empresa:
       type: object
       required: [id, tipoPessoa, documento, razaoSocial, estagio, criadoEm, atualizadoEm, versao]
@@ -259,11 +629,107 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Segmento'
             - type: 'null'
+        inscricaoEstadual: { type: [string, 'null'] }
+        inscricaoMunicipal: { type: [string, 'null'] }
+        porte:
+          oneOf:
+            - $ref: '#/components/schemas/Porte'
+            - type: 'null'
         qtdUsuarios: { type: [integer, 'null'] }
+        origem:
+          description: Sempre nulo para o cliente (Smart Cloud).
+          oneOf:
+            - $ref: '#/components/schemas/Origem'
+            - type: 'null'
         estagio: { $ref: '#/components/schemas/Estagio' }
+        enderecos:
+          type: array
+          description: Na ordem SEDE, COBRANCA, ENTREGA.
+          items: { $ref: '#/components/schemas/Endereco' }
         criadoEm: { type: string, format: date-time }
         atualizadoEm: { type: string, format: date-time }
         versao: { type: integer, format: int64 }
+    DadosContato:
+      type: object
+      required: [nome]
+      description: Pelo menos um de e-mail, telefone ou WhatsApp.
+      properties:
+        nome: { type: string, maxLength: 200 }
+        cpf: { type: [string, 'null'], description: Opcional; validado pelos dígitos. }
+        email: { type: [string, 'null'], format: email, maxLength: 200 }
+        telefone: { type: [string, 'null'], description: 'DDD + número, com ou sem +55 e pontuação.', examples: ['(11) 3333-4444'] }
+        whatsapp: { type: [string, 'null'], examples: ['+55 11 98888-7777'] }
+        cargo: { type: [string, 'null'], maxLength: 100 }
+        papeis:
+          type: array
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/PapelContato' }
+        consentimentoComunicacao:
+          type: boolean
+          default: false
+          description: O contato aceitou receber comunicações (e-mail, WhatsApp). Base para a LGPD.
+    Contato:
+      type: object
+      required: [id, empresaId, nome, papeis, usuario, criadoEm, atualizadoEm, versao]
+      properties:
+        id: { type: string, format: uuid }
+        empresaId: { type: string, format: uuid }
+        nome: { type: string }
+        cpf: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        telefone: { type: [string, 'null'], description: Só dígitos (DDD + número). }
+        whatsapp: { type: [string, 'null'], description: Só dígitos (DDD + número). }
+        cargo: { type: [string, 'null'] }
+        papeis:
+          type: array
+          items: { $ref: '#/components/schemas/PapelContato' }
+        usuario: { type: boolean, description: Já tem acesso ao Smart Cloud. }
+        consentimentoComunicacaoEm: { type: [string, 'null'], format: date-time }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+        versao: { type: integer, format: int64 }
+    DadosCep:
+      type: object
+      properties:
+        cep: { type: string }
+        logradouro: { type: [string, 'null'] }
+        numero: { type: [string, 'null'] }
+        complemento: { type: [string, 'null'] }
+        bairro: { type: [string, 'null'] }
+        municipio: { type: [string, 'null'] }
+        codigoIbge: { type: [string, 'null'] }
+        uf: { type: [string, 'null'] }
+    DadosCnpj:
+      type: object
+      properties:
+        cnpj: { type: string }
+        razaoSocial: { type: [string, 'null'] }
+        nomeFantasia: { type: [string, 'null'] }
+        porte:
+          oneOf:
+            - $ref: '#/components/schemas/Porte'
+            - type: 'null'
+        situacaoCadastral: { type: [string, 'null'], examples: [ATIVA] }
+        endereco: { $ref: '#/components/schemas/DadosCep' }
+    EventoHistorico:
+      type: object
+      required: [acao, recurso, em]
+      properties:
+        acao:
+          type: string
+          enum: [EMPRESA_CRIADA, EMPRESA_ATUALIZADA, ESTAGIO_ALTERADO, CONTATO_CRIADO, CONTATO_ATUALIZADO, CONTATO_REMOVIDO]
+        recurso: { type: string, enum: [empresa, contato] }
+        recursoId: { type: [string, 'null'], format: uuid }
+        atorId: { type: [string, 'null'] }
+        atorTipo:
+          oneOf:
+            - $ref: '#/components/schemas/TipoTenant'
+            - type: 'null'
+        detalhes:
+          type: object
+          description: 'EMPRESA_ATUALIZADA: campos; ESTAGIO_ALTERADO: de e para; CONTATO_*: papeis.'
+          additionalProperties: true
+        em: { type: string, format: date-time }
     Problema:
       type: object
       description: Problem Details (RFC 9457)

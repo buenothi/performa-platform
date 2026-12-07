@@ -1,7 +1,8 @@
 package br.com.performacloud.platform.core.clientes.internal;
 
+import static br.com.performacloud.platform.core.TokensDeTeste.cliente;
+import static br.com.performacloud.platform.core.TokensDeTeste.operador;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -11,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,43 +21,26 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.jayway.jsonpath.JsonPath;
 
-import br.com.performacloud.platform.core.shared.Permissoes;
+import br.com.performacloud.platform.core.BancoDeTeste;
 import br.com.performacloud.platform.core.shared.TenantContext;
 import br.com.performacloud.platform.core.shared.TipoTenant;
 
 /**
  * Isolamento por tenant de ponta a ponta: API, permissões e Row Level Security no Postgres.
- * A aplicação conecta com o papel {@code performa_app} (sem privilégio de dono), como em produção.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 class EmpresaIsolamentoIT {
 
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
-
-    static {
-        POSTGRES.start();
-    }
-
     @DynamicPropertySource
     static void banco(DynamicPropertyRegistry registry) {
-        registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.flyway.user", POSTGRES::getUsername);
-        registry.add("spring.flyway.password", POSTGRES::getPassword);
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", () -> "performa_app");
-        registry.add("spring.datasource.password", () -> "performa_app");
-        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> "http://auth.test");
+        BancoDeTeste.registrar(registry);
     }
 
     @Autowired
@@ -160,27 +143,5 @@ class EmpresaIsolamentoIT {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return UUID.fromString(JsonPath.read(body, "$.id"));
-    }
-
-    private static final UUID TENANT_PERFORMA = UUID.fromString("0193a7c2-0000-7000-8000-00000000beef");
-
-    private static JwtRequestPostProcessor operador(String papel) {
-        return token(TENANT_PERFORMA, TipoTenant.OPERADOR, papel);
-    }
-
-    private static JwtRequestPostProcessor cliente(UUID tenant, String papel) {
-        return token(tenant, TipoTenant.CLIENTE, papel);
-    }
-
-    /** Mesmo mapeamento papel → authorities da aplicação (SecurityConfig). */
-    private static JwtRequestPostProcessor token(UUID tenant, TipoTenant tipo, String papel) {
-        List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority("ROLE_" + papel));
-        Permissoes.de(List.of(papel)).forEach(p -> authorities.add(new SimpleGrantedAuthority(p)));
-        return jwt().jwt(j -> j.subject(UUID.randomUUID().toString())
-                        .claim("tid", tenant.toString())
-                        .claim("tenant_type", tipo.name())
-                        .claim("roles", List.of(papel)))
-                .authorities(authorities);
     }
 }
