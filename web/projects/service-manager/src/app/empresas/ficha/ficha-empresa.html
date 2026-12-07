@@ -10,10 +10,19 @@
       @if (sessao.pode('clientes:editar')) {
         <a mat-stroked-button [routerLink]="['/empresas', e.id, 'editar']">Editar cadastro</a>
       }
-      <span matTooltip="Chega com o módulo de contratos" tabindex="0" aria-describedby="cta-ajuda">
-        <button mat-flat-button type="button" disabled>Novo contrato</button>
-      </span>
-      <span id="cta-ajuda" class="sr">O botão Novo contrato chega com o módulo de contratos.</span>
+      <!-- Um botão principal só: resolver a próxima pendência enquanto houver; depois, Novo contrato. -->
+      @if (proxima(); as p) {
+        @if (p.onde === 'contatos') {
+          <button mat-flat-button type="button" (click)="irPara('contatos')">Resolver: {{ p.rotulo.toLowerCase() }}</button>
+        } @else {
+          <a mat-flat-button [routerLink]="['/empresas', e.id, 'editar']" [fragment]="p.campo">Resolver: {{ p.rotulo.toLowerCase() }}</a>
+        }
+      } @else {
+        <span matTooltip="Chega com o módulo de contratos" tabindex="0" aria-describedby="cta-ajuda">
+          <button mat-flat-button type="button" disabled>Novo contrato</button>
+        </span>
+        <span id="cta-ajuda" class="sr">O botão Novo contrato chega com o módulo de contratos.</span>
+      }
     </div>
   </header>
 
@@ -40,6 +49,31 @@
         }
       </mat-menu>
     }
+  </section>
+
+  <section class="cartao pendencias" [class.tudo-ok]="faltam() === 0" aria-labelledby="t-pendencias">
+    <h2 id="t-pendencias">Antes do contrato</h2>
+    <p class="mudo">{{ faltam() === 0 ? 'Cadastro pronto para o contrato.' : (faltam() === 1 ? 'Falta 1 item.' : 'Faltam ' + faltam() + ' itens.') }}</p>
+    <ul class="simples">
+      @for (p of pendencias(); track p.id) {
+        <li [class.ok]="p.ok">
+          <span class="marca" aria-hidden="true">{{ p.ok ? '✓' : '!' }}</span>
+          <span>
+            <strong>{{ p.rotulo }}</strong>
+            <span class="sr">{{ p.ok ? ': ok' : ': pendente' }}</span>
+            @if (!p.ok) {
+              <br />
+              @if (p.onde === 'contatos') {
+                <button class="link" type="button" (click)="irPara('contatos')">{{ p.acao }}</button>
+              } @else {
+                <a class="link" [routerLink]="['/empresas', e.id, 'editar']" [fragment]="p.campo">{{ p.acao }}</a>
+              }
+            }
+          </span>
+        </li>
+      }
+    </ul>
+    <p class="mudo nota">Faturamento entra aqui quando o módulo chegar.</p>
   </section>
 
   <mat-tab-group [selectedIndex]="aba()" (selectedIndexChange)="trocarAba($event)" animationDuration="0ms" mat-stretch-tabs="false">
@@ -71,31 +105,6 @@
             <p class="mudo">Nenhum contato ainda.</p>
           }
           <button mat-button type="button" (click)="irPara('contatos')">Ver contatos</button>
-        </section>
-
-        <section class="cartao pendencias" [class.tudo-ok]="faltam() === 0" aria-labelledby="t-pendencias">
-          <h2 id="t-pendencias">Antes do contrato</h2>
-          <p class="mudo">{{ faltam() === 0 ? 'Cadastro pronto para o contrato.' : (faltam() === 1 ? 'Falta 1 item.' : 'Faltam ' + faltam() + ' itens.') }}</p>
-          <ul class="simples">
-            @for (p of pendencias(); track p.id) {
-              <li [class.ok]="p.ok">
-                <span class="marca" aria-hidden="true">{{ p.ok ? '✓' : '!' }}</span>
-                <span>
-                  <strong>{{ p.rotulo }}</strong>
-                  <span class="sr">{{ p.ok ? ': ok' : ': pendente' }}</span>
-                  @if (!p.ok) {
-                    <br />
-                    @if (p.onde === 'contatos') {
-                      <button class="link" type="button" (click)="irPara('contatos')">{{ p.acao }}</button>
-                    } @else {
-                      <a class="link" [routerLink]="['/empresas', e.id, 'editar']">{{ p.acao }}</a>
-                    }
-                  }
-                </span>
-              </li>
-            }
-          </ul>
-          <p class="mudo nota">Faturamento entra aqui quando o módulo chegar.</p>
         </section>
 
         <section class="cartao largo" aria-labelledby="t-enderecos">

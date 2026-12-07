@@ -46,8 +46,8 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, 
         <mat-label>Buscar por nome ou CNPJ/CPF</mat-label>
         <input matInput type="search" [formControl]="busca" autocomplete="off" />
       </mat-form-field>
-      <mat-chip-listbox aria-label="Filtrar por estágio" [value]="estagio()" (change)="filtrarEstagio($event.value)">
-        <mat-chip-option [value]="null">Todos</mat-chip-option>
+      <mat-chip-listbox aria-label="Filtrar por estágio" [value]="estagio() ?? 'TODOS'" (change)="filtrarEstagio($event.value)">
+        <mat-chip-option value="TODOS">Todos</mat-chip-option>
         @for (e of estagios; track e[0]) {
           <mat-chip-option [value]="e[0]">{{ e[1] }}</mat-chip-option>
         }
@@ -94,7 +94,7 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, 
               </ng-container>
               <ng-container matColumnDef="estagio">
                 <th mat-header-cell *matHeaderCellDef scope="col">Estágio</th>
-                <td mat-cell *matCellDef="let e"><span class="badge">{{ rotuloEstagio[e.estagio] }}</span></td>
+                <td mat-cell *matCellDef="let e"><span class="badge" [class.ok]="e.estagio === 'ATIVO'" [class.alerta-leve]="e.estagio === 'SUSPENSO'">{{ rotuloEstagio[e.estagio] }}</span></td>
               </ng-container>
               <ng-container matColumnDef="criadoEm">
                 <th mat-header-cell *matHeaderCellDef scope="col">Cadastro</th>
@@ -161,8 +161,8 @@ export class ListaEmpresas {
       });
   }
 
-  protected filtrarEstagio(e: Estagio | null | undefined): void {
-    this.estagio.set(e ?? null);
+  protected filtrarEstagio(e: Estagio | 'TODOS' | null | undefined): void {
+    this.estagio.set(!e || e === 'TODOS' ? null : e);
     this.estagioMudou.next();
   }
 

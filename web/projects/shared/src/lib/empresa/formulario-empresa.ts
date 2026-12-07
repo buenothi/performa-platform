@@ -25,6 +25,7 @@ import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { ActivatedRoute } from '@angular/router';
 import { ConsultasApi, mensagemDeErro } from '../api';
 import {
   DadosCadastrais,
@@ -39,6 +40,20 @@ import {
 
 const CAMPOS_OBRIGATORIOS = ['cep', 'logradouro', 'numero', 'municipio', 'uf'] as const;
 const CAMPOS_ENDERECO = [...CAMPOS_OBRIGATORIOS, 'complemento', 'bairro', 'codigoIbge'] as const;
+
+const ROTULOS_ENDERECO: Record<(typeof CAMPOS_OBRIGATORIOS)[number], string> = {
+  cep: 'CEP',
+  logradouro: 'Logradouro',
+  numero: 'Número',
+  municipio: 'Município',
+  uf: 'UF',
+};
+
+/** Item do resumo de erros: o rótulo do campo e o id do elemento que recebe o foco. */
+export interface ErroDeCampo {
+  rotulo: string;
+  id: string;
+}
 
 /** Endereço é opcional; se começou a preencher, precisa dos campos obrigatórios. */
 function enderecoCompleto(grupo: AbstractControl): ValidationErrors | null {
@@ -88,18 +103,24 @@ export class FormularioEmpresa {
   readonly enviando = input(false);
   readonly erro = input<string | null>(null);
   readonly rotuloSalvar = input('Salvar');
+  /** Erros de campos que ficam fora deste formulário (ex.: o CNPJ na Nova empresa); entram no mesmo resumo. */
+  readonly errosExternos = input<ErroDeCampo[]>([]);
+  /** Avisa toda tentativa de salvar, válida ou não, para quem usa marcar os próprios campos. */
+  readonly tentouSalvar = output<void>();
   readonly salvar = output<DadosCadastrais>();
   readonly cancelar = output<void>();
 
   private readonly consultas = inject(ConsultasApi);
   private readonly elemento = inject(ElementRef<HTMLElement>);
   private readonly fb = inject(FormBuilder);
+  private readonly rota = inject(ActivatedRoute, { optional: true });
+  private focouCampoDaUrl = false;
 
   protected readonly segmentos = opcoes(SEGMENTOS);
   protected readonly portes = opcoes(PORTES);
   protected readonly origens = opcoes(ORIGENS);
   protected readonly ufs = UFS;
-  protected readonly resumoErros = signal<string | null>(null);
+  protected readonly resumoErros = signal<ErroDeCampo[] | null>(null);
   protected readonly buscandoCep = signal<TipoEndereco | null>(null);
   protected readonly avisoCep = signal<Partial<Record<string, string>>>({});
   protected readonly falta = Object.fromEntries(CAMPOS_OBRIGATORIOS.map((c) => [c, new FaltaNoEndereco(c)]));
@@ -143,6 +164,7 @@ export class FormularioEmpresa {
 
   private preencher(d: DadosCadastrais | null): void {
     if (!d) return;
+    this.focarCampoDaUrl();
     const end = (tipo: TipoEndereco) => d.enderecos.find((e) => e.tipo === tipo);
     const paraForm = (e: Endereco | undefined) => ({
       cep: e?.cep ?? '',
@@ -170,6 +192,29 @@ export class FormularioEmpresa {
     });
   }
 
+  /** Link de pendência (ex.: /empresa#qtd-usuarios): leva ao campo que falta assim que os dados chegam. */
+  private focarCampoDaUrl(): void {
+    const id = this.rota?.snapshot.fragment;
+    if (!id || this.focouCampoDaUrl) return;
+    this.focouCampoDaUrl = true;
+    setTimeout(() => this.irPara(id));
+  }
+
+  protected irPara(id: string): void {
+    const el = this.elemento.nativeElement.ownerDocument.getElementById(id) as HTMLElement | null;
+    el?.scrollIntoView({ block: 'center' });
+    el?.focus();
+  }
+
+  /** Busca o CEP sozinho quando completa 8 números (e ainda não foi buscado). */
+  protected cepDigitado(tipo: 'SEDE' | 'COBRANCA'): void {
+    const grupo = tipo === 'SEDE' ? this.form.controls.sede : this.form.controls.cobranca;
+    const cep = (grupo.controls.cep.value ?? '').replace(/\D/g, '');
+    if (cep.length === 8 && cep !== this.cepBuscado[tipo]) this.buscarCep(tipo);
+  }
+
+  private readonly cepBuscado: Partial<Record<TipoEndereco, string>> = {};
+
   protected buscarCep(tipo: 'SEDE' | 'COBRANCA'): void {
     const grupo = tipo === 'SEDE' ? this.form.controls.sede : this.form.controls.cobranca;
     const cep = (grupo.controls.cep.value ?? '').replace(/\D/g, '');
@@ -178,6 +223,7 @@ export class FormularioEmpresa {
       return;
     }
     this.buscandoCep.set(tipo);
+    this.cepBuscado[tipo] = cep;
     this.avisoCep.update((a) => ({ ...a, [tipo]: undefined }));
     this.consultas.cep(cep).subscribe({
       next: (r) => {
@@ -207,10 +253,11 @@ export class FormularioEmpresa {
       this.form.controls.cobranca.reset();
     }
     this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      const n = this.contarErros();
-      this.resumoErros.set(n === 1 ? '1 campo precisa de atenção.' : `${n} campos precisam de atenção.`);
-      setTimeout(() => this.foco('[aria-invalid="true"], .mat-form-field-invalid input'));
+    this.tentouSalvar.emit();
+    const erros = [...this.errosExternos(), ...this.errosDoFormulario()];
+    if (erros.length) {
+      this.resumoErros.set(erros);
+      setTimeout(() => this.foco('.resumo-erros'));
       return;
     }
     this.resumoErros.set(null);
@@ -252,19 +299,22 @@ export class FormularioEmpresa {
     };
   }
 
-  private contarErros(): number {
-    let n = 0;
-    const visitar = (c: AbstractControl) => {
-      const faltando = c.errors?.['enderecoIncompleto'] as string[] | undefined;
-      if (faltando) n += new Set(faltando).size;
-      if ('controls' in c) {
-        Object.values((c as unknown as { controls: Record<string, AbstractControl> }).controls).forEach(visitar);
-      } else if (c.invalid) {
-        n++;
+  /** Campos inválidos na ordem da tela, com o id de cada um para o link do resumo. */
+  private errosDoFormulario(): ErroDeCampo[] {
+    const erros: ErroDeCampo[] = [];
+    const c = this.form.controls;
+    if (c.razaoSocial.invalid) erros.push({ rotulo: 'Razão social ou nome', id: 'razao-social' });
+    if (c.qtdUsuarios.invalid) erros.push({ rotulo: 'Quantidade de usuários', id: 'qtd-usuarios' });
+    const endereco = (grupo: typeof c.sede, prefixo: string, titulo: string) => {
+      const faltando = new Set((grupo.errors?.['enderecoIncompleto'] as string[] | undefined) ?? []);
+      for (const campo of CAMPOS_OBRIGATORIOS) {
+        if (faltando.has(campo)) erros.push({ rotulo: `${ROTULOS_ENDERECO[campo]} (${titulo})`, id: `${prefixo}-${campo}` });
       }
     };
-    visitar(this.form);
-    return Math.max(n, 1);
+    endereco(c.sede, 'sede', 'sede');
+    if (c.cobrancaDiferente.value) endereco(c.cobranca, 'cobranca', 'cobrança');
+    if (!erros.length && this.form.invalid) erros.push({ rotulo: 'Confira os campos marcados em vermelho', id: 'razao-social' });
+    return erros;
   }
 
   private foco(seletor: string): void {

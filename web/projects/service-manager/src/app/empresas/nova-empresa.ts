@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,6 +8,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   DadosCadastrais,
   EmpresasApi,
+  ErroDeCampo,
   FormularioEmpresa,
   documentoValido,
   mensagemDeErro,
@@ -22,11 +24,11 @@ import {
     <h1>Nova empresa</h1>
 
     <section class="cartao documento" aria-labelledby="titulo-documento">
-      <h2 id="titulo-documento">CNPJ ou CPF</h2>
+      <h2 id="titulo-documento">Documento</h2>
       <div class="linha">
         <mat-form-field>
           <mat-label>CNPJ ou CPF</mat-label>
-          <input matInput [formControl]="documento" inputmode="numeric" autocomplete="off" required
+          <input matInput id="documento" [formControl]="documento" inputmode="numeric" autocomplete="off" required
                  (keydown.enter)="$event.preventDefault(); buscar()" />
           <mat-hint>Com ou sem pontuação. Para CNPJ, buscamos os dados na Receita.</mat-hint>
           <mat-error>Documento inválido. Confira os números.</mat-error>
@@ -45,7 +47,9 @@ import {
       [timePerforma]="true"
       [enviando]="enviando()"
       [erro]="erro()"
+      [errosExternos]="errosDoDocumento()"
       rotuloSalvar="Cadastrar empresa"
+      (tentouSalvar)="documento.markAsTouched()"
       (salvar)="cadastrar($event)"
       (cancelar)="router.navigateByUrl('/empresas')" />
   `,
@@ -68,6 +72,11 @@ export class NovaEmpresa {
     nonNullable: true,
     validators: [Validators.required, (c) => (documentoValido(c.value) ? null : { documento: true })],
   });
+  /** O documento fica fora do formulário da empresa, mas entra no mesmo resumo de erros. */
+  private readonly statusDocumento = toSignal(this.documento.statusChanges, { initialValue: this.documento.status });
+  protected readonly errosDoDocumento = computed<ErroDeCampo[]>(() =>
+    this.statusDocumento() === 'INVALID' ? [{ rotulo: 'CNPJ ou CPF', id: 'documento' }] : [],
+  );
   protected readonly sugestao = signal<DadosCadastrais | null>(null);
   protected readonly buscando = signal(false);
   protected readonly enviando = signal(false);
@@ -123,11 +132,6 @@ export class NovaEmpresa {
   }
 
   protected cadastrar(dados: DadosCadastrais): void {
-    this.documento.markAsTouched();
-    if (this.documento.invalid) {
-      this.erro.set('Informe um CNPJ ou CPF válido no topo da página.');
-      return;
-    }
     this.enviando.set(true);
     this.erro.set(null);
     this.api.criar({ documento: this.documento.value, ...dados }).subscribe({

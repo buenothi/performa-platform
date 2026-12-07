@@ -40,3 +40,7 @@ h2 { font-size: 1.15rem; }
 @media (prefers-reduced-motion: reduce) {
   *, .esqueleto { transition: none !important; animation: none !important; }
 }
+
+/* Diálogo em tela cheia no celular (ver AcoesDeContato). */
+.pf-dialogo-cheio .mat-mdc-dialog-surface { border-radius: 0; }
+.pf-dialogo-cheio .mat-mdc-dialog-content { flex: 1; max-height: none; }

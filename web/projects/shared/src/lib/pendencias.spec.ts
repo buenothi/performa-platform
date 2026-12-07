@@ -63,6 +63,13 @@ describe('pendenciasDoCadastro', () => {
     const p = pendenciasDoCadastro(empresa({ enderecos: [sede] }), []).find((x) => x.id === 'sede')!;
     expect(p.ok).toBe(false);
     expect(p.acao).toContain('CEP');
+    expect(p.acao).not.toContain('IBGE');
+  });
+
+  it('pendências da ficha apontam o campo do formulário', () => {
+    const lista = pendenciasDoCadastro(empresa(), []);
+    expect(lista.find((p) => p.id === 'sede')?.campo).toBe('sede-cep');
+    expect(lista.find((p) => p.id === 'usuarios')?.campo).toBe('qtd-usuarios');
   });
 
   it('com sede, usuários, focal e signatário está tudo ok', () => {

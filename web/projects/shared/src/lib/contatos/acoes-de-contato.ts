@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ChangeDetectionStrategy, Component, Injectable, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -31,6 +32,7 @@ export class ConfirmaRemocao {
 export class AcoesDeContato {
   private readonly dialog = inject(MatDialog);
   private readonly aviso = inject(MatSnackBar);
+  private readonly telas = inject(BreakpointObserver);
 
   /** Novo (contato null) ou edição. Emite o contato salvo, ou nada se cancelar. */
   editar(api: ContatosApi, contato: Contato | null): Observable<Contato> {
@@ -39,7 +41,13 @@ export class AcoesDeContato {
       gravar: (d) => (contato ? api.atualizar(contato, d) : api.criar(d)),
     };
     return this.dialog
-      .open<DialogoContato, DialogoContatoDados, Contato>(DialogoContato, { data: dados, width: '560px', maxWidth: '96vw' })
+      .open<DialogoContato, DialogoContatoDados, Contato>(
+        DialogoContato,
+        // No celular o formulário ocupa a tela inteira: os papéis (focal, signatário) não ficam escondidos.
+        this.telas.isMatched('(max-width: 599.98px)')
+          ? { data: dados, width: '100vw', maxWidth: '100vw', height: '100%', panelClass: 'pf-dialogo-cheio' }
+          : { data: dados, width: '560px', maxWidth: '96vw' },
+      )
       .afterClosed()
       .pipe(
         filter((c): c is Contato => !!c),

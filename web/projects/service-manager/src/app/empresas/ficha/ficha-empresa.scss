@@ -22,10 +22,12 @@
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font-size: .925rem; }
 dt { color: var(--ink-2); }
 dd { margin: 0; }
-.mono { font-variant-numeric: tabular-nums; }
+.mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mudo { color: var(--ink-2); }
 .simples { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 8px; font-size: .925rem; }
-.pendencias { border-color: #e0b04c; }
+.pendencias { margin: 8px 0 16px; padding: 16px 20px; border-color: #e0b04c; }
+.pendencias h2 { margin: 0 0 12px; font-size: 1rem; }
+.pendencias .simples { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; }
 .pendencias.tudo-ok { border-color: var(--line); }
 .pendencias p { margin: -6px 0 12px; }
 .pendencias li { display: flex; gap: 10px; align-items: flex-start; }
@@ -35,7 +37,7 @@ dd { margin: 0; }
 }
 .pendencias li.ok .marca { background: var(--ok-bg); color: var(--ok); }
 .pendencias .nota { margin: 12px 0 0; font-size: .8125rem; }
-.link { padding: 0; border: 0; background: none; font: inherit; color: var(--brand-dark); text-decoration: underline; cursor: pointer; }
+.link { padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--brand-dark); text-decoration: underline; cursor: pointer; }
 .enderecos { display: flex; flex-wrap: wrap; gap: 16px 48px; }
 address { font-style: normal; font-size: .925rem; }
 .aba { padding: 16px 0; }
@@ -45,3 +47,8 @@ address { font-style: normal; font-size: .925rem; }
 .linha-do-tempo li { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .linha-do-tempo li:last-child { border-bottom: 0; }
 .linha-do-tempo time { min-width: 130px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* Celular: o ciclo mostra só o rótulo da etapa atual, para os nomes não colarem. */
+@media (max-width: 599.98px) {
+  .ciclo li:not(.atual) .rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

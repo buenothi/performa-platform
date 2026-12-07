@@ -1,6 +1,13 @@
 <form [formGroup]="form" (ngSubmit)="enviar()" novalidate>
-  @if (resumoErros()) {
-    <p class="alerta" role="alert">{{ resumoErros() }}</p>
+  @if (resumoErros(); as erros) {
+    <div class="alerta resumo-erros" role="alert" tabindex="-1">
+      <p>{{ erros.length === 1 ? '1 campo precisa de atenção:' : erros.length + ' campos precisam de atenção:' }}</p>
+      <ul>
+        @for (e of erros; track e.id) {
+          <li><a [href]="'#' + e.id" (click)="$event.preventDefault(); irPara(e.id)">{{ e.rotulo }}</a></li>
+        }
+      </ul>
+    </div>
   }
   @if (erro()) {
     <p class="alerta" role="alert">{{ erro() }}</p>
@@ -10,8 +17,9 @@
     <legend>Identificação</legend>
     <div class="grade">
       <mat-form-field class="largo">
-        <mat-label>Razão social (ou nome, para pessoa física)</mat-label>
-        <input matInput formControlName="razaoSocial" autocomplete="organization" required />
+        <mat-label>Razão social ou nome</mat-label>
+        <input matInput id="razao-social" formControlName="razaoSocial" autocomplete="organization" required />
+        <mat-hint>Para pessoa física, o nome completo.</mat-hint>
         <mat-error>Informe a razão social.</mat-error>
       </mat-form-field>
       <mat-form-field class="largo">
@@ -53,7 +61,7 @@
       </mat-form-field>
       <mat-form-field>
         <mat-label>Quantidade de usuários</mat-label>
-        <input matInput type="number" min="0" inputmode="numeric" formControlName="qtdUsuarios" />
+        <input matInput id="qtd-usuarios" type="number" min="0" inputmode="numeric" formControlName="qtdUsuarios" />
         <mat-hint>Pessoas que vão usar os serviços.</mat-hint>
         <mat-error>Não pode ser negativo.</mat-error>
       </mat-form-field>
@@ -79,6 +87,7 @@
           <mat-label>CEP</mat-label>
           <input matInput formControlName="cep" inputmode="numeric" autocomplete="postal-code"
                  [id]="tipo.toLowerCase() + '-cep'" [errorStateMatcher]="falta['cep']"
+                 (input)="cepDigitado(tipo)"
                  (keydown.enter)="$event.preventDefault(); buscarCep(tipo)" />
           <mat-error>Informe os 8 números do CEP.</mat-error>
         </mat-form-field>
@@ -91,7 +100,7 @@
       }
       <mat-form-field class="largo">
         <mat-label>Logradouro</mat-label>
-        <input matInput formControlName="logradouro" autocomplete="address-line1" [errorStateMatcher]="falta['logradouro']" />
+        <input matInput formControlName="logradouro" [id]="tipo.toLowerCase() + '-logradouro'" autocomplete="address-line1" [errorStateMatcher]="falta['logradouro']" />
         <mat-error>Informe o logradouro.</mat-error>
       </mat-form-field>
       <mat-form-field>
@@ -109,23 +118,26 @@
       </mat-form-field>
       <mat-form-field>
         <mat-label>Município</mat-label>
-        <input matInput formControlName="municipio" autocomplete="address-level2" [errorStateMatcher]="falta['municipio']" />
+        <input matInput formControlName="municipio" [id]="tipo.toLowerCase() + '-municipio'" autocomplete="address-level2" [errorStateMatcher]="falta['municipio']" />
         <mat-error>Informe o município.</mat-error>
       </mat-form-field>
       <mat-form-field class="curto">
         <mat-label>UF</mat-label>
-        <mat-select formControlName="uf" [errorStateMatcher]="falta['uf']">
+        <mat-select formControlName="uf" [id]="tipo.toLowerCase() + '-uf'" [errorStateMatcher]="falta['uf']">
           @for (uf of ufs; track uf) {
             <mat-option [value]="uf">{{ uf }}</mat-option>
           }
         </mat-select>
         <mat-error>Escolha a UF.</mat-error>
       </mat-form-field>
-      <mat-form-field class="curto">
-        <mat-label>Código IBGE</mat-label>
-        <input matInput formControlName="codigoIbge" inputmode="numeric" />
-        <mat-hint>Vem com o CEP.</mat-hint>
-      </mat-form-field>
+      <!-- O código IBGE vem da busca do CEP. Só o time Performa vê e corrige; para o cliente é jargão. -->
+      @if (timePerforma()) {
+        <mat-form-field class="curto">
+          <mat-label>Código IBGE</mat-label>
+          <input matInput formControlName="codigoIbge" inputmode="numeric" />
+          <mat-hint>Vem com o CEP.</mat-hint>
+        </mat-form-field>
+      }
     </div>
   </ng-template>
 
