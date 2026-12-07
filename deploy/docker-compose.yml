@@ -58,6 +58,9 @@ services:
       AUTH_ISSUER: http://localhost:9000
       AUTH_JWK_KEY_ID: ${AUTH_JWK_KEY_ID:-}
       AUTH_JWK_PRIVATE_KEY_PEM: ${AUTH_JWK_PRIVATE_KEY_PEM:-}
+      # Sem PEM no .env, a chave é criada no primeiro start e guardada no volume auth-chaves,
+      # para que um restart não invalide as sessões já abertas.
+      AUTH_JWK_KEY_FILE: /var/lib/performa/jwk.pem
       SERVICE_MANAGER_URL: http://localhost:8081
       SMART_CLOUD_URL: http://localhost:8082
       SERVICE_MANAGER_CLIENT_SECRET: ${SERVICE_MANAGER_CLIENT_SECRET:?defina no .env}
@@ -65,6 +68,8 @@ services:
       PERFORMA_ADMIN_EMAIL: ${PERFORMA_ADMIN_EMAIL:-}
       PERFORMA_ADMIN_PASSWORD: ${PERFORMA_ADMIN_PASSWORD:-}
       PERFORMA_ADMIN_NAME: ${PERFORMA_ADMIN_NAME:-Administrador Performa}
+    volumes:
+      - auth-chaves:/var/lib/performa
     ports:
       - "127.0.0.1:9000:9000"
     depends_on:
@@ -155,3 +160,4 @@ services:
 volumes:
   postgres:
   redis:
+  auth-chaves:

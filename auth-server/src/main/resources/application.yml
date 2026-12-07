@@ -32,6 +32,7 @@ performa:
     jwk:
       key-id: ${AUTH_JWK_KEY_ID:}
       private-key-pem: ${AUTH_JWK_PRIVATE_KEY_PEM:}
+      key-file: ${AUTH_JWK_KEY_FILE:}
     bootstrap:
       admin-email: ${PERFORMA_ADMIN_EMAIL:}
       admin-password: ${PERFORMA_ADMIN_PASSWORD:}

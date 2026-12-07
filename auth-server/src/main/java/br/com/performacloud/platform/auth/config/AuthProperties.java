@@ -23,7 +23,7 @@ public record AuthProperties(
 
     public AuthProperties {
         clients = clients == null ? List.of() : List.copyOf(clients);
-        jwk = jwk == null ? new Jwk(null, null) : jwk;
+        jwk = jwk == null ? new Jwk(null, null, null) : jwk;
         bootstrap = bootstrap == null ? new Bootstrap(null, null, null) : bootstrap;
     }
 
@@ -31,7 +31,11 @@ public record AuthProperties(
      * @param keyId identificador da chave publicado no JWKS
      * @param privateKeyPem chave RSA privada em PEM PKCS#8; vazia gera uma chave efêmera (só desenvolvimento)
      */
-    public record Jwk(String keyId, String privateKeyPem) {
+    /**
+     * @param privateKeyPem chave em PEM PKCS#8 (produção, vinda do cofre)
+     * @param keyFile arquivo onde a chave é guardada; criado com uma chave nova se não existir (Compose/VPS)
+     */
+    public record Jwk(String keyId, String privateKeyPem, String keyFile) {
     }
 
     /**

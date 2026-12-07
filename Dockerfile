@@ -15,7 +15,9 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -q -pl ${MODULE} -am package -Dsk
     && java -Djarmode=tools -jar /app.jar extract --layers --launcher --destination /extracted
 
 FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S performa && adduser -S -G performa performa
+RUN addgroup -S performa && adduser -S -G performa performa \
+    # Pasta de dados do serviço (o Auth Server guarda aqui a chave de assinatura, num volume).
+    && mkdir -p /var/lib/performa && chown performa:performa /var/lib/performa
 WORKDIR /app
 COPY --from=build /extracted/dependencies/ ./
 COPY --from=build /extracted/spring-boot-loader/ ./
