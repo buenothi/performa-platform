@@ -1,1 +1,5 @@
+@use '../../shared/src/styles/material';
 @use '../../shared/src/styles/base';
+
+// Service Manager: desktop-first e denso, para o time operar muitos clientes.
+@include material.tema(-1);

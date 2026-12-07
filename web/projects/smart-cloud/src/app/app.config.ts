@@ -9,7 +9,7 @@ import {
 import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
-import { Sessao, naoAutenticadoInterceptor } from '@performa/shared';
+import { Sessao, naoAutenticadoInterceptor, provideMaterialPerforma } from '@performa/shared';
 import { routes } from './app.routes';
 
 registerLocaleData(localePt);
@@ -21,6 +21,7 @@ export const appConfig: ApplicationConfig = {
     // O XSRF-TOKEN (cookie do BFF) vai no header X-XSRF-TOKEN, que é o padrão do HttpClient.
     provideHttpClient(withInterceptors([naoAutenticadoInterceptor])),
     { provide: LOCALE_ID, useValue: 'pt-BR' },
+    provideMaterialPerforma(),
     // Sem sessão o /me devolve 401 e o interceptor leva ao login antes de qualquer tela aparecer.
     provideAppInitializer(() => inject(Sessao).carregar().then(() => undefined)),
   ],

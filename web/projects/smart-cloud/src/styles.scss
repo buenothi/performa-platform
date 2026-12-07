@@ -1,1 +1,5 @@
+@use '../../shared/src/styles/material';
 @use '../../shared/src/styles/base';
+
+// Smart Cloud: mobile-first, alvos de toque de 44 px (densidade padrão).
+@include material.tema(0);
