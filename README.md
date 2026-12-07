@@ -84,5 +84,6 @@ As variáveis aceitas estão no `application.yml` de cada serviço, com padrões
 
 - Toda mudança de API começa em [`docs/api/openapi.yaml`](docs/api/openapi.yaml) (ADR-0009).
 - Decisão de arquitetura nova ou revista vira ADR em [`docs/adr/`](docs/adr/).
+- Dentro de cada módulo da Core API: domínio puro, aplicação e adaptadores, verificados no build (ADR-0012).
 - Toda tabela de negócio tem `tenant_id` e política de RLS, com teste de isolamento (ADR-0005).
 - Segredos só por variável de ambiente; nada de senha ou chave no repositório.
