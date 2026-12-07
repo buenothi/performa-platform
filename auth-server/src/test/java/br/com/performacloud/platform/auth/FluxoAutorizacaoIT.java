@@ -6,6 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
@@ -98,6 +99,14 @@ class FluxoAutorizacaoIT {
         assertThat((String) JsonPath.read(payload, "$.tid")).isNotBlank();
         assertThat((List<String>) JsonPath.read(payload, "$.roles")).containsExactly("PERFORMA_ADMIN");
         assertThat((String) JsonPath.read(payload, "$.iss")).isEqualTo("http://auth.test");
+    }
+
+    @Test
+    void raizDoAuthServerLevaAoServiceManager() throws Exception {
+        // Quem abre o endereço do Auth Server direto (ou faz login sem vir de uma aplicação) não pode cair num 404.
+        mvc.perform(get("/"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("http://manager.test/"));
     }
 
     @Test

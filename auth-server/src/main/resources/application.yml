@@ -27,6 +27,8 @@ management:
 performa:
   auth:
     issuer: ${AUTH_ISSUER:http://localhost:9000}
+    # Para onde vai quem abre o Auth Server direto: ele não tem página inicial própria.
+    app-padrao: ${SERVICE_MANAGER_URL:http://localhost:8081}/
     jwk:
       key-id: ${AUTH_JWK_KEY_ID:}
       private-key-pem: ${AUTH_JWK_PRIVATE_KEY_PEM:}
