@@ -25,6 +25,12 @@ class ClientesExceptionHandler {
         return problema(HttpStatus.BAD_REQUEST, "Dados inválidos", e.getMessage());
     }
 
+    @ExceptionHandler(ConsultaPublica.ConsultaException.class)
+    ProblemDetail consulta(ConsultaPublica.ConsultaException e) {
+        return problema(e.status(), e.status() == HttpStatus.NOT_FOUND ? "Não encontrado" : "Consulta indisponível",
+                e.getMessage());
+    }
+
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     ProblemDetail conflitoDeVersao() {
         return problema(HttpStatus.PRECONDITION_FAILED, "Versão desatualizada",
