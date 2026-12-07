@@ -17,6 +17,7 @@ editado: se a decisão mudar, escreva um novo ADR que o substitui e marque o ant
 | [0009](0009-api-contract-first-openapi.md) | API contract-first em OpenAPI 3.1 | aceito |
 | [0010](0010-provisionamento-consumidor-de-contrato.md) | Provisionamento como módulo consumidor de ContratoAtivado | aceito |
 | [0011](0011-login-federado-broker.md) | Login federado com o Auth Server como broker | aceito |
+| [0012](0012-hexagonal-dentro-dos-modulos.md) | Arquitetura hexagonal dentro de cada módulo da Core API | aceito |
 
 ## Modelo
 
