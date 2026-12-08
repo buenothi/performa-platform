@@ -1111,7 +1111,7 @@ components:
         razaoSocial: { type: string, maxLength: 200 }
         nomeFantasia: { type: [string, 'null'], maxLength: 200 }
         cnpj: { type: [string, 'null'], description: 'Com ou sem máscara; validado pelos dígitos verificadores' }
-        endereco: { type: [string, 'null'], maxLength: 400, description: Em uma linha, como sai no contrato }
+        endereco: { type: [string, 'null'], maxLength: 400, description: 'Em uma linha, como sai no contrato' }
         email: { type: [string, 'null'], format: email }
         telefone: { type: [string, 'null'], description: DDD e número }
         site: { type: [string, 'null'], maxLength: 200 }
