@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.performacloud.platform.core.clientes.Empresas;
 import br.com.performacloud.platform.core.clientes.FichaDaEmpresa;
+import br.com.performacloud.platform.core.configuracoes.ConfiguracoesDaPerforma;
+import br.com.performacloud.platform.core.configuracoes.DadosDaPerforma;
 import br.com.performacloud.platform.core.contatos.Contatos;
 import br.com.performacloud.platform.core.contatos.ResumoDoContato;
 import br.com.performacloud.platform.core.contratos.ContratoAtivado;
@@ -62,13 +64,13 @@ public class ContratoService {
     private final GeradorDePdf pdf;
     private final ArquivoDeDocumentos arquivos;
     private final ProvedorAssinatura assinatura;
-    private final Contratada performa;
+    private final ConfiguracoesDaPerforma configuracoes;
     private final ApplicationEventPublisher eventos;
     private final Clock clock;
 
     ContratoService(ContratoRepositorio contratos, ModeloRepositorio modelos, Empresas empresas, Contatos contatos,
                     MotorDeModelos motor, GeradorDePdf pdf, ArquivoDeDocumentos arquivos,
-                    ProvedorAssinatura assinatura, Contratada performa, ApplicationEventPublisher eventos,
+                    ProvedorAssinatura assinatura, ConfiguracoesDaPerforma configuracoes, ApplicationEventPublisher eventos,
                     Clock clock) {
         this.contratos = contratos;
         this.modelos = modelos;
@@ -78,7 +80,7 @@ public class ContratoService {
         this.pdf = pdf;
         this.arquivos = arquivos;
         this.assinatura = assinatura;
-        this.performa = performa;
+        this.configuracoes = configuracoes;
         this.eventos = eventos;
         this.clock = clock;
     }
@@ -293,7 +295,7 @@ public class ContratoService {
         if (pessoas.stream().noneMatch(p -> p.tem(FOCAL))) {
             pendencias.add("Cadastre um contato com papel Ponto focal");
         }
-        Map<String, Object> variaveis = MontagemDasVariaveis.montar(c, empresa, signatario, performa, hoje());
+        Map<String, Object> variaveis = MontagemDasVariaveis.montar(c, empresa, signatario, contratada(), hoje());
         for (String p : MontagemDasVariaveis.faltando(versao.referencias(), variaveis)) {
             if (!pendencias.contains(p)) {
                 pendencias.add(p);
@@ -361,5 +363,11 @@ public class ContratoService {
     @FunctionalInterface
     private interface Transicao {
         void aplicar(Contrato c, Ator ator, Instant agora);
+    }
+
+    /** A Performa como contratada, sempre com os dados atuais de Configurações. */
+    private Contratada contratada() {
+        DadosDaPerforma d = configuracoes.dadosDaPerforma();
+        return new Contratada(d.razaoSocial(), d.cnpj(), d.endereco());
     }
 }

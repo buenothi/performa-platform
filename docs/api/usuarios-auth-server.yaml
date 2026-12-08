@@ -1,0 +1,193 @@
+openapi: 3.1.0
+info:
+  title: Performa Platform · Auth Server · Usuários do time
+  version: 0.1.0
+  description: |
+    Gestão dos usuários do time Performa (Configurações > Usuários do Service Manager).
+    Fica no Auth Server porque credenciais moram no banco dele (ADR-0004).
+
+    O navegador chama o BFF em `/api/v1/usuarios/**`; o BFF repassa ao Auth Server com o access token
+    do usuário. Só aceita token do próprio Auth Server com `tenant_type=OPERADOR` e papel `PERFORMA_ADMIN`.
+
+    A senha nunca passa pelo administrador: criar um usuário (ou pedir um link novo) devolve um link de
+    convite, que a pessoa abre para criar a própria senha (`GET/POST /convite/{token}`, páginas do Auth Server).
+    O link vale 72 h (`performa.auth.convite-validade`), uma vez só, e o banco guarda apenas o hash.
+servers:
+  - url: http://localhost:8081
+    description: Via BFF do Service Manager (com cookie de sessão)
+  - url: http://localhost:9000
+    description: Auth Server direto (com Bearer)
+security:
+  - bearer: []
+tags:
+  - name: Usuários do time
+paths:
+  /api/v1/usuarios:
+    get:
+      tags: [Usuários do time]
+      operationId: listarUsuariosDoTime
+      responses:
+        '200':
+          description: Usuários do tenant operador, em ordem de nome
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Usuario' } }
+    post:
+      tags: [Usuários do time]
+      operationId: criarUsuarioDoTime
+      summary: Cadastra e devolve o link de convite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nome, email, papeis]
+              properties:
+                nome: { type: string, maxLength: 200 }
+                email: { type: string, format: email }
+                papeis: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Papel' } }
+      responses:
+        '201':
+          description: Criado, com convite pendente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsuarioComConvite' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '409': { $ref: '#/components/responses/Conflito' }
+  /api/v1/usuarios/papeis:
+    get:
+      tags: [Usuários do time]
+      operationId: listarPapeisDoTime
+      responses:
+        '200':
+          description: Papéis que a tela oferece
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    codigo: { $ref: '#/components/schemas/Papel' }
+                    descricao: { type: string }
+  /api/v1/usuarios/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Usuários do time]
+      operationId: buscarUsuarioDoTime
+      responses:
+        '200':
+          description: Usuário
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Usuários do time]
+      operationId: atualizarUsuarioDoTime
+      summary: Muda nome e papéis (valem no próximo login; as sessões abertas caem)
+      description: O administrador não pode tirar o próprio papel de admin, e o time precisa manter um admin ativo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nome, papeis]
+              properties:
+                nome: { type: string, maxLength: 200 }
+                papeis: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Papel' } }
+      responses:
+        '200':
+          description: Atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/usuarios/{id}/acoes/desativar:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Usuários do time]
+      operationId: desativarUsuarioDoTime
+      summary: Tira o acesso na hora (derruba as sessões e invalida links pendentes)
+      responses:
+        '200':
+          description: Desativado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/Invalido' }
+  /api/v1/usuarios/{id}/acoes/reativar:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Usuários do time]
+      operationId: reativarUsuarioDoTime
+      responses:
+        '200':
+          description: Reativado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+  /api/v1/usuarios/{id}/acoes/gerar-convite:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Usuários do time]
+      operationId: gerarConviteDoUsuario
+      summary: Link novo (convite perdido ou nova senha); invalida os anteriores
+      responses:
+        '200':
+          description: Link gerado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsuarioComConvite' }
+        '400': { $ref: '#/components/responses/Invalido' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Invalido:
+      description: Regra violada (detail em português)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
+    Conflito:
+      description: Já existe usuário com o e-mail
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
+    NaoEncontrado:
+      description: Não é usuário do time
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
+  schemas:
+    Papel:
+      type: string
+      enum: [PERFORMA_ADMIN, PERFORMA_COMERCIAL, PERFORMA_FINANCEIRO, PERFORMA_JURIDICO, PERFORMA_TECNICO]
+    Usuario:
+      type: object
+      required: [id, nome, email, papeis, situacao, criadoEm]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        email: { type: string, format: email }
+        papeis: { type: array, items: { $ref: '#/components/schemas/Papel' } }
+        situacao: { type: string, enum: [ATIVO, CONVITE_PENDENTE, DESATIVADO] }
+        ultimoAcessoEm: { type: [string, 'null'], format: date-time }
+        criadoEm: { type: string, format: date-time }
+        conviteExpiraEm: { type: [string, 'null'], format: date-time, description: Link pendente mais recente }
+    UsuarioComConvite:
+      type: object
+      properties:
+        usuario: { $ref: '#/components/schemas/Usuario' }
+        convite:
+          type: object
+          properties:
+            url: { type: string, format: uri, description: Só existe nesta resposta }
+            expiraEm: { type: string, format: date-time }
+    Problema:
+      type: object
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }

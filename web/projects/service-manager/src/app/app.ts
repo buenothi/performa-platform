@@ -11,12 +11,14 @@ import { ItemMenu, Sessao, Shell } from '@performa/shared';
 export class App {
   private readonly sessao = inject(Sessao);
 
-  // Catálogo, Usuários e Auditoria entram no menu quando os módulos chegarem.
+  // Catálogo e Auditoria entram no menu quando os módulos chegarem. Usuários ficam em Configurações.
   // Modelos de contrato ficam numa aba dentro de Contratos (ver ModuloContratos).
   protected readonly menu = computed<ItemMenu[]>(() => {
     this.sessao.me(); // recalcula quando a sessão carrega
     const itens: ItemMenu[] = [{ rotulo: 'Empresas', rota: '/empresas', icone: 'empresa' }];
     if (this.sessao.pode('contratos:ler')) itens.push({ rotulo: 'Contratos', rota: '/contratos', icone: 'contratos' });
+    // Sempre por último: usuários do time e ajustes centralizados, só para o administrador.
+    if (this.sessao.pode('configuracoes:ler')) itens.push({ rotulo: 'Configurações', rota: '/configuracoes', icone: 'configuracoes' });
     return itens;
   });
 }

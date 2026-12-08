@@ -35,6 +35,10 @@ tags:
     description: Modelos de contrato versionados, com variáveis (time Performa).
   - name: Contratos
     description: Contratos gerados a partir de um modelo, do rascunho à ativação.
+  - name: Configurações
+    description: |
+      Ajustes centralizados do Service Manager (só PERFORMA_ADMIN). Os usuários do time ficam no
+      Auth Server (ADR-0004): ver `usuarios-auth-server.yaml`.
 paths:
   /api/v1/me:
     get:
@@ -978,6 +982,54 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/TransicaoInvalida' }
+  /api/v1/configuracoes/dados-da-performa:
+    get:
+      tags: [Configurações]
+      operationId: buscarDadosDaPerforma
+      summary: A Performa como contratada nos contratos
+      description: |
+        Exige `configuracoes:ler`. Enquanto ninguém salvar, devolve os valores de `performa.contratada.*`
+        (variáveis de ambiente) com `salvo=false` e ETag `"0"`.
+      responses:
+        '200':
+          description: Dados atuais
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DadosDaPerforma' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    put:
+      tags: [Configurações]
+      operationId: salvarDadosDaPerforma
+      summary: Salva os dados da Performa
+      description: |
+        Exige `configuracoes:editar`. Valem para os contratos gerados dali em diante
+        (`{{performa.razao_social}}`, `{{performa.documento}}`, `{{performa.endereco}}`).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EdicaoDadosDaPerforma' }
+      responses:
+        '200':
+          description: Salvos
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DadosDaPerforma' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '412':
+          description: Outra pessoa salvou depois da sua leitura
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
 components:
   securitySchemes:
     bearer:
@@ -1052,6 +1104,29 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemaComPendencias' }
   schemas:
+    EdicaoDadosDaPerforma:
+      type: object
+      required: [razaoSocial]
+      properties:
+        razaoSocial: { type: string, maxLength: 200 }
+        nomeFantasia: { type: [string, 'null'], maxLength: 200 }
+        cnpj: { type: [string, 'null'], description: 'Com ou sem máscara; validado pelos dígitos verificadores' }
+        endereco: { type: [string, 'null'], maxLength: 400, description: Em uma linha, como sai no contrato }
+        email: { type: [string, 'null'], format: email }
+        telefone: { type: [string, 'null'], description: DDD e número }
+        site: { type: [string, 'null'], maxLength: 200 }
+    DadosDaPerforma:
+      allOf:
+        - $ref: '#/components/schemas/EdicaoDadosDaPerforma'
+        - type: object
+          required: [versao, salvo]
+          properties:
+            cnpj: { type: [string, 'null'], pattern: '^\d{14}$' }
+            telefone: { type: [string, 'null'], pattern: '^\d{10,11}$' }
+            versao: { type: integer, format: int64 }
+            salvo: { type: boolean, description: 'false = ainda valem as variáveis de ambiente' }
+            atualizadoEm: { type: [string, 'null'], format: date-time }
+            atualizadoPor: { type: [string, 'null'] }
     TipoTenant:
       type: string
       enum: [OPERADOR, CLIENTE]
