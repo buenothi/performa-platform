@@ -1,5 +1,6 @@
 package br.com.performacloud.platform.core.clientes.internal.adaptadores.persistencia;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,6 +15,9 @@ import br.com.performacloud.platform.core.clientes.internal.dominio.Estagio;
 interface EmpresaJpaRepository extends JpaRepository<EmpresaEntity, UUID> {
 
     boolean existsByDocumento(String documento);
+
+    @Query("select e.id, e.razaoSocial from EmpresaEntity e where e.id in :ids")
+    List<Object[]> razoesSociais(@Param("ids") Collection<UUID> ids);
 
     List<EmpresaEntity> findByEstagioOrderByRazaoSocial(Estagio estagio, Pageable pageable);
 

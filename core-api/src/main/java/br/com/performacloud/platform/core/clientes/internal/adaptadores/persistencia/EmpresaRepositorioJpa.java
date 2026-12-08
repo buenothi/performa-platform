@@ -1,6 +1,9 @@
 package br.com.performacloud.platform.core.clientes.internal.adaptadores.persistencia;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -36,6 +39,15 @@ class EmpresaRepositorioJpa implements EmpresaRepositorio {
     @Override
     public boolean existeDocumento(String documento) {
         return jpa.existsByDocumento(documento);
+    }
+
+    @Override
+    public Map<UUID, String> razoesSociais(Collection<UUID> ids) {
+        Map<UUID, String> nomes = new HashMap<>();
+        if (!ids.isEmpty()) {
+            jpa.razoesSociais(ids).forEach(linha -> nomes.put((UUID) linha[0], (String) linha[1]));
+        }
+        return nomes;
     }
 
     @Override

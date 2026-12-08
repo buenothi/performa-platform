@@ -31,6 +31,10 @@ tags:
     description: Pré-preenchimento por CNPJ e CEP.
   - name: Histórico
     description: Trilha de auditoria da empresa.
+  - name: Modelos
+    description: Modelos de contrato versionados, com variáveis (time Performa).
+  - name: Contratos
+    description: Contratos gerados a partir de um modelo, do rascunho à ativação.
 paths:
   /api/v1/me:
     get:
@@ -469,6 +473,511 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '503': { $ref: '#/components/responses/ConsultaIndisponivel' }
+  /api/v1/modelos:
+    get:
+      tags: [Modelos]
+      operationId: listarModelos
+      summary: Modelos de contrato, com a última versão publicada
+      description: Exige `modelos:ler` (só time Performa).
+      responses:
+        '200':
+          description: Modelos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ModeloResumo' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Modelos]
+      operationId: criarModelo
+      summary: Cria um modelo (nasce como rascunho, sem versão publicada)
+      description: Exige `modelos:editar`. O texto precisa ser um template válido.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosModelo' }
+      responses:
+        '201':
+          description: Criado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Modelo' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/ComPendencias' }
+  /api/v1/modelos/variaveis:
+    get:
+      tags: [Modelos]
+      operationId: catalogoDeVariaveis
+      summary: Variáveis, campos do item e funções que um modelo pode usar
+      description: Exige `modelos:ler`. Campos manuais usam o prefixo `manual.` e são preenchidos em cada contrato.
+      responses:
+        '200':
+          description: Catálogo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogoDeVariaveis' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/modelos/pre-visualizacao:
+    post:
+      tags: [Modelos]
+      operationId: preVisualizarModelo
+      summary: Renderiza um texto de modelo com dados de exemplo
+      description: Exige `modelos:ler`. Não grava nada. Variáveis desconhecidas voltam em `pendencias`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [corpo]
+              properties:
+                corpo: { type: string, maxLength: 500000 }
+      responses:
+        '200':
+          description: Prévia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Previa' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/ComPendencias' }
+  /api/v1/modelos/{modeloId}:
+    parameters:
+      - $ref: '#/components/parameters/ModeloId'
+    get:
+      tags: [Modelos]
+      operationId: buscarModelo
+      summary: Busca um modelo, com o texto em edição e as versões publicadas
+      description: Exige `modelos:ler`.
+      responses:
+        '200':
+          description: Modelo
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Modelo' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Modelos]
+      operationId: editarModelo
+      summary: Salva o rascunho do modelo
+      description: Exige `modelos:editar`. Não muda versões publicadas nem contratos já gerados.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosModelo' }
+      responses:
+        '200':
+          description: Salvo
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Modelo' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+        '422': { $ref: '#/components/responses/ComPendencias' }
+  /api/v1/modelos/{modeloId}/acoes/publicar:
+    parameters:
+      - $ref: '#/components/parameters/ModeloId'
+    post:
+      tags: [Modelos]
+      operationId: publicarModelo
+      summary: Publica o rascunho como nova versão imutável
+      description: Exige `modelos:editar`. Recusa variáveis fora do catálogo (422). Contratos novos passam a usar esta versão.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Publicado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Modelo' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+        '422': { $ref: '#/components/responses/ComPendencias' }
+  /api/v1/contratos:
+    get:
+      tags: [Contratos]
+      operationId: listarContratos
+      summary: Contratos de todas as empresas, do mais recente ao mais antigo
+      description: Exige `contratos:ler` (só time Performa).
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/StatusContrato' }
+      responses:
+        '200':
+          description: Contratos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ContratoResumo' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/empresas/{empresaId}/contratos:
+    parameters:
+      - $ref: '#/components/parameters/EmpresaId'
+    get:
+      tags: [Contratos]
+      operationId: contratosDaEmpresa
+      summary: Contratos de uma empresa
+      description: Exige `contratos:ler`.
+      responses:
+        '200':
+          description: Contratos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ContratoResumo' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Contratos]
+      operationId: criarContrato
+      summary: Cria um contrato em rascunho a partir da última versão publicada do modelo
+      description: Exige `contratos:editar`. Publica `StatusDoContratoAlterado`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosContrato' }
+      responses:
+        '201':
+          description: Criado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contrato' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/empresas/{empresaId}/contratos/{contratoId}:
+    parameters:
+      - $ref: '#/components/parameters/EmpresaId'
+      - $ref: '#/components/parameters/ContratoId'
+    get:
+      tags: [Contratos]
+      operationId: buscarContrato
+      summary: Busca um contrato, com documento e linha do tempo
+      description: Exige `contratos:ler`.
+      responses:
+        '200':
+          description: Contrato
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contrato' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Contratos]
+      operationId: editarContrato
+      summary: Edita o rascunho
+      description: Exige `contratos:editar`. Só em RASCUNHO. Trocar `modeloId` passa a usar a última versão publicada dele.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosContrato' }
+      responses:
+        '200':
+          description: Salvo
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contrato' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+  /api/v1/empresas/{empresaId}/contratos/{contratoId}/pre-visualizacao:
+    parameters:
+      - $ref: '#/components/parameters/EmpresaId'
+      - $ref: '#/components/parameters/ContratoId'
+    get:
+      tags: [Contratos]
+      operationId: preVisualizarContrato
+      summary: Documento preenchido com os dados atuais e o que falta para enviar
+      description: Exige `contratos:ler`.
+      responses:
+        '200':
+          description: Prévia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Previa' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/empresas/{empresaId}/contratos/{contratoId}/acoes/enviar-assinatura:
+    parameters:
+      - $ref: '#/components/parameters/EmpresaId'
+      - $ref: '#/components/parameters/ContratoId'
+    post:
+      tags: [Contratos]
+      operationId: enviarContratoParaAssinatura
+      summary: Gera o PDF, guarda o hash e envia ao cliente para aceite
+      description: Exige `contratos:editar`. RASCUNHO para AGUARDANDO_ASSINATURA. Com pendências, responde 422.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Enviado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contrato' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+        '422': { $ref: '#/components/responses/ComPendencias' }
+  /api/v1/empresas/{empresaId}/contratos/{contratoId}/acoes/reabrir:
+    parameters:
+      - $ref: '#/components/parameters/EmpresaId'
+      - $ref: '#/components/parameters/ContratoId'
+    post:
+      tags: [Contratos]
+      operationId: reabrirContrato
+      summary: Volta um contrato aguardando aceite para rascunho e descarta o documento
+      description: Exige `contratos:editar`. O motivo é obrigatório e fica na linha do tempo.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: Reaberto
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contrato' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+  /api/v1/empresas/{empresaId}/contratos/{contratoId}/acoes/cancelar:
+    parameters:
+      - $ref: '#/components/parameters/EmpresaId'
+      - $ref: '#/components/parameters/ContratoId'
+    post:
+      tags: [Contratos]
+      operationId: cancelarContrato
+      summary: Cancela um contrato antes do aceite
+      description: Exige `contratos:editar`. O motivo é obrigatório.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: Cancelado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contrato' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+  /api/v1/empresas/{empresaId}/contratos/{contratoId}/acoes/ativar:
+    parameters:
+      - $ref: '#/components/parameters/EmpresaId'
+      - $ref: '#/components/parameters/ContratoId'
+    post:
+      tags: [Contratos]
+      operationId: ativarContrato
+      summary: Ativa um contrato aceito antes do job diário
+      description: |
+        Exige `contratos:ativar`. ASSINADO para ATIVO. Publica `ContratoAtivado` e leva a empresa ao estágio ATIVO.
+        Sem esta ação, um job diário ativa os contratos aceitos cuja vigência começou.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Ativado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contrato' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+  /api/v1/empresas/{empresaId}/contratos/{contratoId}/documento.pdf:
+    parameters:
+      - $ref: '#/components/parameters/EmpresaId'
+      - $ref: '#/components/parameters/ContratoId'
+    get:
+      tags: [Contratos]
+      operationId: pdfDoContrato
+      summary: PDF enviado ao cliente
+      description: Exige `contratos:ler`. Só existe depois do envio para aceite.
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, contentMediaType: application/pdf }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/minha-empresa/contratos:
+    get:
+      tags: [Minha empresa]
+      operationId: meusContratos
+      summary: Contratos da empresa do usuário (rascunhos não aparecem)
+      description: Exige `minha-empresa:ler`.
+      responses:
+        '200':
+          description: Contratos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ContratoResumo' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/minha-empresa/contratos/{contratoId}:
+    parameters:
+      - $ref: '#/components/parameters/ContratoId'
+    get:
+      tags: [Minha empresa]
+      operationId: meuContrato
+      summary: Um contrato da empresa do usuário (sem dados do modelo)
+      description: Exige `minha-empresa:ler`.
+      responses:
+        '200':
+          description: Contrato
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contrato' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/minha-empresa/contratos/{contratoId}/documento.pdf:
+    parameters:
+      - $ref: '#/components/parameters/ContratoId'
+    get:
+      tags: [Minha empresa]
+      operationId: pdfDoMeuContrato
+      summary: PDF do contrato para o cliente ler antes do aceite
+      description: Exige `minha-empresa:ler`.
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, contentMediaType: application/pdf }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/minha-empresa/contratos/{contratoId}/acoes/aceitar:
+    parameters:
+      - $ref: '#/components/parameters/ContratoId'
+    post:
+      tags: [Minha empresa]
+      operationId: aceitarContrato
+      summary: Aceite simples do contrato
+      description: |
+        Exige `contratos:aceitar` (CLIENTE_ADMIN). O `hashSha256` precisa ser o do documento lido: se o contrato
+        mudou depois, responde 409. Grava data, usuário e IP. Se a vigência já começou, o contrato fica ATIVO na hora.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hashSha256, concordo]
+              properties:
+                hashSha256: { type: string, maxLength: 64 }
+                concordo: { type: boolean, const: true }
+      responses:
+        '200':
+          description: Aceito
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contrato' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+  /api/v1/minha-empresa/contratos/{contratoId}/acoes/recusar:
+    parameters:
+      - $ref: '#/components/parameters/ContratoId'
+    post:
+      tags: [Minha empresa]
+      operationId: recusarContrato
+      summary: O cliente pede ajustes; o contrato volta a rascunho para o time Performa
+      description: Exige `contratos:aceitar`. O motivo é obrigatório e fica na linha do tempo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: Devolvido ao time
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contrato' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
 components:
   securitySchemes:
     bearer:
@@ -490,6 +999,16 @@ components:
       schema: { type: string, format: uuid }
     ContatoId:
       name: contatoId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ContratoId:
+      name: contratoId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ModeloId:
+      name: modeloId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -522,6 +1041,16 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
+    TransicaoInvalida:
+      description: A ação não vale para a situação atual (por exemplo, editar um contrato já enviado)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    ComPendencias:
+      description: Faltam dados ou o modelo tem erros; a lista `pendencias` diz o quê
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemaComPendencias' }
   schemas:
     TipoTenant:
       type: string
@@ -717,8 +1246,10 @@ components:
       properties:
         acao:
           type: string
-          enum: [EMPRESA_CRIADA, EMPRESA_ATUALIZADA, ESTAGIO_ALTERADO, CONTATO_CRIADO, CONTATO_ATUALIZADO, CONTATO_REMOVIDO]
-        recurso: { type: string, enum: [empresa, contato] }
+          enum: [EMPRESA_CRIADA, EMPRESA_ATUALIZADA, ESTAGIO_ALTERADO, CONTATO_CRIADO, CONTATO_ATUALIZADO, CONTATO_REMOVIDO,
+                 CONTRATO_CRIADO, CONTRATO_RASCUNHO, CONTRATO_AGUARDANDO_ASSINATURA, CONTRATO_ASSINADO, CONTRATO_ATIVO,
+                 CONTRATO_CANCELADO]
+        recurso: { type: string, enum: [empresa, contato, contrato] }
         recursoId: { type: [string, 'null'], format: uuid }
         atorId: { type: [string, 'null'] }
         atorTipo:
@@ -727,7 +1258,7 @@ components:
             - type: 'null'
         detalhes:
           type: object
-          description: 'EMPRESA_ATUALIZADA: campos; ESTAGIO_ALTERADO: de e para; CONTATO_*: papeis.'
+          description: 'EMPRESA_ATUALIZADA: campos; ESTAGIO_ALTERADO: de e para; CONTATO_*: papeis; CONTRATO_*: numero, de e para.'
           additionalProperties: true
         em: { type: string, format: date-time }
     Problema:
@@ -739,3 +1270,205 @@ components:
         status: { type: integer }
         detail: { type: string }
         instance: { type: string }
+    StatusContrato:
+      type: string
+      enum: [RASCUNHO, AGUARDANDO_ASSINATURA, ASSINADO, ATIVO, CANCELADO]
+    IndiceReajuste:
+      type: string
+      enum: [IPCA, IGPM]
+    Previa:
+      type: object
+      required: [pendencias]
+      properties:
+        html:
+          type: [string, 'null']
+          description: Documento HTML completo e sanitizado (para um iframe com sandbox).
+        pendencias: { type: array, items: { type: string } }
+    DadosModelo:
+      type: object
+      required: [nome, corpo]
+      properties:
+        nome: { type: string, maxLength: 150 }
+        descricao: { type: [string, 'null'], maxLength: 500 }
+        corpo:
+          type: string
+          maxLength: 500000
+          description: HTML com variáveis Handlebars. Parciais e saída sem escape são recusadas.
+    ModeloResumo:
+      type: object
+      required: [id, nome, temRascunho, atualizadoEm]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        descricao: { type: [string, 'null'] }
+        versaoPublicada: { type: [integer, 'null'] }
+        publicadaEm: { type: [string, 'null'], format: date-time }
+        temRascunho: { type: boolean }
+        atualizadoEm: { type: string, format: date-time }
+    Modelo:
+      type: object
+      required: [id, nome, corpo, temRascunho, versoes, atualizadoEm, versao]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        descricao: { type: [string, 'null'] }
+        corpo: { type: string, description: 'Rascunho se houver; senão, o texto da última versão publicada.' }
+        temRascunho: { type: boolean }
+        versoes:
+          type: array
+          items:
+            type: object
+            required: [id, numero, publicadaEm, variaveisManuais]
+            properties:
+              id: { type: string, format: uuid }
+              numero: { type: integer }
+              publicadaEm: { type: string, format: date-time }
+              variaveisManuais: { type: array, items: { type: string } }
+        atualizadoEm: { type: string, format: date-time }
+        versao: { type: integer, format: int64 }
+    VariavelDoModelo:
+      type: object
+      required: [nome, descricao, grupo, obrigatoria]
+      properties:
+        nome: { type: string, examples: [empresa.razao_social] }
+        descricao: { type: string }
+        grupo: { type: string }
+        obrigatoria: { type: boolean }
+    CatalogoDeVariaveis:
+      type: object
+      required: [variaveis, camposDoItem, funcoes]
+      properties:
+        variaveis: { type: array, items: { $ref: '#/components/schemas/VariavelDoModelo' } }
+        camposDoItem: { type: array, items: { $ref: '#/components/schemas/VariavelDoModelo' } }
+        funcoes:
+          type: array
+          items:
+            type: object
+            required: [nome, exemplo, resultado]
+            properties:
+              nome: { type: string }
+              exemplo: { type: string }
+              resultado: { type: string }
+    ItemContrato:
+      type: object
+      required: [descricao, quantidade, valorUnitario]
+      properties:
+        descricao: { type: string, maxLength: 300 }
+        quantidade: { type: integer, minimum: 1, maximum: 100000 }
+        valorUnitario: { type: number, description: Valor mensal por unidade }
+        valorImplantacao: { type: [number, 'null'] }
+        valorMensal: { type: number, readOnly: true, description: quantidade × valorUnitario }
+    DadosContrato:
+      type: object
+      required: [modeloId]
+      properties:
+        modeloId: { type: string, format: uuid }
+        signatarioId:
+          type: [string, 'null']
+          format: uuid
+          description: Contato com papel Signatário. Vazio usa o primeiro signatário da empresa.
+        vigenciaInicio: { type: [string, 'null'], format: date }
+        vigenciaMeses: { type: integer, minimum: 1, maximum: 120, default: 12 }
+        renovacaoAutomatica: { type: boolean, default: true }
+        indiceReajuste: { $ref: '#/components/schemas/IndiceReajuste' }
+        avisoPrevioDias: { type: integer, minimum: 0, maximum: 365, default: 30 }
+        fidelidadeMeses: { type: [integer, 'null'], minimum: 1, maximum: 120 }
+        itens: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/ItemContrato' } }
+        variaveisManuais:
+          type: object
+          description: Valores dos campos `manual.*` do modelo, sem o prefixo.
+          additionalProperties: { type: string }
+    ContratoResumo:
+      type: object
+      required: [id, empresaId, numero, status, valorMensalTotal, atualizadoEm]
+      properties:
+        id: { type: string, format: uuid }
+        empresaId: { type: string, format: uuid }
+        empresa: { type: [string, 'null'], description: Razão social (só na lista do time) }
+        numero: { type: string, examples: [PC-2026-0001] }
+        status: { $ref: '#/components/schemas/StatusContrato' }
+        vigenciaInicio: { type: [string, 'null'], format: date }
+        valorMensalTotal: { type: number }
+        atualizadoEm: { type: string, format: date-time }
+    Contrato:
+      type: object
+      required: [id, empresaId, numero, status, vigenciaMeses, renovacaoAutomatica, indiceReajuste, avisoPrevioDias,
+                 itens, valorMensalTotal, valorImplantacaoTotal, variaveisManuais, historico, criadoEm, atualizadoEm, versao]
+      properties:
+        id: { type: string, format: uuid }
+        empresaId: { type: string, format: uuid }
+        numero: { type: string }
+        status: { $ref: '#/components/schemas/StatusContrato' }
+        modelo:
+          description: Versão do modelo usada. Vem vazio para usuário de cliente.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, nome, versao, variaveisManuais]
+              properties:
+                id: { type: string, format: uuid }
+                nome: { type: string }
+                versao: { type: integer }
+                variaveisManuais: { type: array, items: { type: string } }
+        signatarioId: { type: [string, 'null'], format: uuid }
+        vigenciaInicio: { type: [string, 'null'], format: date }
+        vigenciaFim: { type: [string, 'null'], format: date }
+        vigenciaMeses: { type: integer }
+        renovacaoAutomatica: { type: boolean }
+        indiceReajuste: { $ref: '#/components/schemas/IndiceReajuste' }
+        avisoPrevioDias: { type: integer }
+        fidelidadeMeses: { type: [integer, 'null'] }
+        itens: { type: array, items: { $ref: '#/components/schemas/ItemContrato' } }
+        valorMensalTotal: { type: number }
+        valorImplantacaoTotal: { type: number }
+        variaveisManuais: { type: object, additionalProperties: { type: string } }
+        documento:
+          description: PDF gerado no envio para aceite; vazio em rascunho.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [hashSha256, geradoEm, tamanho, provedorAssinatura]
+              properties:
+                hashSha256: { type: string }
+                geradoEm: { type: string, format: date-time }
+                tamanho: { type: integer, format: int64 }
+                provedorAssinatura: { type: string, examples: [ACEITE_SIMPLES] }
+                aceite:
+                  oneOf:
+                    - type: 'null'
+                    - type: object
+                      required: [em, usuarioId]
+                      properties:
+                        em: { type: string, format: date-time }
+                        usuarioId: { type: string }
+                        ip: { type: [string, 'null'] }
+        ativadoEm: { type: [string, 'null'], format: date-time }
+        historico:
+          type: array
+          items:
+            type: object
+            required: [para, atorTipo, em]
+            properties:
+              de:
+                oneOf:
+                  - $ref: '#/components/schemas/StatusContrato'
+                  - type: 'null'
+              para: { $ref: '#/components/schemas/StatusContrato' }
+              motivo: { type: [string, 'null'] }
+              atorTipo: { type: string, enum: [OPERADOR, CLIENTE, SISTEMA] }
+              em: { type: string, format: date-time }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+        versao: { type: integer, format: int64 }
+    Motivo:
+      type: object
+      required: [motivo]
+      properties:
+        motivo: { type: string, maxLength: 1000 }
+    ProblemaComPendencias:
+      allOf:
+        - $ref: '#/components/schemas/Problema'
+        - type: object
+          required: [pendencias]
+          properties:
+            pendencias: { type: array, items: { type: string } }

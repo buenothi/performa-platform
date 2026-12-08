@@ -2,8 +2,18 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
-import { Contato, Empresa, MinhaEmpresaApi, Sessao, formatarDocumento, pendenciasDoCadastro } from '@performa/shared';
-import { forkJoin } from 'rxjs';
+import {
+  Contato,
+  ContratoResumo,
+  Empresa,
+  MeusContratosApi,
+  MinhaEmpresaApi,
+  Sessao,
+  formatarDocumento,
+  formatarMoeda,
+  pendenciasDoCadastro,
+} from '@performa/shared';
+import { catchError, forkJoin, of } from 'rxjs';
 
 /** "O que falta eu fazer?": progresso e um cartão por pendência, pensado para o celular. */
 @Component({
@@ -23,6 +33,15 @@ import { forkJoin } from 'rxjs';
           <h1>{{ e.nomeFantasia || e.razaoSocial }}</h1>
           <p class="doc">{{ e.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF' }} {{ doc(e.documento) }}</p>
 
+          @for (c of aguardandoAceite(); track c.id) {
+            <div class="cartao proxima aceite">
+              <p class="etiqueta">Contrato aguardando aceite</p>
+              <h3>Contrato {{ c.numero }} · {{ moeda(c.valorMensalTotal) }} por mês</h3>
+              <p>Confira os termos e registre o aceite.</p>
+              <a mat-flat-button [routerLink]="['/contratos', c.id]">Ver contrato</a>
+            </div>
+          }
+
           <section class="progresso" aria-labelledby="t-progresso">
             <h2 id="t-progresso">Seu cadastro</h2>
             <mat-progress-bar mode="determinate" [value]="percentual()" aria-label="Progresso do cadastro" />
@@ -38,7 +57,7 @@ import { forkJoin } from 'rxjs';
                   <h3>{{ p.rotulo }}</h3>
                   <p>{{ p.acao }}.</p>
                   @if (podeEditar()) {
-                    @if (primeira) {
+                    @if (primeira && !aguardandoAceite().length) {
                       <a mat-flat-button [routerLink]="p.onde === 'empresa' ? '/empresa' : '/contatos'" [fragment]="p.campo">
                         {{ p.onde === 'empresa' ? 'Completar agora' : 'Ir para contatos' }}
                       </a>
@@ -57,7 +76,7 @@ import { forkJoin } from 'rxjs';
           } @else {
             <div class="cartao pronto">
               <h3>Cadastro completo</h3>
-              <p>Obrigado! Em breve você confere e assina seu contrato por aqui.</p>
+              <p>{{ temContrato() ? 'Obrigado! Seu contrato está em Contratos.' : 'Obrigado! Em breve você confere e aceita seu contrato por aqui.' }}</p>
             </div>
           }
         }
@@ -79,6 +98,7 @@ import { forkJoin } from 'rxjs';
     .proxima { border-color: var(--brand-dark); }
     .etiqueta { margin: 0 0 4px !important; font-size: .8125rem; font-weight: 700; color: var(--brand-dark) !important; text-transform: uppercase; letter-spacing: .04em; }
     .nota { color: var(--ink-2); }
+    .aceite { margin-bottom: 20px; }
     @media (min-width: 600px) { .cartao a { width: auto; } }
   `,
 })
@@ -86,6 +106,10 @@ export class Inicio {
   private readonly sessao = inject(Sessao);
   protected readonly empresa = signal<Empresa | null>(null);
   protected readonly contatos = signal<Contato[]>([]);
+  protected readonly contratos = signal<ContratoResumo[]>([]);
+  protected readonly aguardandoAceite = computed(() => this.contratos().filter((c) => c.status === 'AGUARDANDO_ASSINATURA'));
+  protected readonly temContrato = computed(() => this.contratos().some((c) => c.status !== 'CANCELADO'));
+  protected readonly moeda = formatarMoeda;
   protected readonly estado = signal<'carregando' | 'ok' | 'erro'>('carregando');
   protected readonly doc = formatarDocumento;
   protected readonly podeEditar = computed(() => this.sessao.pode('minha-empresa:editar'));
@@ -101,10 +125,13 @@ export class Inicio {
 
   constructor() {
     const api = inject(MinhaEmpresaApi);
-    forkJoin([api.buscar(), api.contatos.listar()]).subscribe({
-      next: ([e, c]) => {
+    // Contratos não bloqueiam a tela: se falharem, o Início segue sem o cartão.
+    const contratos = inject(MeusContratosApi).listar().pipe(catchError(() => of([] as ContratoResumo[])));
+    forkJoin([api.buscar(), api.contatos.listar(), contratos]).subscribe({
+      next: ([e, c, k]) => {
         this.empresa.set(e);
         this.contatos.set(c);
+        this.contratos.set(k);
         this.estado.set('ok');
       },
       error: () => this.estado.set('erro'),

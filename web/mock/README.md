@@ -19,6 +19,10 @@ compartilhada: um contato criado no Service Manager aparece no Smart Cloud. Ctrl
   endereço de cobrança, uma pessoa física.
 - Contatos com papéis variados. A empresa do cliente (Silva & Moraes) fica com o cadastro pela metade, para
   ver as pendências: sem quantidade de usuários, CEP sem código IBGE e sem signatário.
+- Contratos: um modelo publicado ("Prestação de serviços gerenciados"), um rascunho pronto para enviar
+  (Sorriso Pleno) e um contrato aguardando aceite na empresa do cliente, para ver o aceite no Smart Cloud.
+  A prévia imita o motor de modelos (troca variáveis e repete `{{#each itens}}`) e o link do PDF abre o
+  contrato em HTML. Código em `contratos-simulados.mjs`.
 - Histórico, consulta de CNPJ e de CEP (qualquer número válido devolve um cadastro de exemplo).
 - Tudo que você cadastra, edita ou remove vale até parar o processo; ao subir de novo, os dados voltam ao
   original.

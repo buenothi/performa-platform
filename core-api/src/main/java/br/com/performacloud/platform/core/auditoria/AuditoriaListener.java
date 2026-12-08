@@ -2,6 +2,7 @@ package br.com.performacloud.platform.core.auditoria;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -13,6 +14,7 @@ import br.com.performacloud.platform.core.clientes.EmpresaAtualizada;
 import br.com.performacloud.platform.core.clientes.EmpresaCriada;
 import br.com.performacloud.platform.core.clientes.EstagioDaEmpresaAlterado;
 import br.com.performacloud.platform.core.contatos.ContatoAlterado;
+import br.com.performacloud.platform.core.contratos.StatusDoContratoAlterado;
 import br.com.performacloud.platform.core.shared.TipoTenant;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -54,6 +56,17 @@ class AuditoriaListener {
     void on(ContatoAlterado evento) {
         registrar(evento.eventId(), evento.empresaId(), evento.ator(), evento.atorTipo(), "CONTATO_" + evento.tipo(),
                 "contato", evento.contatoId(), Map.of("papeis", evento.papeis()), evento.ocorridoEm());
+    }
+
+    @ApplicationModuleListener
+    void on(StatusDoContratoAlterado evento) {
+        Map<String, Object> depois = new LinkedHashMap<>();
+        depois.put("numero", evento.numero());
+        depois.put("de", evento.de());
+        depois.put("para", evento.para());
+        String acao = evento.de() == null ? "CONTRATO_CRIADO" : "CONTRATO_" + evento.para();
+        registrar(evento.eventId(), evento.empresaId(), evento.ator(), evento.atorTipo(), acao, "contrato",
+                evento.contratoId(), depois, evento.ocorridoEm());
     }
 
     private void registrar(UUID eventId, UUID tenantId, String ator, TipoTenant atorTipo, String acao, String recurso,

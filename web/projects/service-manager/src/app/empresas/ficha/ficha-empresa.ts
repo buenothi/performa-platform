@@ -4,13 +4,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   AcoesDeContato,
   CICLO_DE_VIDA,
   Contato,
   ContatosApi,
+  ContratoResumo,
+  ContratosApi,
   ESTAGIOS,
   Empresa,
   EmpresasApi,
@@ -21,9 +22,12 @@ import {
   PAPEIS,
   PORTES,
   SEGMENTOS,
+  STATUS_CONTRATO,
   Sessao,
+  classeDoStatus,
   formatarCep,
   formatarDocumento,
+  formatarMoeda,
   mensagemDeErro,
   opcoes,
   pendenciasDoCadastro,
@@ -36,7 +40,7 @@ type Aba = (typeof ABAS)[number];
 /** Ficha da empresa: responde "o que falta para este cliente avançar". */
 @Component({
   selector: 'app-ficha-empresa',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatMenuModule, MatTabsModule, MatTooltipModule, ListaContatos],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatMenuModule, MatTabsModule, ListaContatos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ficha-empresa.html',
   styleUrl: './ficha-empresa.scss',
@@ -46,6 +50,7 @@ export class FichaEmpresa implements OnInit {
 
   protected readonly sessao = inject(Sessao);
   private readonly api = inject(EmpresasApi);
+  private readonly contratosApi = inject(ContratosApi);
   private readonly acoesContato = inject(AcoesDeContato);
   private readonly aviso = inject(MatSnackBar);
   private readonly router = inject(Router);
@@ -54,6 +59,8 @@ export class FichaEmpresa implements OnInit {
   protected readonly empresa = signal<Empresa | null>(null);
   protected readonly contatos = signal<Contato[]>([]);
   protected readonly historico = signal<EventoHistorico[] | null>(null);
+  protected readonly contratos = signal<ContratoResumo[] | null>(null);
+  protected readonly erroContratos = signal<string | null>(null);
   protected readonly erro = signal<string | null>(null);
   protected readonly mudandoEstagio = signal(false);
   protected readonly aba = signal<number>(0);
@@ -69,6 +76,9 @@ export class FichaEmpresa implements OnInit {
   protected readonly cep = formatarCep;
   protected readonly texto = textoDoEvento;
   protected readonly autor = autorDoEvento;
+  protected readonly statusContrato = STATUS_CONTRATO;
+  protected readonly classeContrato = classeDoStatus;
+  protected readonly moeda = formatarMoeda;
 
   protected readonly pendencias = computed(() => {
     const e = this.empresa();
@@ -91,13 +101,23 @@ export class FichaEmpresa implements OnInit {
       error: (e) => this.erro.set(mensagemDeErro(e, 'Não foi possível carregar a empresa.')),
     });
     this.carregarContatos();
-    if (ABAS[this.aba()] === 'historico') this.carregarHistorico();
+    this.aoAbrir(ABAS[this.aba()]);
   }
 
   protected trocarAba(i: number): void {
     this.aba.set(i);
     this.router.navigate([], { queryParams: { aba: i === 0 ? null : ABAS[i] }, replaceUrl: true });
-    if (ABAS[i] === 'historico') this.carregarHistorico();
+    this.aoAbrir(ABAS[i]);
+  }
+
+  private aoAbrir(aba: Aba): void {
+    if (aba === 'historico') this.carregarHistorico();
+    if (aba === 'contratos' && this.contratos() === null) {
+      this.contratosApi.daEmpresa(this.id()).subscribe({
+        next: (l) => this.contratos.set(l),
+        error: (e) => this.erroContratos.set(mensagemDeErro(e, 'Não foi possível carregar os contratos.')),
+      });
+    }
   }
 
   protected irPara(aba: Aba): void {

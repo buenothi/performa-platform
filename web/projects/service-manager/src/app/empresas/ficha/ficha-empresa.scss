@@ -52,3 +52,7 @@ address { font-style: normal; font-size: .925rem; }
 @media (max-width: 599.98px) {
   .ciclo li:not(.atual) .rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+
+.tabela-contratos { width: 100%; border-collapse: collapse; }
+.tabela-contratos th, .tabela-contratos td { padding: 10px 8px; border-bottom: 1px solid var(--line, #e5e5e5); text-align: left; }
+.tabela-contratos .num { text-align: right; font-variant-numeric: tabular-nums; }

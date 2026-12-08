@@ -1,6 +1,8 @@
 package br.com.performacloud.platform.core.clientes.internal.dominio;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,6 +17,9 @@ public interface EmpresaRepositorio {
     boolean existe(UUID id);
 
     boolean existeDocumento(String documento);
+
+    /** Razão social das empresas visíveis entre as pedidas. */
+    Map<UUID, String> razoesSociais(Collection<UUID> ids);
 
     /**
      * Empresas em ordem de razão social.

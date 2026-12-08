@@ -22,5 +22,35 @@ export const routes: Routes = [
     title: 'Editar empresa · Performa Service Manager',
     loadComponent: () => import('./empresas/editar-empresa').then((m) => m.EditarEmpresa),
   },
+  {
+    path: 'empresas/:empresaId/contratos/novo',
+    title: 'Novo contrato · Performa Service Manager',
+    loadComponent: () => import('./contratos/contrato').then((m) => m.ContratoPage),
+  },
+  {
+    path: 'empresas/:empresaId/contratos/:contratoId',
+    title: 'Contrato · Performa Service Manager',
+    loadComponent: () => import('./contratos/contrato').then((m) => m.ContratoPage),
+  },
+  {
+    path: 'contratos',
+    title: 'Contratos · Performa Service Manager',
+    loadComponent: () => import('./contratos/lista-contratos').then((m) => m.ListaContratos),
+  },
+  {
+    path: 'modelos',
+    title: 'Modelos de contrato · Performa Service Manager',
+    loadComponent: () => import('./modelos/lista-modelos').then((m) => m.ListaModelos),
+  },
+  {
+    path: 'modelos/novo',
+    title: 'Novo modelo · Performa Service Manager',
+    loadComponent: () => import('./modelos/editor-modelo').then((m) => m.EditorModelo),
+  },
+  {
+    path: 'modelos/:id',
+    title: 'Modelo de contrato · Performa Service Manager',
+    loadComponent: () => import('./modelos/editor-modelo').then((m) => m.EditorModelo),
+  },
   { path: '**', redirectTo: 'empresas' },
 ];

@@ -2,6 +2,7 @@ package br.com.performacloud.platform.core.contatos.internal.aplicacao;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -11,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.performacloud.platform.core.clientes.Empresas;
 import br.com.performacloud.platform.core.contatos.ContatoAlterado;
+import br.com.performacloud.platform.core.contatos.Contatos;
+import br.com.performacloud.platform.core.contatos.ResumoDoContato;
 import br.com.performacloud.platform.core.contatos.internal.dominio.Contato;
 import br.com.performacloud.platform.core.contatos.internal.dominio.Contato.DadosContato;
 import br.com.performacloud.platform.core.contatos.internal.dominio.ContatoNaoEncontradoException;
@@ -22,7 +25,7 @@ import br.com.performacloud.platform.core.shared.VersaoDesatualizadaException;
 /** Casos de uso de contatos. A empresa é validada pela API pública do módulo Clientes ({@link Empresas}). */
 @Service
 @Transactional
-public class ContatoService {
+public class ContatoService implements Contatos {
 
     private final ContatoRepositorio repositorio;
     private final Empresas empresas;
@@ -40,6 +43,15 @@ public class ContatoService {
     public List<Contato> listar(UUID empresaId) {
         exigirEmpresa(empresaId);
         return repositorio.listarAtivos(empresaId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ResumoDoContato> daEmpresa(UUID empresaId) {
+        return repositorio.listarAtivos(empresaId).stream()
+                .map(c -> new ResumoDoContato(c.id(), c.nome(), c.cpf(), c.email(), c.cargo(),
+                        new LinkedHashSet<>(c.nomesDosPapeis())))
+                .toList();
     }
 
     @Transactional(readOnly = true)

@@ -100,11 +100,17 @@ export type AcaoHistorico =
   | 'ESTAGIO_ALTERADO'
   | 'CONTATO_CRIADO'
   | 'CONTATO_ATUALIZADO'
-  | 'CONTATO_REMOVIDO';
+  | 'CONTATO_REMOVIDO'
+  | 'CONTRATO_CRIADO'
+  | 'CONTRATO_RASCUNHO'
+  | 'CONTRATO_AGUARDANDO_ASSINATURA'
+  | 'CONTRATO_ASSINADO'
+  | 'CONTRATO_ATIVO'
+  | 'CONTRATO_CANCELADO';
 
 export interface EventoHistorico {
   acao: AcaoHistorico;
-  recurso: 'empresa' | 'contato';
+  recurso: 'empresa' | 'contato' | 'contrato';
   recursoId: string | null;
   atorId: string | null;
   atorTipo: 'OPERADOR' | 'CLIENTE' | null;
