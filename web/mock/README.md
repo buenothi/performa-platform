@@ -34,3 +34,9 @@ mandar `/api` e `/logout` para a porta certa. Rota nova no contrato precisa entr
 na simulação; o que não estiver simulado responde 404 com o nome da rota.
 
 Isto é só para desenvolvimento de tela: não vai para o build nem para as imagens Docker.
+
+## macOS antigo
+
+O `dev:*` usa o Sass em JavaScript (`NG_BUILD_SASS_EMBEDDED=0`), porque o binário do `sass-embedded` só roda
+a partir do macOS 14. Para `npm run build` ou `start:*` num macOS mais antigo, use a mesma variável:
+`NG_BUILD_SASS_EMBEDDED=0 npm run build`.
