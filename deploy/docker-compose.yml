@@ -97,6 +97,7 @@ services:
       PERFORMA_RAZAO_SOCIAL: ${PERFORMA_RAZAO_SOCIAL:-Performa Cloud}
       PERFORMA_CNPJ: ${PERFORMA_CNPJ:-}
       PERFORMA_ENDERECO: ${PERFORMA_ENDERECO:-}
+      PERFORMA_CHAVE_SEGREDOS: ${PERFORMA_CHAVE_SEGREDOS:-}
     depends_on:
       postgres: { condition: service_healthy }
       auth-server: { condition: service_healthy }

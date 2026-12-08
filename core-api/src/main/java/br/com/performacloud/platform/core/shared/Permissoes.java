@@ -27,15 +27,22 @@ public final class Permissoes {
     public static final String CONTRATOS_ACEITAR = "contratos:aceitar";
     public static final String MODELOS_LER = "modelos:ler";
     public static final String MODELOS_EDITAR = "modelos:editar";
+    public static final String CATALOGO_LER = "catalogo:ler";
+    public static final String CATALOGO_EDITAR = "catalogo:editar";
+    public static final String CONFIGURACOES_LER = "configuracoes:ler";
+    public static final String CONFIGURACOES_EDITAR = "configuracoes:editar";
+    /** Gerenciar os usuários do time Performa. A regra vale no Auth Server (papel PERFORMA_ADMIN); aqui serve à tela. */
+    public static final String USUARIOS_GERENCIAR = "usuarios:gerenciar";
 
     private static final Map<String, Set<String>> POR_PAPEL = Map.of(
             "PERFORMA_ADMIN", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
-                    AUDITORIA_LER, CONTRATOS_LER, CONTRATOS_EDITAR, CONTRATOS_ATIVAR, MODELOS_LER, MODELOS_EDITAR),
+                    AUDITORIA_LER, CONTRATOS_LER, CONTRATOS_EDITAR, CONTRATOS_ATIVAR, MODELOS_LER, MODELOS_EDITAR,
+                    CONFIGURACOES_LER, CONFIGURACOES_EDITAR, USUARIOS_GERENCIAR, CATALOGO_LER, CATALOGO_EDITAR),
             "PERFORMA_COMERCIAL", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
-                    CONTRATOS_LER, CONTRATOS_EDITAR, MODELOS_LER),
-            "PERFORMA_FINANCEIRO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER),
+                    CONTRATOS_LER, CONTRATOS_EDITAR, MODELOS_LER, CATALOGO_LER),
+            "PERFORMA_FINANCEIRO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, CATALOGO_LER),
             "PERFORMA_JURIDICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, MODELOS_LER, MODELOS_EDITAR),
-            "PERFORMA_TECNICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER),
+            "PERFORMA_TECNICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, CATALOGO_LER),
             "CLIENTE_ADMIN", Set.of(MINHA_EMPRESA_LER, MINHA_EMPRESA_EDITAR, CONTRATOS_ACEITAR),
             "CLIENTE_FINANCEIRO", Set.of(MINHA_EMPRESA_LER),
             "CLIENTE_LEITOR", Set.of(MINHA_EMPRESA_LER));

@@ -1,0 +1,70 @@
+package br.com.performacloud.platform.core.configuracoes.internal.dominio;
+
+import java.util.List;
+import java.util.Optional;
+
+/** Integrações que se configuram em Configurações &gt; Integrações, com os campos de cada uma. */
+public enum TipoIntegracao {
+
+    ASAAS("Asaas", "Cobrança, boletos, Pix e NFS-e", List.of("SANDBOX", "PRODUCAO"), List.of(
+            Campo.segredo("api_key", "Chave de API", true, "Em Asaas > Integrações > Chave de API"),
+            Campo.segredo("token_webhook", "Token do webhook", false,
+                    "O mesmo token informado ao criar o webhook no Asaas"))),
+
+    CLICKSIGN("Clicksign", "Assinatura eletrônica dos contratos", List.of("SANDBOX", "PRODUCAO"), List.of(
+            Campo.segredo("access_token", "Access token", true, "Em Clicksign > Configurações > API"))),
+
+    WHATSAPP_OFICIAL("WhatsApp oficial (Meta)", "API oficial do WhatsApp Business (Cloud API)", List.of("PRODUCAO"), List.of(
+            Campo.parametro("phone_number_id", "ID do número de telefone", true, "No painel da Meta, em WhatsApp > Configuração da API"),
+            Campo.parametro("waba_id", "ID da conta do WhatsApp Business", true, null),
+            Campo.segredo("access_token", "Token de acesso permanente", true, "Token de um usuário do sistema da Meta"),
+            Campo.segredo("app_secret", "Chave secreta do app", false, "Valida a assinatura dos webhooks"),
+            Campo.segredo("verify_token", "Token de verificação do webhook", false, null))),
+
+    EVOLUTION("Evolution API", "WhatsApp não oficial, para estruturas enxutas", List.of("PRODUCAO"), List.of(
+            Campo.parametro("url_base", "Endereço da Evolution API", true, "Ex.: https://evolution.seudominio.com.br"),
+            Campo.parametro("instancia_padrao", "Instância padrão", false, null),
+            Campo.segredo("api_key", "API key global", true, "AUTHENTICATION_API_KEY do servidor da Evolution")));
+
+    private final String nome;
+    private final String descricao;
+    private final List<String> ambientes;
+    private final List<Campo> campos;
+
+    TipoIntegracao(String nome, String descricao, List<String> ambientes, List<Campo> campos) {
+        this.nome = nome;
+        this.descricao = descricao;
+        this.ambientes = ambientes;
+        this.campos = campos;
+    }
+
+    /** {@code segredo}: guardado cifrado e nunca devolvido pela API (só se está preenchido e o final). */
+    public record Campo(String nome, String rotulo, boolean segredo, boolean obrigatorio, String dica) {
+
+        static Campo segredo(String nome, String rotulo, boolean obrigatorio, String dica) {
+            return new Campo(nome, rotulo, true, obrigatorio, dica);
+        }
+
+        static Campo parametro(String nome, String rotulo, boolean obrigatorio, String dica) {
+            return new Campo(nome, rotulo, false, obrigatorio, dica);
+        }
+    }
+
+    public Optional<Campo> campo(String nome) {
+        return campos.stream().filter(c -> c.nome().equals(nome)).findFirst();
+    }
+
+    public static TipoIntegracao de(String valor) {
+        for (TipoIntegracao t : values()) {
+            if (t.name().equalsIgnoreCase(valor) || t.name().replace('_', '-').equalsIgnoreCase(valor)) {
+                return t;
+            }
+        }
+        throw new IntegracaoDesconhecidaException(valor);
+    }
+
+    public String nome() { return nome; }
+    public String descricao() { return descricao; }
+    public List<String> ambientes() { return ambientes; }
+    public List<Campo> campos() { return campos; }
+}

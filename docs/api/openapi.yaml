@@ -35,6 +35,12 @@ tags:
     description: Modelos de contrato versionados, com variáveis (time Performa).
   - name: Contratos
     description: Contratos gerados a partir de um modelo, do rascunho à ativação.
+  - name: Catálogo
+    description: Serviços que a Performa oferece, com preços (time Performa).
+  - name: Configurações
+    description: |
+      Ajustes centralizados do Service Manager (só PERFORMA_ADMIN). Os usuários do time ficam no
+      Auth Server (ADR-0004): ver `usuarios-auth-server.yaml`.
 paths:
   /api/v1/me:
     get:
@@ -978,6 +984,207 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/TransicaoInvalida' }
+  /api/v1/configuracoes/dados-da-performa:
+    get:
+      tags: [Configurações]
+      operationId: buscarDadosDaPerforma
+      summary: A Performa como contratada nos contratos
+      description: |
+        Exige `configuracoes:ler`. Enquanto ninguém salvar, devolve os valores de `performa.contratada.*`
+        (variáveis de ambiente) com `salvo=false` e ETag `"0"`.
+      responses:
+        '200':
+          description: Dados atuais
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DadosDaPerforma' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    put:
+      tags: [Configurações]
+      operationId: salvarDadosDaPerforma
+      summary: Salva os dados da Performa
+      description: |
+        Exige `configuracoes:editar`. Valem para os contratos gerados dali em diante
+        (`{{performa.razao_social}}`, `{{performa.documento}}`, `{{performa.endereco}}`).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EdicaoDadosDaPerforma' }
+      responses:
+        '200':
+          description: Salvos
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DadosDaPerforma' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '412':
+          description: Outra pessoa salvou depois da sua leitura
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/catalogo/servicos:
+    get:
+      tags: [Catálogo]
+      operationId: listarServicos
+      summary: Serviços do catálogo
+      description: Exige `catalogo:ler` (todo o time). `ativos=true` traz só os disponíveis para contrato.
+      parameters:
+        - { name: ativos, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Lista, ativos primeiro e na ordem do catálogo
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Servico' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Catálogo]
+      operationId: criarServico
+      summary: Cadastra um serviço
+      description: Exige `catalogo:editar` (PERFORMA_ADMIN).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosServico' }
+      responses:
+        '201':
+          description: Criado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Servico' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409':
+          description: Código já usado por outro serviço
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/catalogo/servicos/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Catálogo]
+      operationId: buscarServico
+      summary: Um serviço
+      responses:
+        '200':
+          description: Serviço
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Servico' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Catálogo]
+      operationId: atualizarServico
+      summary: Altera um serviço (desativar = ativo false; não se apaga)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosServico' }
+      responses:
+        '200':
+          description: Atualizado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Servico' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '412':
+          description: Outra pessoa alterou o serviço depois da sua leitura
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/configuracoes/integracoes:
+    get:
+      tags: [Configurações]
+      operationId: listarIntegracoes
+      summary: Asaas, Clicksign, WhatsApp oficial e Evolution
+      description: |
+        Exige `configuracoes:ler`. Segredos nunca voltam: cada campo secreto diz só se está preenchido e
+        os 4 últimos caracteres. `cofreDisponivel=false` quando falta `PERFORMA_CHAVE_SEGREDOS` no servidor.
+      responses:
+        '200':
+          description: Todas as integrações, configuradas ou não
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cofreDisponivel: { type: boolean }
+                  integracoes: { type: array, items: { $ref: '#/components/schemas/Integracao' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/configuracoes/integracoes/{tipo}:
+    parameters:
+      - { name: tipo, in: path, required: true, schema: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION] } }
+    put:
+      tags: [Configurações]
+      operationId: salvarIntegracao
+      summary: Liga, desliga e troca credenciais
+      description: |
+        Exige `configuracoes:editar`. Ligar exige os campos obrigatórios. Em `segredos`, campo ausente
+        mantém o valor gravado, texto vazio apaga e outro texto troca (gravado com AES-GCM).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ativa: { type: boolean }
+                ambiente: { type: string, enum: [SANDBOX, PRODUCAO] }
+                parametros: { type: object, additionalProperties: { type: string } }
+                segredos: { type: object, additionalProperties: { type: string } }
+      responses:
+        '200':
+          description: Salva
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Integracao' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409':
+          description: O servidor não tem PERFORMA_CHAVE_SEGREDOS para guardar segredos
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+        '412':
+          description: Outra pessoa salvou depois da sua leitura
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
 components:
   securitySchemes:
     bearer:
@@ -1052,6 +1259,75 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemaComPendencias' }
   schemas:
+    DadosServico:
+      type: object
+      required: [codigo, nome, cobranca, valorMensal]
+      properties:
+        codigo: { type: string, pattern: '^[a-z][a-z0-9_]{1,59}$', description: 'Identificador fixo, ex.: whatsapp_oficial' }
+        nome: { type: string, maxLength: 150 }
+        descricao: { type: [string, 'null'], maxLength: 500 }
+        cobranca: { type: string, enum: [MENSAL, POR_USUARIO] }
+        valorMensal: { type: number, minimum: 0, description: 'Por mês; em POR_USUARIO, por usuário' }
+        valorImplantacao: { type: number, minimum: 0, default: 0 }
+        ativo: { type: boolean, default: true }
+        ordem: { type: integer, default: 0 }
+    Servico:
+      allOf:
+        - $ref: '#/components/schemas/DadosServico'
+        - type: object
+          required: [id, versao]
+          properties:
+            id: { type: string, format: uuid }
+            atualizadoEm: { type: string, format: date-time }
+            versao: { type: integer, format: int64 }
+    Integracao:
+      type: object
+      properties:
+        tipo: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION] }
+        nome: { type: string }
+        descricao: { type: string }
+        ativa: { type: boolean }
+        ambiente: { type: string }
+        ambientes: { type: array, items: { type: string } }
+        configurada: { type: boolean }
+        atualizadoEm: { type: [string, 'null'], format: date-time }
+        versao: { type: integer, format: int64 }
+        campos:
+          type: array
+          items:
+            type: object
+            properties:
+              nome: { type: string }
+              rotulo: { type: string }
+              segredo: { type: boolean }
+              obrigatorio: { type: boolean }
+              dica: { type: [string, 'null'] }
+              valor: { type: [string, 'null'], description: Só para parâmetro (não secreto) }
+              preenchido: { type: boolean }
+              finalDoValor: { type: [string, 'null'], description: '4 últimos caracteres do segredo' }
+    EdicaoDadosDaPerforma:
+      type: object
+      required: [razaoSocial]
+      properties:
+        razaoSocial: { type: string, maxLength: 200 }
+        nomeFantasia: { type: [string, 'null'], maxLength: 200 }
+        cnpj: { type: [string, 'null'], description: 'Com ou sem máscara; validado pelos dígitos verificadores' }
+        endereco: { type: [string, 'null'], maxLength: 400, description: 'Em uma linha, como sai no contrato' }
+        email: { type: [string, 'null'], format: email }
+        telefone: { type: [string, 'null'], description: DDD e número }
+        site: { type: [string, 'null'], maxLength: 200 }
+    DadosDaPerforma:
+      allOf:
+        - $ref: '#/components/schemas/EdicaoDadosDaPerforma'
+        - type: object
+          required: [versao, salvo]
+          properties:
+            cnpj: { type: [string, 'null'], pattern: '^\d{14}$' }
+            telefone: { type: [string, 'null'], pattern: '^\d{10,11}$' }
+            versao: { type: integer, format: int64 }
+            salvo: { type: boolean, description: 'false = ainda valem as variáveis de ambiente' }
+            atualizadoEm: { type: [string, 'null'], format: date-time }
+            atualizadoPor: { type: [string, 'null'] }
     TipoTenant:
       type: string
       enum: [OPERADOR, CLIENTE]

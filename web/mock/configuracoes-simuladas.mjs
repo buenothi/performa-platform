@@ -1,0 +1,179 @@
+// Configurações da API simulada: usuários do time (no sistema real, moram no Auth Server) e dados da Performa.
+import { randomUUID } from 'node:crypto';
+
+const agora = () => new Date().toISOString();
+const diasAtras = (d) => new Date(Date.now() - d * 86_400_000).toISOString();
+const emHoras = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
+
+const PAPEIS = [
+  { codigo: 'PERFORMA_ADMIN', descricao: 'Administrador: tudo, inclusive usuários e configurações' },
+  { codigo: 'PERFORMA_COMERCIAL', descricao: 'Comercial: empresas, contatos e contratos' },
+  { codigo: 'PERFORMA_FINANCEIRO', descricao: 'Financeiro: consulta empresas e contratos' },
+  { codigo: 'PERFORMA_JURIDICO', descricao: 'Jurídico: modelos de contrato' },
+  { codigo: 'PERFORMA_TECNICO', descricao: 'Técnico: consulta empresas e contratos' },
+];
+const ordem = (papeis) => PAPEIS.map((p) => p.codigo).filter((c) => papeis.includes(c));
+
+// u-time é o usuário logado no Service Manager simulado.
+const usuarios = [
+  { id: 'u-time', nome: 'Thiago Bueno', email: 'thiago@performacloud.com.br', papeis: ['PERFORMA_ADMIN'], situacao: 'ATIVO',
+    ultimoAcessoEm: diasAtras(0), criadoEm: diasAtras(40), conviteExpiraEm: null },
+  { id: randomUUID(), nome: 'Mariana Costa', email: 'mariana@performacloud.com.br', papeis: ['PERFORMA_COMERCIAL'], situacao: 'ATIVO',
+    ultimoAcessoEm: diasAtras(1), criadoEm: diasAtras(20), conviteExpiraEm: null },
+  { id: randomUUID(), nome: 'Pedro Henrique Alves', email: 'pedro@performacloud.com.br', papeis: ['PERFORMA_TECNICO'], situacao: 'CONVITE_PENDENTE',
+    ultimoAcessoEm: null, criadoEm: diasAtras(1), conviteExpiraEm: emHoras(48) },
+  { id: randomUUID(), nome: 'Juliana Martins', email: 'juliana@performacloud.com.br', papeis: ['PERFORMA_JURIDICO', 'PERFORMA_FINANCEIRO'],
+    situacao: 'DESATIVADO', ultimoAcessoEm: diasAtras(60), criadoEm: diasAtras(90), conviteExpiraEm: null },
+];
+
+let dados = { razaoSocial: 'Performa Cloud', nomeFantasia: null, cnpj: null, endereco: null, email: null, telefone: null,
+  site: null, versao: 0, salvo: false, atualizadoEm: null, atualizadoPor: null };
+
+let regras = { validadeConviteHoras: 72, dominiosLiberados: ['performacloud.com.br'], atualizadoEm: null };
+
+let versaoServico = 0;
+const servico = (codigo, nome, descricao, cobranca, valorMensal, valorImplantacao, ativo = true) => ({
+  id: randomUUID(), codigo, nome, descricao, cobranca, valorMensal, valorImplantacao, ativo, ordem: versaoServico++,
+  atualizadoEm: diasAtras(3), versao: 0,
+});
+const servicos = [
+  servico('stack_n8n_ia', 'Automação n8n com IA', 'Stack n8n com agente de IA, hospedada e monitorada', 'MENSAL', 890, 2500),
+  servico('whatsapp_oficial', 'Atendimento WhatsApp oficial', 'Número na API oficial da Meta com Chatwoot', 'MENSAL', 390, 800),
+  servico('whatsapp_evolution', 'Atendimento WhatsApp (Evolution)', 'Para estruturas enxutas', 'MENSAL', 190, 400),
+  servico('pabx_asterisk', 'PABX em nuvem (Asterisk)', 'Ramal por usuário', 'POR_USUARIO', 39.9, 0),
+  servico('m365_suporte', 'Suporte Microsoft 365', null, 'POR_USUARIO', 25, 0, false),
+];
+
+const campo = (nome, rotulo, segredo, obrigatorio, dica = null) => ({ nome, rotulo, segredo, obrigatorio, dica, valor: null, preenchido: false, finalDoValor: null });
+const integracoes = [
+  { tipo: 'ASAAS', nome: 'Asaas', descricao: 'Cobrança, boletos, Pix e NFS-e', ativa: true, ambiente: 'SANDBOX', ambientes: ['SANDBOX', 'PRODUCAO'],
+    campos: [{ ...campo('api_key', 'Chave de API', true, true, 'Em Asaas > Integrações > Chave de API'), preenchido: true, finalDoValor: '9f3a' },
+      campo('token_webhook', 'Token do webhook', true, false, 'O mesmo token informado ao criar o webhook no Asaas')],
+    configurada: true, atualizadoEm: diasAtras(1), versao: 0 },
+  { tipo: 'CLICKSIGN', nome: 'Clicksign', descricao: 'Assinatura eletrônica dos contratos', ativa: false, ambiente: 'SANDBOX', ambientes: ['SANDBOX', 'PRODUCAO'],
+    campos: [campo('access_token', 'Access token', true, true, 'Em Clicksign > Configurações > API')], configurada: false, atualizadoEm: null, versao: 0 },
+  { tipo: 'WHATSAPP_OFICIAL', nome: 'WhatsApp oficial (Meta)', descricao: 'API oficial do WhatsApp Business (Cloud API)', ativa: false, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
+    campos: [campo('phone_number_id', 'ID do número de telefone', false, true, 'No painel da Meta, em WhatsApp > Configuração da API'),
+      campo('waba_id', 'ID da conta do WhatsApp Business', false, true), campo('access_token', 'Token de acesso permanente', true, true, 'Token de um usuário do sistema da Meta'),
+      campo('app_secret', 'Chave secreta do app', true, false, 'Valida a assinatura dos webhooks'), campo('verify_token', 'Token de verificação do webhook', true, false)],
+    configurada: false, atualizadoEm: null, versao: 0 },
+  { tipo: 'EVOLUTION', nome: 'Evolution API', descricao: 'WhatsApp não oficial, para estruturas enxutas', ativa: false, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
+    campos: [campo('url_base', 'Endereço da Evolution API', false, true, 'Ex.: https://evolution.seudominio.com.br'), campo('instancia_padrao', 'Instância padrão', false, false),
+      campo('api_key', 'API key global', true, true, 'AUTHENTICATION_API_KEY do servidor da Evolution')],
+    configurada: false, atualizadoEm: null, versao: 0 },
+];
+
+function rotasExtras({ req, res, corpo, ator, p, json, problema }) {
+  let m;
+  if (p === '/api/v1/usuarios/regras-de-acesso') {
+    if (req.method === 'GET') return json(res, regras), true;
+    const h = corpo.validadeConviteHoras;
+    if (!(h >= 1 && h <= 720)) return problema(res, 400, 'A validade do convite vai de 1 a 720 horas (30 dias)'), true;
+    regras = { validadeConviteHoras: h, dominiosLiberados: [...new Set(corpo.dominiosLiberados)], atualizadoEm: agora() };
+    return json(res, regras), true;
+  }
+  if (p === '/api/v1/catalogo/servicos' && req.method === 'GET') {
+    const ativos = new URL(req.url, 'http://x').searchParams.get('ativos') === 'true';
+    return json(res, servicos.filter((s) => !ativos || s.ativo).sort((a, b) => b.ativo - a.ativo || a.ordem - b.ordem)), true;
+  }
+  if (p === '/api/v1/catalogo/servicos' && req.method === 'POST') {
+    if (servicos.some((s) => s.codigo === corpo.codigo)) return problema(res, 409, `Já existe um serviço com o código ${corpo.codigo}`), true;
+    const s = { ...corpo, id: randomUUID(), atualizadoEm: agora(), versao: 0 };
+    servicos.push(s);
+    return json(res, s, 201), true;
+  }
+  if ((m = p.match(/^\/api\/v1\/catalogo\/servicos\/([^/]+)$/)) && req.method === 'PUT') {
+    const s = servicos.find((x) => x.id === m[1]);
+    if (!s) return problema(res, 404, 'Serviço não encontrado'), true;
+    Object.assign(s, corpo, { atualizadoEm: agora(), versao: s.versao + 1 });
+    return json(res, s), true;
+  }
+  if (p === '/api/v1/configuracoes/integracoes' && req.method === 'GET') return json(res, { cofreDisponivel: true, integracoes }), true;
+  if ((m = p.match(/^\/api\/v1\/configuracoes\/integracoes\/([A-Z_]+)$/)) && req.method === 'PUT') {
+    const i = integracoes.find((x) => x.tipo === m[1]);
+    if (!i) return problema(res, 404, 'Integração desconhecida'), true;
+    for (const c of i.campos) {
+      if (c.segredo && corpo.segredos?.[c.nome] !== undefined) {
+        const v = corpo.segredos[c.nome];
+        Object.assign(c, v ? { preenchido: true, finalDoValor: v.length > 8 ? v.slice(-4) : null } : { preenchido: false, finalDoValor: null });
+      }
+      if (!c.segredo) Object.assign(c, { valor: corpo.parametros?.[c.nome] || null, preenchido: !!corpo.parametros?.[c.nome] });
+    }
+    if (corpo.ativa) {
+      const falta = i.campos.find((c) => c.obrigatorio && !c.preenchido);
+      if (falta) return problema(res, 400, `Para ativar, preencha: ${falta.rotulo}`), true;
+    }
+    Object.assign(i, { ativa: corpo.ativa, ambiente: corpo.ambiente, configurada: true, atualizadoEm: agora(), versao: i.versao + 1 });
+    return json(res, i), true;
+  }
+  return false;
+}
+
+const convite = () => ({ url: `http://localhost:9000/convite/${randomUUID().replaceAll('-', '')}`, expiraEm: emHoras(regras.validadeConviteHoras) });
+
+/** Devolve true se tratou a rota. */
+export function rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problema }) {
+  const p = url.pathname;
+  if (!p.startsWith('/api/v1/usuarios') && !p.startsWith('/api/v1/configuracoes') && !p.startsWith('/api/v1/catalogo')) return false;
+  if (ator.tenantType !== 'OPERADOR') return problema(res, 403, 'Só o time Performa.'), true;
+  if (rotasExtras({ req, res, corpo, ator, p, json, problema })) return true;
+  let m;
+
+  if (p === '/api/v1/configuracoes/dados-da-performa') {
+    if (req.method === 'GET') return json(res, dados, 200, { etag: `"${dados.versao}"` }), true;
+    if (req.method === 'PUT') {
+      if (req.headers['if-match'] !== `"${dados.versao}"`) return problema(res, 412, 'Versão desatualizada.'), true;
+      if (!corpo.razaoSocial?.trim()) return problema(res, 400, 'Informe a razão social'), true;
+      dados = { ...corpo, cnpj: corpo.cnpj?.replace(/\D/g, '') || null, telefone: corpo.telefone?.replace(/\D/g, '') || null,
+        versao: dados.salvo ? dados.versao + 1 : 0, salvo: true, atualizadoEm: agora(), atualizadoPor: ator.usuarioId };
+      return json(res, dados, 200, { etag: `"${dados.versao}"` }), true;
+    }
+  }
+
+  if (p === '/api/v1/usuarios/papeis') return json(res, PAPEIS), true;
+  if (p === '/api/v1/usuarios' && req.method === 'GET') {
+    return json(res, [...usuarios].sort((a, b) => a.nome.localeCompare(b.nome))), true;
+  }
+  if (p === '/api/v1/usuarios' && req.method === 'POST') {
+    const email = corpo.email.trim().toLowerCase();
+    if (regras.dominiosLiberados.length && !regras.dominiosLiberados.includes(email.split('@')[1])) {
+      return problema(res, 400, `O e-mail precisa ser de um domínio liberado em Configurações > Acesso: ${regras.dominiosLiberados.join(', ')}`), true;
+    }
+    if (usuarios.some((u) => u.email === email)) return problema(res, 409, `Já existe um usuário com o e-mail ${email}`), true;
+    const c = convite();
+    const u = { id: randomUUID(), nome: corpo.nome, email, papeis: ordem(corpo.papeis), situacao: 'CONVITE_PENDENTE',
+      ultimoAcessoEm: null, criadoEm: agora(), conviteExpiraEm: c.expiraEm };
+    usuarios.push(u);
+    return json(res, { usuario: u, convite: c }, 201), true;
+  }
+  if ((m = p.match(/^\/api\/v1\/usuarios\/([^/]+)(\/acoes\/[a-z-]+)?$/))) {
+    const u = usuarios.find((x) => x.id === m[1]);
+    if (!u) return problema(res, 404, 'Usuário não encontrado.'), true;
+    const acao = m[2];
+    if (!acao && req.method === 'GET') return json(res, u), true;
+    if (!acao && req.method === 'PUT') {
+      if (u.id === ator.usuarioId && !corpo.papeis.includes('PERFORMA_ADMIN')) {
+        return problema(res, 400, 'Você não pode tirar o papel de administrador de você mesmo'), true;
+      }
+      Object.assign(u, { nome: corpo.nome, papeis: ordem(corpo.papeis) });
+      return json(res, u), true;
+    }
+    if (acao === '/acoes/desativar') {
+      if (u.id === ator.usuarioId) return problema(res, 400, 'Você não pode desativar o seu próprio usuário'), true;
+      Object.assign(u, { situacao: 'DESATIVADO', conviteExpiraEm: null });
+      return json(res, u), true;
+    }
+    if (acao === '/acoes/reativar') {
+      // Simplificação: no sistema real, quem nunca criou a senha volta como convite pendente.
+      u.situacao = 'ATIVO';
+      return json(res, u), true;
+    }
+    if (acao === '/acoes/gerar-convite') {
+      if (u.situacao === 'DESATIVADO') return problema(res, 400, 'Reative o usuário antes de gerar um link de acesso'), true;
+      const c = convite();
+      if (u.situacao === 'CONVITE_PENDENTE') u.conviteExpiraEm = c.expiraEm;
+      return json(res, { usuario: u, convite: c }), true;
+    }
+  }
+  return problema(res, 404, `Rota não simulada: ${req.method} ${p}`), true;
+}

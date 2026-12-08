@@ -33,6 +33,15 @@ spring:
       server:
         webmvc:
           routes:
+            # Usuários do time (Configurações > Usuários): moram no Auth Server (ADR-0004), não na Core API.
+            # Vem antes da rota geral /api/**; o Auth Server só aceita token de PERFORMA_ADMIN do tenant operador.
+            - id: auth-usuarios
+              uri: ${AUTH_INTERNAL_URL:http://localhost:9000}
+              order: -1
+              predicates:
+                - Path=/api/v1/usuarios,/api/v1/usuarios/**
+              filters:
+                - TokenRelay=
             - id: core-api
               uri: ${CORE_API_URL:http://localhost:8080}
               predicates:

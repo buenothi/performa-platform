@@ -6,11 +6,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import {
+  CatalogoApi,
   Contato,
   Contrato,
   ContratosApi,
@@ -22,6 +24,7 @@ import {
   ModeloResumo,
   ModelosApi,
   PedirMotivo,
+  ServicoDoCatalogo,
   STATUS_CONTRATO,
   StatusContrato,
   Sessao,
@@ -56,7 +59,7 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
   imports: [
     Icone,
     DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatFormFieldModule,
-    MatInputModule, MatSelectModule,
+    MatInputModule, MatMenuModule, MatSelectModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -162,7 +165,22 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
                   }
                 </div>
               }
-              @if (editavel()) { <button mat-stroked-button type="button" (click)="adicionarItem()">Adicionar item</button> }
+              @if (editavel()) {
+                <div class="adicionar">
+                  @if (catalogo().length) {
+                    <button mat-flat-button type="button" [matMenuTriggerFor]="menuCatalogo">Adicionar do catálogo</button>
+                    <mat-menu #menuCatalogo="matMenu">
+                      @for (s of catalogo(); track s.id) {
+                        <button mat-menu-item type="button" (click)="adicionarDoCatalogo(s)">
+                          <span>{{ s.nome }}</span>
+                          <span class="preco-menu">{{ moeda(s.valorMensal) }}{{ s.cobranca === 'POR_USUARIO' ? ' por usuário' : '' }}/mês</span>
+                        </button>
+                      }
+                    </mat-menu>
+                  }
+                  <button mat-stroked-button type="button" (click)="adicionarItem()">{{ catalogo().length ? 'Item avulso' : 'Adicionar item' }}</button>
+                </div>
+              }
               <p class="totais">Mensal <strong>{{ moeda(totais().mensal) }}</strong> · Implantação <strong>{{ moeda(totais().implantacao) }}</strong></p>
             </div>
 
@@ -299,6 +317,8 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
     .itens { display: flex; flex-direction: column; gap: 4px; }
     .item { display: flex; flex-wrap: wrap; gap: 12px 8px; align-items: flex-start; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
     .item .desc { flex: 3 1 240px; }
+    .adicionar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .preco-menu { display: block; color: var(--ink-2); font-size: .75rem; }
     .item .qtd { flex: 0 1 90px; }
     .item .valor { flex: 1 1 150px; }
     .remover { margin-top: 10px; }
@@ -355,6 +375,9 @@ export class ContratoPage implements OnInit {
   private readonly fb = inject(FormBuilder).nonNullable;
 
   protected readonly empresa = signal<Empresa | null>(null);
+  /** Serviços ativos do catálogo, para preencher itens. */
+  protected readonly catalogo = signal<ServicoDoCatalogo[]>([]);
+  private readonly catalogoApi = inject(CatalogoApi);
   protected readonly contrato = signal<Contrato | null>(null);
   protected readonly modelos = signal<ModeloResumo[]>([]);
   protected readonly contatos = signal<Contato[]>([]);
@@ -435,6 +458,9 @@ export class ContratoPage implements OnInit {
   });
 
   ngOnInit(): void {
+    if (this.sessao.pode('catalogo:ler')) {
+      this.catalogoApi.listar(true).subscribe({ next: (l) => this.catalogo.set(l) });
+    }
     const empresaId = this.empresaId();
     const id = this.contratoId();
     forkJoin({
@@ -456,6 +482,17 @@ export class ContratoPage implements OnInit {
         }
       },
       error: (e) => this.erro.set(mensagemDeErro(e, 'Não foi possível carregar a empresa.')),
+    });
+  }
+
+  /** Item preenchido com o serviço do catálogo; por usuário, a quantidade parte do número de usuários da empresa. */
+  protected adicionarDoCatalogo(s: ServicoDoCatalogo): void {
+    const usuarios = this.empresa()?.qtdUsuarios;
+    this.adicionarItem({
+      descricao: s.cobranca === 'POR_USUARIO' ? `${s.nome} (por usuário)` : s.nome,
+      quantidade: s.cobranca === 'POR_USUARIO' && usuarios ? usuarios : 1,
+      valorUnitario: s.valorMensal,
+      valorImplantacao: s.valorImplantacao,
     });
   }
 

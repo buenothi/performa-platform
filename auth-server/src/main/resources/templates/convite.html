@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Criar sua senha | Performa</title>
+  <link rel="stylesheet" th:href="@{/css/login.css}">
+</head>
+<body>
+<main class="card" aria-labelledby="titulo">
+  <img class="marca" th:src="@{/img/logo-performa.png}" alt="Performa Cloud Services" width="402" height="134">
+  <h1 id="titulo">Criar sua senha</h1>
+  <p class="intro">Olá, <strong th:text="${nome}">Nome</strong>. Defina a senha do seu acesso
+    (<span th:text="${email}">email</span>).</p>
+
+  <div class="alerta" role="alert" th:if="${erro}" th:text="${erro}">Erro</div>
+
+  <form method="post" novalidate>
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+    <input type="text" name="email" th:value="${email}" autocomplete="username" hidden>
+
+    <label for="senha">Nova senha</label>
+    <input id="senha" name="senha" type="password" autocomplete="new-password" required th:minlength="${minimo}" maxlength="128"
+           aria-describedby="dica" autofocus>
+    <p id="dica" class="dica">Pelo menos <span th:text="${minimo}">12</span> caracteres. Uma frase longa é mais segura e
+      mais fácil de lembrar.</p>
+
+    <label for="confirmacao">Repita a senha</label>
+    <input id="confirmacao" name="confirmacao" type="password" autocomplete="new-password" required maxlength="128">
+
+    <button type="submit">Salvar senha</button>
+  </form>
+
+  <p class="rodape">Este link é pessoal e vale uma vez só.</p>
+</main>
+</body>
+</html>

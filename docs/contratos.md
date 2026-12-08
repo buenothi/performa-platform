@@ -26,9 +26,10 @@ linha do tempo do contrato e para o histórico da empresa.
 
 ## Configuração
 
-Os dados da Performa como contratada vêm de variáveis de ambiente (`deploy/.env`):
-`PERFORMA_RAZAO_SOCIAL`, `PERFORMA_CNPJ` e `PERFORMA_ENDERECO`. Sem CNPJ e endereço, todo contrato fica
-com pendência e não pode ser enviado.
+Os dados da Performa como contratada ficam em **Configurações > Dados da Performa** no Service Manager
+(ver [configuracoes.md](configuracoes.md)). Até alguém salvar lá, valem as variáveis de ambiente
+(`deploy/.env`): `PERFORMA_RAZAO_SOCIAL`, `PERFORMA_CNPJ` e `PERFORMA_ENDERECO`. Sem CNPJ e endereço, todo
+contrato fica com pendência e não pode ser enviado.
 
 ## Segurança
 

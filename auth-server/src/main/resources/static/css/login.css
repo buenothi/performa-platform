@@ -35,3 +35,12 @@ button:hover { background: #a93a19; }
 .aviso { padding: 12px; border-radius: 10px; background: #e8f4ea; color: #1d5a2a; }
 .rodape { margin: 24px 0 0; font-size: .875rem; color: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Páginas do convite (definir senha). */
+.intro { margin: -8px 0 8px; color: var(--ink-2); }
+.dica { margin: 6px 0 0; font-size: .875rem; color: var(--ink-2); }
+.botao {
+  display: flex; align-items: center; justify-content: center; margin-top: 24px; min-height: 48px;
+  border-radius: 999px; background: var(--brand-dark); color: #fff; font-weight: 700; text-decoration: none;
+}
+.botao:hover { background: #a93a19; }
+.botao:focus-visible { outline: 3px solid var(--brand-dark); outline-offset: 2px; }

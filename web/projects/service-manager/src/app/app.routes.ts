@@ -1,4 +1,10 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
+import { Sessao } from '@performa/shared';
+
+/** Configurações é só do administrador; quem abrir o link sem permissão volta para Empresas. */
+const podeConfigurar: CanActivateFn = () =>
+  inject(Sessao).pode('configuracoes:ler') || inject(Router).createUrlTree(['/empresas']);
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'empresas' },
@@ -57,6 +63,39 @@ export const routes: Routes = [
     path: 'contratos/modelos/:id',
     title: 'Modelo de contrato · Performa Service Manager',
     loadComponent: () => import('./modelos/editor-modelo').then((m) => m.EditorModelo),
+  },
+  {
+    path: 'configuracoes',
+    loadComponent: () => import('./configuracoes/modulo-configuracoes').then((m) => m.ModuloConfiguracoes),
+    canActivate: [podeConfigurar],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'usuarios' },
+      {
+        path: 'usuarios',
+        title: 'Usuários · Configurações · Performa Service Manager',
+        loadComponent: () => import('./configuracoes/usuarios').then((m) => m.Usuarios),
+      },
+      {
+        path: 'acesso',
+        title: 'Acesso · Configurações · Performa Service Manager',
+        loadComponent: () => import('./configuracoes/acesso').then((m) => m.Acesso),
+      },
+      {
+        path: 'servicos',
+        title: 'Serviços e preços · Configurações · Performa Service Manager',
+        loadComponent: () => import('./configuracoes/servicos').then((m) => m.Servicos),
+      },
+      {
+        path: 'integracoes',
+        title: 'Integrações · Configurações · Performa Service Manager',
+        loadComponent: () => import('./configuracoes/integracoes').then((m) => m.Integracoes),
+      },
+      {
+        path: 'dados-da-performa',
+        title: 'Dados da Performa · Configurações · Performa Service Manager',
+        loadComponent: () => import('./configuracoes/dados-da-performa').then((m) => m.DadosDaPerforma),
+      },
+    ],
   },
   // Endereços antigos dos modelos, de antes de eles entrarem no módulo Contratos.
   { path: 'modelos', redirectTo: 'contratos/modelos' },
