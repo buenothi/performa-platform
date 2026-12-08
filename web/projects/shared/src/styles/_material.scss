@@ -41,3 +41,18 @@
     @include mat.dialog-overrides((container-shape: 14px));
   }
 }
+
+// Texto compacto nos componentes do Material (campos, listas, tabelas, abas, botões), no mesmo passo de
+// --fs-base. O padrão do Material é 16 px no corpo, grande demais para telas com muita informação.
+@mixin texto-compacto {
+  html {
+    @include mat.theme-overrides((
+      body-large-size: 14px,
+      body-large-line-height: 20px,
+      body-medium-size: 13px,
+      title-medium-size: 15px,
+      title-small-size: 13px,
+      label-large-size: 14px,
+    ));
+  }
+}

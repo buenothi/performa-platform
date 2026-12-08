@@ -14,5 +14,9 @@
   --atencao: #7a4b00;
   --atencao-bg: #fff2d6;
   --radius: 14px;
+  // Tamanhos de texto das páginas; cada face ajusta em styles.scss (ver material.texto-compacto).
+  --fs-base: 14px;
+  --fs-h1: 1.375rem;
+  --fs-h2: 1.0625rem;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }

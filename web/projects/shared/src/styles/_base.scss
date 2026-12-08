@@ -6,11 +6,11 @@ body {
   margin: 0;
   background: var(--bg-alt);
   color: var(--ink);
-  font: 16px/1.5 var(--font);
+  font: var(--fs-base)/1.5 var(--font);
 }
 
-h1 { margin: 0 0 16px; font-size: 1.5rem; line-height: 1.25; }
-h2 { font-size: 1.15rem; }
+h1 { margin: 0 0 16px; font-size: var(--fs-h1); line-height: 1.25; }
+h2 { font-size: var(--fs-h2); }
 
 :focus-visible { outline: 3px solid var(--brand-dark); outline-offset: 2px; }
 
@@ -48,6 +48,6 @@ h2 { font-size: 1.15rem; }
 /* Título de módulo com ícone: <h1><pf-icone nome="empresa" />Empresas</h1>. */
 h1:has(> pf-icone) { display: flex; align-items: center; gap: 12px; }
 h1 > pf-icone {
-  --pf-icone: 24px; padding: 8px; border-radius: 10px;
+  --pf-icone: 22px; padding: 8px; border-radius: 10px;
   color: var(--brand-dark); background: var(--brand-claro);
 }

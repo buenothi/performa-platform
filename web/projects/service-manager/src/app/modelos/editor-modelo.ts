@@ -8,6 +8,7 @@ import {
   input,
   signal,
   viewChild,
+  TemplateRef,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -16,7 +17,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatTabsModule } from '@angular/material/tabs';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -37,7 +38,7 @@ import {
  */
 @Component({
   selector: 'app-editor-modelo',
-  imports: [Icone, DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatTabsModule],
+  imports: [Icone, DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatDialogModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p class="trilha"><a routerLink="/contratos">Contratos</a> / <a routerLink="/contratos/modelos">Modelos</a> / {{ modelo()?.nome ?? 'Novo modelo' }}</p>
@@ -105,53 +106,41 @@ import {
           }
         </form>
 
-        <aside class="cartao lateral">
-          <mat-tab-group [selectedIndex]="abaLateral()" (selectedIndexChange)="abaLateral.set($event)">
-            <mat-tab label="Variáveis">
-              <div class="catalogo">
-                @if (catalogo(); as c) {
-                  @for (g of grupos(); track g[0]) {
-                    <h3>{{ g[0] }}</h3>
-                    <ul>
-                      @for (v of g[1]; track v.nome) {
-                        <li><button type="button" class="variavel" (click)="inserir(chave(v.nome))" [disabled]="!podeEditar()">
-                          <code>{{ chave(v.nome) }}</code><span>{{ v.descricao }}</span>
-                        </button></li>
-                      }
-                    </ul>
+        <aside class="cartao lateral" aria-labelledby="t-variaveis">
+          <h2 id="t-variaveis">Variáveis</h2>
+          <p class="mudo dica">Clique para inserir no texto, onde estiver o cursor.</p>
+          <div class="catalogo">
+            @if (catalogo(); as c) {
+              @for (g of grupos(); track g[0]) {
+                <h3>{{ g[0] }}</h3>
+                <ul>
+                  @for (v of g[1]; track v.nome) {
+                    <li><button type="button" class="variavel" (click)="inserir(chave(v.nome))" [disabled]="!podeEditar()">
+                      <code>{{ chave(v.nome) }}</code><span>{{ v.descricao }}</span>
+                    </button></li>
                   }
-                  <h3>Itens (dentro de each itens)</h3>
-                  <ul>
-                    @for (v of c.camposDoItem; track v.nome) {
-                      <li><button type="button" class="variavel" (click)="inserir(chave(v.nome))" [disabled]="!podeEditar()">
-                        <code>{{ chave(v.nome) }}</code><span>{{ v.descricao }}</span>
-                      </button></li>
-                    }
-                  </ul>
-                  <h3>Formatação e blocos</h3>
-                  <ul>
-                    @for (f of c.funcoes; track f.nome) {
-                      <li><button type="button" class="variavel" (click)="inserir(f.exemplo)" [disabled]="!podeEditar()">
-                        <code>{{ f.exemplo }}</code><span>{{ f.resultado }}</span>
-                      </button></li>
-                    }
-                  </ul>
-                } @else {
-                  <div class="esqueleto" aria-busy="true"></div>
+                </ul>
+              }
+              <h3>Itens (dentro de each itens)</h3>
+              <ul>
+                @for (v of c.camposDoItem; track v.nome) {
+                  <li><button type="button" class="variavel" (click)="inserir(chave(v.nome))" [disabled]="!podeEditar()">
+                    <code>{{ chave(v.nome) }}</code><span>{{ v.descricao }}</span>
+                  </button></li>
                 }
-              </div>
-            </mat-tab>
-            <mat-tab label="Pré-visualização">
-              <div class="previa">
-                @if (previa(); as html) {
-                  <p class="mudo">Com dados de exemplo. Campos manuais aparecem entre colchetes.</p>
-                  <iframe title="Pré-visualização do contrato" sandbox="" [srcdoc]="html"></iframe>
-                } @else {
-                  <p class="mudo">Use “Pré-visualizar” para ver o documento com dados de exemplo.</p>
+              </ul>
+              <h3>Formatação e blocos</h3>
+              <ul>
+                @for (f of c.funcoes; track f.nome) {
+                  <li><button type="button" class="variavel" (click)="inserir(f.exemplo)" [disabled]="!podeEditar()">
+                    <code>{{ f.exemplo }}</code><span>{{ f.resultado }}</span>
+                  </button></li>
                 }
-              </div>
-            </mat-tab>
-          </mat-tab-group>
+              </ul>
+            } @else {
+              <div class="esqueleto" aria-busy="true"></div>
+            }
+          </div>
         </aside>
       </div>
 
@@ -169,6 +158,16 @@ import {
         </section>
       }
     }
+
+    <!-- A pré-visualização abre por cima do editor, do tamanho da tela, e só quando pedida. -->
+    <ng-template #dialogoPrevia>
+      <h2 mat-dialog-title>Pré-visualização</h2>
+      <mat-dialog-content class="previa">
+        <p class="mudo">Com dados de exemplo. Campos manuais aparecem entre colchetes.</p>
+        @if (previa(); as html) { <iframe title="Pré-visualização do contrato" sandbox="" [srcdoc]="html"></iframe> }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end"><button mat-flat-button mat-dialog-close type="button">Fechar</button></mat-dialog-actions>
+    </ng-template>
   `,
   styles: `
     .trilha { margin: 0 0 8px; color: var(--ink-2); font-size: .9rem; }
@@ -187,6 +186,8 @@ import {
     .mudo { color: var(--ink-2); margin: 4px 0 0; }
     .alerta ul { margin: 4px 0 0; padding-left: 20px; }
     .lateral { padding: 8px 16px 16px; position: sticky; top: 16px; }
+    .lateral h2 { margin: 8px 0 0; }
+    .dica { font-size: .8125rem; margin: 2px 0 0; }
     .catalogo { max-height: 70vh; overflow-y: auto; padding-top: 8px; }
     .catalogo h3 { font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); margin: 16px 0 4px; }
     .catalogo ul { list-style: none; margin: 0; padding: 0; }
@@ -195,7 +196,7 @@ import {
     .variavel:hover:not(:disabled) { background: var(--bg-alt); }
     .variavel code { font-size: .8125rem; color: var(--brand-dark); word-break: break-all; }
     .variavel span { font-size: .8125rem; color: var(--ink-2); }
-    .previa { padding-top: 8px; }
+    .previa p { margin-top: 0; }
     .previa iframe { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
     .versoes { margin-top: 16px; }
     .versoes h2 { margin-top: 0; }
@@ -211,6 +212,8 @@ export class EditorModelo implements OnInit {
   private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly textarea = viewChild<ElementRef<HTMLTextAreaElement>>('corpo');
+  private readonly dialogoPrevia = viewChild.required<TemplateRef<unknown>>('dialogoPrevia');
+  private readonly dialogo = inject(MatDialog);
 
   protected readonly modelo = signal<ModeloDocumento | null>(null);
   protected readonly catalogo = signal<CatalogoDeVariaveis | null>(null);
@@ -218,7 +221,6 @@ export class EditorModelo implements OnInit {
   protected readonly salvando = signal(false);
   protected readonly problemas = signal<string[]>([]);
   protected readonly previa = signal<SafeHtml | null>(null);
-  protected readonly abaLateral = signal(0);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     nome: ['', [Validators.required, Validators.maxLength(150)]],
@@ -274,7 +276,8 @@ export class EditorModelo implements OnInit {
       next: (p) => {
         this.problemas.set(p.pendencias);
         this.previa.set(p.html ? this.sanitizer.bypassSecurityTrustHtml(p.html) : null);
-        this.abaLateral.set(1);
+        // Com pendências e sem documento, as pendências já aparecem acima do editor.
+        if (p.html) this.dialogo.open(this.dialogoPrevia(), { width: '960px', maxWidth: '95vw' });
       },
       error: (e) => this.aviso.open(mensagemDeErro(e, 'Não foi possível pré-visualizar.'), 'Ok'),
     });
