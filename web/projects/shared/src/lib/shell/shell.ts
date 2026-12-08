@@ -8,11 +8,14 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { map } from 'rxjs';
+import { Icone, NomeDoIcone } from '../icone/icone';
 import { Sessao } from '../sessao';
 
 export interface ItemMenu {
   rotulo: string;
   rota: string;
+  /** Ícone que ilustra o módulo, ao lado do rótulo. */
+  icone?: NomeDoIcone;
 }
 
 /**
@@ -21,7 +24,7 @@ export interface ItemMenu {
  */
 @Component({
   selector: 'pf-shell',
-  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatListModule, MatSidenavModule, MatToolbarModule],
+  imports: [NgTemplateOutlet, Icone, RouterLink, RouterLinkActive, MatButtonModule, MatListModule, MatSidenavModule, MatToolbarModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -36,7 +39,10 @@ export interface ItemMenu {
             <mat-nav-list>
               @for (item of menu(); track item.rota) {
                 <a mat-list-item [routerLink]="item.rota" routerLinkActive #ativo="routerLinkActive"
-                   [activated]="ativo.isActive" (click)="largo() || lateral.close()">{{ item.rotulo }}</a>
+                   [activated]="ativo.isActive" (click)="largo() || lateral.close()">
+                  @if (item.icone) { <pf-icone matListItemIcon [nome]="item.icone" /> }
+                  <span matListItemTitle>{{ item.rotulo }}</span>
+                </a>
               }
             </mat-nav-list>
           </nav>
@@ -66,7 +72,10 @@ export interface ItemMenu {
         <nav aria-label="Principal">
           @for (item of menu(); track item.rota) {
             <a mat-button [routerLink]="item.rota" routerLinkActive="ativo"
-               [routerLinkActiveOptions]="{ exact: item.rota === '/' }">{{ item.rotulo }}</a>
+               [routerLinkActiveOptions]="{ exact: item.rota === '/' }">
+              @if (item.icone) { <pf-icone matButtonIcon [nome]="item.icone" /> }
+              {{ item.rotulo }}
+            </a>
           }
         </nav>
         <button mat-stroked-button type="button" (click)="sessao.sair()">Sair</button>
@@ -83,6 +92,11 @@ export interface ItemMenu {
     .lateral { width: 232px; padding: 16px 8px; border-right: 1px solid var(--line); background: #fff; display: flex; }
     .lateral ::ng-deep .mat-drawer-inner-container { display: flex; flex-direction: column; }
     .lateral nav { flex: 1; }
+    /* Ícones do menu: cinza no repouso, cor da marca no item ativo. */
+    .lateral pf-icone { color: var(--ink-2); --pf-icone: 24px; }
+    .lateral .mdc-list-item--activated pf-icone { color: var(--brand-dark); }
+    .topo nav pf-icone { --pf-icone: 20px; margin-right: 6px; color: var(--ink-2); }
+    .topo nav a.ativo pf-icone { color: var(--brand-dark); }
     /* Logo oficial + nome da face; o link leva ao início e se anuncia como "Performa <face>". */
     .identidade { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; border-radius: 8px; }
     .logo { display: block; height: 36px; width: auto; }
@@ -99,6 +113,11 @@ export interface ItemMenu {
       .topo { padding-top: 8px; padding-bottom: 4px; }
       .logo { height: 32px; }
       .topo nav { order: 3; flex-basis: 100%; }
+      /* No celular, ícone em cima e rótulo embaixo: os quatro itens cabem sem rolar. */
+      .topo nav a { flex: 1 1 0; min-width: 0; height: auto; min-height: 56px; padding: 6px 4px; font-size: .8125rem; line-height: 1.2; }
+      .topo nav a ::ng-deep .mdc-button__label { white-space: normal; text-align: center; }
+      .topo nav a { flex-direction: column; border-radius: 12px; }
+      .topo nav pf-icone { margin: 0 0 2px; --pf-icone: 22px; }
     }
     .topo nav a.ativo { background: var(--bg-alt); }
     /* Smart Cloud: alvos de toque de 44 px no menu e no Sair. */

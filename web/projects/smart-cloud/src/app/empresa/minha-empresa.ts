@@ -12,15 +12,16 @@ import {
   formatarCep,
   formatarDocumento,
   mensagemDeErro,
+  Icone,
 } from '@performa/shared';
 
 /** "Complete seu cadastro": o cliente edita a ficha da própria empresa (menos a origem, que é interna). */
 @Component({
   selector: 'app-minha-empresa',
-  imports: [FormularioEmpresa],
+  imports: [Icone, FormularioEmpresa],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1>Minha empresa</h1>
+    <h1><pf-icone nome="empresa" />Minha empresa</h1>
     @if (empresa(); as e) {
       <p class="doc">{{ e.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF' }} {{ doc(e.documento) }}</p>
       @if (podeEditar()) {

@@ -34,23 +34,32 @@ export const routes: Routes = [
   },
   {
     path: 'contratos',
-    title: 'Contratos · Performa Service Manager',
-    loadComponent: () => import('./contratos/lista-contratos').then((m) => m.ListaContratos),
+    loadComponent: () => import('./contratos/modulo-contratos').then((m) => m.ModuloContratos),
+    children: [
+      {
+        path: '',
+        title: 'Contratos · Performa Service Manager',
+        loadComponent: () => import('./contratos/lista-contratos').then((m) => m.ListaContratos),
+      },
+      {
+        path: 'modelos',
+        title: 'Modelos de contrato · Performa Service Manager',
+        loadComponent: () => import('./modelos/lista-modelos').then((m) => m.ListaModelos),
+      },
+    ],
   },
   {
-    path: 'modelos',
-    title: 'Modelos de contrato · Performa Service Manager',
-    loadComponent: () => import('./modelos/lista-modelos').then((m) => m.ListaModelos),
-  },
-  {
-    path: 'modelos/novo',
+    path: 'contratos/modelos/novo',
     title: 'Novo modelo · Performa Service Manager',
     loadComponent: () => import('./modelos/editor-modelo').then((m) => m.EditorModelo),
   },
   {
-    path: 'modelos/:id',
+    path: 'contratos/modelos/:id',
     title: 'Modelo de contrato · Performa Service Manager',
     loadComponent: () => import('./modelos/editor-modelo').then((m) => m.EditorModelo),
   },
+  // Endereços antigos dos modelos, de antes de eles entrarem no módulo Contratos.
+  { path: 'modelos', redirectTo: 'contratos/modelos' },
+  { path: 'modelos/:id', redirectTo: 'contratos/modelos/:id' },
   { path: '**', redirectTo: 'empresas' },
 ];

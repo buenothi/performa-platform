@@ -11,12 +11,9 @@ import { ModeloResumo, ModelosApi, Sessao } from '@performa/shared';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cabecalho">
-      <div>
-        <h1>Modelos de contrato</h1>
-        <p class="mudo">O contrato de cada cliente sai de um modelo publicado, preenchido com os dados do cadastro.</p>
-      </div>
+      <p class="mudo">O contrato de cada cliente sai de um modelo publicado, preenchido com os dados do cadastro.</p>
       @if (sessao.pode('modelos:editar')) {
-        <a mat-flat-button routerLink="/modelos/novo">Novo modelo</a>
+        <a mat-flat-button routerLink="/contratos/modelos/novo">Novo modelo</a>
       }
     </div>
 
@@ -27,13 +24,13 @@ import { ModeloResumo, ModelosApi, Sessao } from '@performa/shared';
         @if (modelos().length === 0) {
           <div class="cartao vazio">
             <p>Nenhum modelo ainda. Crie o contrato padrão da Performa: o editor já começa com um texto de partida.</p>
-            @if (sessao.pode('modelos:editar')) { <a mat-flat-button routerLink="/modelos/novo">Novo modelo</a> }
+            @if (sessao.pode('modelos:editar')) { <a mat-flat-button routerLink="/contratos/modelos/novo">Novo modelo</a> }
           </div>
         } @else {
           <ul class="lista">
             @for (m of modelos(); track m.id) {
               <li class="cartao">
-                <a class="nome" [routerLink]="['/modelos', m.id]">{{ m.nome }}</a>
+                <a class="nome" [routerLink]="['/contratos/modelos', m.id]">{{ m.nome }}</a>
                 @if (m.descricao) { <p class="mudo">{{ m.descricao }}</p> }
                 <p class="situacao">
                   @if (m.versaoPublicada) {
@@ -52,8 +49,7 @@ import { ModeloResumo, ModelosApi, Sessao } from '@performa/shared';
     }
   `,
   styles: `
-    .cabecalho { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
-    .cabecalho h1 { margin: 0 0 4px; }
+    .cabecalho { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
     .mudo { color: var(--ink-2); margin: 0; }
     .vazio { text-align: center; color: var(--ink-2); }
     .lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }

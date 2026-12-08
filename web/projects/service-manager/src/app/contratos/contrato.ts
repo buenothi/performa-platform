@@ -23,12 +23,14 @@ import {
   ModelosApi,
   PedirMotivo,
   STATUS_CONTRATO,
+  StatusContrato,
   Sessao,
   classeDoStatus,
   formatarMoeda,
   mensagemDeErro,
   opcoes,
   pendenciasDoErro,
+  Icone,
 } from '@performa/shared';
 import { forkJoin } from 'rxjs';
 
@@ -39,6 +41,10 @@ type ItemForm = FormGroup<{
   valorImplantacao: FormControl<number | null>;
 }>;
 
+/** Ciclo normal do contrato, na ordem; Cancelado fica fora e encerra o ciclo em qualquer ponto. */
+const CICLO_DO_CONTRATO: StatusContrato[] = ['RASCUNHO', 'AGUARDANDO_ASSINATURA', 'ASSINADO', 'ATIVO'];
+type SituacaoDaEtapa = 'feita' | 'atual' | 'pendente' | 'cancelada';
+
 const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cliente', SISTEMA: 'sistema' };
 
 /**
@@ -48,6 +54,7 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
 @Component({
   selector: 'app-contrato',
   imports: [
+    Icone,
     DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatFormFieldModule,
     MatInputModule, MatSelectModule,
   ],
@@ -62,7 +69,7 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
       <div class="esqueleto" aria-busy="true" aria-label="Carregando contrato"></div>
     } @else {
       <div class="cabecalho">
-        <h1>{{ contrato()?.numero ?? 'Novo contrato' }}</h1>
+        <h1><pf-icone nome="contratos" />{{ contrato()?.numero ?? 'Novo contrato' }}</h1>
         @if (contrato(); as c) {
           <span [class]="'badge ' + classe(c.status)">{{ rotulo[c.status] }}</span>
           @if (c.modelo) { <span class="mudo">Modelo “{{ c.modelo.nome }}”, versão {{ c.modelo.versao }}</span> }
@@ -233,19 +240,39 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
               <iframe title="Documento do contrato" sandbox="" [srcdoc]="html"></iframe>
             </section>
           }
-          @if (contrato()?.historico?.length) {
-            <section class="cartao" aria-labelledby="t-hist">
-              <h2 id="t-hist">Linha do tempo</h2>
-              <ol class="tempo">
-                @for (h of historicoRecente(); track $index) {
-                  <li><time [attr.datetime]="h.em">{{ h.em | date: 'dd/MM/yyyy HH:mm' }}</time>
-                    {{ rotulo[h.para] }} <span class="mudo">pelo {{ atores[h.atorTipo] }}</span>
-                    @if (h.motivo) { <br /><span class="mudo">“{{ h.motivo }}”</span> }
+          <section class="cartao" aria-labelledby="t-hist">
+            <h2 id="t-hist">Linha do tempo</h2>
+            <div class="tempo-grade">
+              <!-- Etapas do contrato: o que já passou, a etapa atual e o que falta. -->
+              <ol class="etapas" aria-label="Etapas do contrato">
+                @for (e of etapas(); track e.status) {
+                  <li [class]="e.situacao" [attr.aria-current]="e.situacao === 'atual' || e.situacao === 'cancelada' ? 'step' : null">
+                    <span class="marca" aria-hidden="true">
+                      @if (e.situacao === 'feita') {
+                        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M9.55 18 3.85 12.3l1.43-1.43 4.27 4.28 9.17-9.18 1.43 1.43Z"/></svg>
+                      } @else if (e.situacao === 'cancelada') {
+                        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5l5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6Z"/></svg>
+                      }
+                    </span>
+                    <span class="nome">{{ rotulo[e.status] }}</span>
+                    <span class="sr">{{ situacoes[e.situacao] }}</span>
                   </li>
                 }
               </ol>
-            </section>
-          }
+              @if (contrato()?.historico?.length) {
+                <ol class="tempo" aria-label="Mudanças de status">
+                  @for (h of historicoRecente(); track $index) {
+                    <li><time [attr.datetime]="h.em">{{ h.em | date: 'dd/MM/yyyy HH:mm' }}</time>
+                      {{ rotulo[h.para] }} <span class="mudo">pelo {{ atores[h.atorTipo] }}</span>
+                      @if (h.motivo) { <br /><span class="mudo">“{{ h.motivo }}”</span> }
+                    </li>
+                  }
+                </ol>
+              } @else {
+                <p class="mudo">{{ contrato() ? 'Nenhuma mudança de status ainda.' : 'O contrato começa como rascunho ao salvar.' }}</p>
+              }
+            </div>
+          </section>
         </aside>
       </div>
     }
@@ -287,6 +314,27 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
     .hash { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; margin: 4px 0 0; }
     .previa { padding: 0 !important; overflow: hidden; }
     .previa iframe { display: block; width: 100%; height: 70vh; border: 0; background: #fff; }
+    .tempo-grade { display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: 20px; align-items: start; }
+    .tempo-grade > p { margin: 0; }
+    @media (max-width: 420px) { .tempo-grade { grid-template-columns: 1fr; } }
+    /* Linha vertical de etapas: feita (marca cheia), atual (anel na cor da marca), pendente (cinza). */
+    .etapas { list-style: none; margin: 0; padding: 0; }
+    .etapas li { position: relative; display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: .875rem; color: var(--ink-2); }
+    .etapas li:not(:last-child)::after {
+      content: ''; position: absolute; left: 9px; top: 30px; bottom: -10px; width: 2px; background: var(--line);
+    }
+    .etapas li.feita:not(:last-child)::after { background: var(--brand-dark); }
+    .marca {
+      flex: none; position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%;
+      border: 2px solid var(--line); background: #fff; display: grid; place-items: center;
+    }
+    .marca svg { width: 14px; height: 14px; }
+    .feita .marca { background: var(--brand-dark); border-color: var(--brand-dark); color: #fff; }
+    .feita { color: var(--ink); }
+    .atual .marca { border-color: var(--brand-dark); box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 10px var(--brand-dark); }
+    .atual .nome, .cancelada .nome { font-weight: 600; color: var(--ink); }
+    .cancelada .marca { background: var(--perigo); border-color: var(--perigo); color: #fff; }
+    .cancelada .nome { color: var(--perigo); }
     .tempo { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .925rem; }
     .tempo time { display: block; font-size: .8125rem; color: var(--ink-2); }
   `,
@@ -349,6 +397,27 @@ export class ContratoPage implements OnInit {
   protected readonly editavel = computed(() => this.podeEditar() && (!this.contrato() || this.contrato()!.status === 'RASCUNHO'));
   protected readonly modelosPublicados = computed(() => this.modelos().filter((m) => m.versaoPublicada));
   protected readonly signatarios = computed(() => this.contatos().filter((c) => c.papeis.includes('SIGNATARIO')));
+  protected readonly situacoes: Record<SituacaoDaEtapa, string> = {
+    feita: '(concluída)', atual: '(etapa atual)', pendente: '(falta)', cancelada: '(contrato cancelado)',
+  };
+  /**
+   * Etapas do ciclo normal com a situação de cada uma. Cancelado entra no fim, no lugar do que faltava,
+   * e as etapas que o contrato chegou a passar continuam marcadas como feitas.
+   */
+  protected readonly etapas = computed<{ status: StatusContrato; situacao: SituacaoDaEtapa }[]>(() => {
+    const c = this.contrato();
+    const atual = c?.status ?? 'RASCUNHO';
+    if (atual !== 'CANCELADO') {
+      const i = CICLO_DO_CONTRATO.indexOf(atual);
+      return CICLO_DO_CONTRATO.map((status, j) => ({ status, situacao: j < i ? 'feita' : j === i ? 'atual' : 'pendente' }));
+    }
+    const alcancadas = (c?.historico ?? []).flatMap((h) => [h.de, h.para]).map((st) => CICLO_DO_CONTRATO.indexOf(st!));
+    const ultima = Math.max(0, ...alcancadas);
+    return [
+      ...CICLO_DO_CONTRATO.slice(0, ultima + 1).map((status) => ({ status, situacao: 'feita' as const })),
+      { status: 'CANCELADO' as const, situacao: 'cancelada' as const },
+    ];
+  });
   protected readonly historicoRecente = computed(() => [...(this.contrato()?.historico ?? [])].reverse());
   protected readonly totais = computed(() => {
     this.valor();

@@ -1,18 +1,18 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { DadosCadastrais, Empresa, EmpresasApi, FormularioEmpresa, formatarDocumento, mensagemDeErro } from '@performa/shared';
+import { DadosCadastrais, Empresa, EmpresasApi, FormularioEmpresa, formatarDocumento, mensagemDeErro, Icone } from '@performa/shared';
 
 @Component({
   selector: 'app-editar-empresa',
-  imports: [RouterLink, FormularioEmpresa],
+  imports: [Icone, RouterLink, FormularioEmpresa],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (empresa(); as e) {
       <nav class="trilha" aria-label="Você está em">
         <a routerLink="/empresas">Empresas</a> / <a [routerLink]="['/empresas', e.id]">{{ e.razaoSocial }}</a> / Editar
       </nav>
-      <h1>Editar cadastro</h1>
+      <h1><pf-icone nome="empresa" />Editar cadastro</h1>
       <p class="doc">{{ e.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF' }} {{ doc(e.documento) }} (não muda depois do cadastro)</p>
       <pf-formulario-empresa
         [valorInicial]="e"
