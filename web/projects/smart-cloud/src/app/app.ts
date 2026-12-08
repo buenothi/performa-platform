@@ -13,5 +13,6 @@ export class App {
     { rotulo: 'Início', rota: '/' },
     { rotulo: 'Minha empresa', rota: '/empresa' },
     { rotulo: 'Contatos', rota: '/contatos' },
+    { rotulo: 'Contratos', rota: '/contratos' },
   ];
 }

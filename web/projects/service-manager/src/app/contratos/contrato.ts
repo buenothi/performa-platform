@@ -1,0 +1,548 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { Router, RouterLink } from '@angular/router';
+import {
+  Contato,
+  Contrato,
+  ContratosApi,
+  DadosContrato,
+  Empresa,
+  EmpresasApi,
+  INDICES,
+  IndiceReajuste,
+  ModeloResumo,
+  ModelosApi,
+  PedirMotivo,
+  STATUS_CONTRATO,
+  Sessao,
+  classeDoStatus,
+  formatarMoeda,
+  mensagemDeErro,
+  opcoes,
+  pendenciasDoErro,
+} from '@performa/shared';
+import { forkJoin } from 'rxjs';
+
+type ItemForm = FormGroup<{
+  descricao: FormControl<string>;
+  quantidade: FormControl<number>;
+  valorUnitario: FormControl<number | null>;
+  valorImplantacao: FormControl<number | null>;
+}>;
+
+const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cliente', SISTEMA: 'sistema' };
+
+/**
+ * Contrato de uma empresa: monta o rascunho (modelo, itens, condições), mostra o documento como vai sair e o que
+ * falta, e conduz as ações de cada status. O texto vem do modelo; aqui só entram os dados.
+ */
+@Component({
+  selector: 'app-contrato',
+  imports: [
+    DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatFormFieldModule,
+    MatInputModule, MatSelectModule,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (empresa(); as e) {
+      <p class="trilha"><a routerLink="/empresas">Empresas</a> / <a [routerLink]="['/empresas', e.id]" [queryParams]="{ aba: 'contratos' }">{{ e.razaoSocial }}</a> / {{ contrato()?.numero ?? 'Novo contrato' }}</p>
+    }
+    @if (erro()) {
+      <p class="alerta" role="alert">{{ erro() }}</p>
+    } @else if (!pronto()) {
+      <div class="esqueleto" aria-busy="true" aria-label="Carregando contrato"></div>
+    } @else {
+      <div class="cabecalho">
+        <h1>{{ contrato()?.numero ?? 'Novo contrato' }}</h1>
+        @if (contrato(); as c) {
+          <span [class]="'badge ' + classe(c.status)">{{ rotulo[c.status] }}</span>
+          @if (c.modelo) { <span class="mudo">Modelo “{{ c.modelo.nome }}”, versão {{ c.modelo.versao }}</span> }
+        }
+        <span class="espaco"></span>
+        @if (contrato(); as c) {
+          @if (c.documento) { <a mat-stroked-button [href]="pdf()" target="_blank" rel="noopener">Abrir PDF</a> }
+          @if (podeEditar()) {
+            @switch (c.status) {
+              @case ('RASCUNHO') {
+                <button mat-button type="button" (click)="cancelar()" [disabled]="ocupado()">Cancelar contrato</button>
+                <button mat-flat-button type="button" (click)="enviar()" [disabled]="ocupado() || alterado() || pendencias().length > 0">
+                  Enviar para aceite do cliente
+                </button>
+              }
+              @case ('AGUARDANDO_ASSINATURA') {
+                <button mat-button type="button" (click)="cancelar()" [disabled]="ocupado()">Cancelar contrato</button>
+                <button mat-stroked-button type="button" (click)="reabrir()" [disabled]="ocupado()">Reabrir para corrigir</button>
+              }
+            }
+          }
+          @if (c.status === 'ASSINADO' && sessao.pode('contratos:ativar')) {
+            <button mat-flat-button type="button" (click)="ativar()" [disabled]="ocupado()">Ativar agora</button>
+          }
+        }
+      </div>
+
+      @if (contrato(); as c) {
+        @if (c.status === 'RASCUNHO' && (alterado() || pendencias().length)) {
+          <p class="mudo dica">
+            @if (alterado()) { Salve o rascunho para atualizar o documento e as pendências. }
+            @else { Resolva as pendências para enviar. }
+          </p>
+        }
+        @if (c.status === 'AGUARDANDO_ASSINATURA') {
+          <p class="cartao aviso">Enviado em {{ c.documento?.geradoEm | date: 'dd/MM/yyyy HH:mm' }}. O cliente lê e aceita pelo Smart Cloud. Para mudar algo, reabra o contrato: o documento enviado deixa de valer.</p>
+        }
+        @if (c.documento?.aceite; as a) {
+          <p class="cartao aviso ok">Aceito pelo cliente em {{ a.em | date: 'dd/MM/yyyy HH:mm' }}@if (a.ip) { (IP {{ a.ip }})}.
+            @if (c.status === 'ASSINADO') { Entra em vigor em {{ c.vigenciaInicio | date: 'dd/MM/yyyy' }}. }
+          </p>
+        }
+      }
+
+      <div class="grade">
+        <form class="cartao formulario" [formGroup]="form" (ngSubmit)="salvar()">
+          <fieldset [disabled]="!editavel()">
+            <legend class="sr">Dados do contrato</legend>
+            <h2>Modelo e signatário</h2>
+            <div class="linha">
+              <mat-form-field class="largo">
+                <mat-label>Modelo</mat-label>
+                <mat-select formControlName="modeloId" required (selectionChange)="trocouModelo($event.value)">
+                  @for (m of modelosPublicados(); track m.id) { <mat-option [value]="m.id">{{ m.nome }} (v{{ m.versaoPublicada }})</mat-option> }
+                </mat-select>
+                @if (modelosPublicados().length === 0) { <mat-hint>Publique um modelo antes, em Modelos.</mat-hint> }
+              </mat-form-field>
+              <mat-form-field class="largo">
+                <mat-label>Quem assina pela empresa</mat-label>
+                <mat-select formControlName="signatarioId">
+                  @for (s of signatarios(); track s.id) { <mat-option [value]="s.id">{{ s.nome }}{{ s.cargo ? ' · ' + s.cargo : '' }}</mat-option> }
+                </mat-select>
+                @if (signatarios().length === 0) { <mat-hint>Nenhum contato com papel Signatário.</mat-hint> }
+                @else if (!form.controls.signatarioId.value) { <mat-hint>Vazio: assina o primeiro signatário cadastrado.</mat-hint> }
+              </mat-form-field>
+            </div>
+
+            <h2>Itens</h2>
+            <div formArrayName="itens" class="itens">
+              @for (item of itens.controls; track item; let i = $index) {
+                <div class="item" [formGroupName]="i">
+                  <mat-form-field class="desc">
+                    <mat-label>Descrição</mat-label>
+                    <input matInput formControlName="descricao" maxlength="300" required />
+                  </mat-form-field>
+                  <mat-form-field class="qtd">
+                    <mat-label>Qtd.</mat-label>
+                    <input matInput type="number" min="1" formControlName="quantidade" required />
+                  </mat-form-field>
+                  <mat-form-field class="valor">
+                    <mat-label>Mensal por unidade (R$)</mat-label>
+                    <input matInput type="number" min="0" step="0.01" formControlName="valorUnitario" required />
+                  </mat-form-field>
+                  <mat-form-field class="valor">
+                    <mat-label>Implantação (R$)</mat-label>
+                    <input matInput type="number" min="0" step="0.01" formControlName="valorImplantacao" />
+                  </mat-form-field>
+                  @if (editavel()) {
+                    <button mat-button type="button" class="remover" (click)="removerItem(i)" [attr.aria-label]="'Remover item ' + (i + 1)">Remover</button>
+                  }
+                </div>
+              }
+              @if (editavel()) { <button mat-stroked-button type="button" (click)="adicionarItem()">Adicionar item</button> }
+              <p class="totais">Mensal <strong>{{ moeda(totais().mensal) }}</strong> · Implantação <strong>{{ moeda(totais().implantacao) }}</strong></p>
+            </div>
+
+            <h2>Condições</h2>
+            <div class="linha">
+              <mat-form-field>
+                <mat-label>Início da vigência</mat-label>
+                <input matInput type="date" formControlName="vigenciaInicio" required />
+              </mat-form-field>
+              <mat-form-field class="curto">
+                <mat-label>Vigência (meses)</mat-label>
+                <input matInput type="number" min="1" max="120" formControlName="vigenciaMeses" required />
+              </mat-form-field>
+              <mat-form-field class="curto">
+                <mat-label>Reajuste</mat-label>
+                <mat-select formControlName="indiceReajuste">
+                  @for (i of indices; track i[0]) { <mat-option [value]="i[0]">{{ i[1] }}</mat-option> }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field class="curto">
+                <mat-label>Aviso prévio (dias)</mat-label>
+                <input matInput type="number" min="0" max="365" formControlName="avisoPrevioDias" required />
+              </mat-form-field>
+              <mat-form-field class="curto">
+                <mat-label>Fidelidade (meses)</mat-label>
+                <input matInput type="number" min="1" max="120" formControlName="fidelidadeMeses" />
+                <mat-hint>Vazio: sem fidelidade</mat-hint>
+              </mat-form-field>
+            </div>
+            <mat-checkbox formControlName="renovacaoAutomatica">Renova automaticamente no fim da vigência</mat-checkbox>
+
+            @if (camposManuais().length) {
+              <h2>Campos do modelo</h2>
+              <div formGroupName="variaveisManuais" class="manuais">
+                @for (nome of camposManuais(); track nome) {
+                  <mat-form-field>
+                    <mat-label>{{ nome.replaceAll('_', ' ') }}</mat-label>
+                    <textarea matInput [formControlName]="nome" rows="2" maxlength="5000"></textarea>
+                  </mat-form-field>
+                }
+              </div>
+            }
+          </fieldset>
+
+          @if (editavel()) {
+            <div class="acoes">
+              <button mat-flat-button type="submit" [disabled]="ocupado() || (!alterado() && !!contrato())">
+                {{ contrato() ? 'Salvar rascunho' : 'Criar rascunho' }}
+              </button>
+            </div>
+          }
+        </form>
+
+        <aside class="lateral">
+          <section class="cartao" aria-labelledby="t-pend">
+            <h2 id="t-pend">{{ contrato()?.status === 'RASCUNHO' || !contrato() ? 'Antes de enviar' : 'Documento' }}</h2>
+            @if (!contrato()) {
+              <p class="mudo">Crie o rascunho para ver o documento preenchido e o que falta.</p>
+            } @else if (contrato()!.status === 'RASCUNHO') {
+              @if (pendencias().length) {
+                <ul class="pendencias">@for (p of pendencias(); track p) { <li>{{ p }}</li> }</ul>
+                @if (empresa(); as e) {
+                  <p class="mudo">Cadastro e contatos ficam na <a [routerLink]="['/empresas', e.id]">ficha da empresa</a>.</p>
+                }
+              } @else {
+                <p class="ok-texto">Tudo pronto para enviar.</p>
+              }
+            } @else if (contrato()!.documento; as d) {
+              <p class="mudo">Gerado em {{ d.geradoEm | date: 'dd/MM/yyyy HH:mm' }}. Código de verificação (SHA-256):</p>
+              <p class="hash">{{ d.hashSha256 }}</p>
+            }
+          </section>
+          @if (previa(); as html) {
+            <section class="cartao previa" aria-label="Documento">
+              <iframe title="Documento do contrato" sandbox="" [srcdoc]="html"></iframe>
+            </section>
+          }
+          @if (contrato()?.historico?.length) {
+            <section class="cartao" aria-labelledby="t-hist">
+              <h2 id="t-hist">Linha do tempo</h2>
+              <ol class="tempo">
+                @for (h of historicoRecente(); track $index) {
+                  <li><time [attr.datetime]="h.em">{{ h.em | date: 'dd/MM/yyyy HH:mm' }}</time>
+                    {{ rotulo[h.para] }} <span class="mudo">pelo {{ atores[h.atorTipo] }}</span>
+                    @if (h.motivo) { <br /><span class="mudo">“{{ h.motivo }}”</span> }
+                  </li>
+                }
+              </ol>
+            </section>
+          }
+        </aside>
+      </div>
+    }
+  `,
+  styles: `
+    .trilha { margin: 0 0 8px; color: var(--ink-2); font-size: .9rem; }
+    .trilha a { color: var(--ink-2); }
+    .cabecalho { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+    .cabecalho h1 { margin: 0; }
+    .espaco { flex: 1; }
+    .mudo { color: var(--ink-2); }
+    .dica { margin: 0 0 12px; }
+    .aviso { padding: 12px 16px; margin: 0 0 12px; }
+    .aviso.ok { border-color: var(--ok); }
+    .grade { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 16px; align-items: start; }
+    @media (max-width: 1100px) { .grade { grid-template-columns: 1fr; } }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    h2 { font-size: 1.05rem; margin: 20px 0 8px; }
+    fieldset > h2:first-of-type { margin-top: 0; }
+    .linha { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+    .linha mat-form-field { flex: 1 1 160px; }
+    .linha .largo { flex: 1 1 260px; }
+    .linha .curto { flex: 0 1 150px; }
+    .itens { display: flex; flex-direction: column; gap: 4px; }
+    .item { display: flex; flex-wrap: wrap; gap: 12px 8px; align-items: flex-start; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+    .item .desc { flex: 3 1 240px; }
+    .item .qtd { flex: 0 1 90px; }
+    .item .valor { flex: 1 1 150px; }
+    .remover { margin-top: 10px; }
+    .totais { margin: 8px 0 0; text-align: right; }
+    .manuais { display: grid; gap: 4px; }
+    .acoes { margin-top: 16px; display: flex; gap: 8px; }
+    .lateral { display: grid; gap: 16px; position: sticky; top: 16px; }
+    .lateral .cartao { padding: 16px; }
+    .lateral h2 { margin-top: 0; }
+    .pendencias { margin: 0; padding-left: 20px; color: var(--atencao); }
+    .pendencias li { margin-bottom: 4px; }
+    .ok-texto { color: var(--ok); font-weight: 600; margin: 0; }
+    .hash { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; margin: 4px 0 0; }
+    .previa { padding: 0 !important; overflow: hidden; }
+    .previa iframe { display: block; width: 100%; height: 70vh; border: 0; background: #fff; }
+    .tempo { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .925rem; }
+    .tempo time { display: block; font-size: .8125rem; color: var(--ink-2); }
+  `,
+})
+export class ContratoPage implements OnInit {
+  readonly empresaId = input.required<string>();
+  /** Vazio em /empresas/:empresaId/contratos/novo. */
+  readonly contratoId = input<string>();
+
+  protected readonly sessao = inject(Sessao);
+  private readonly api = inject(ContratosApi);
+  private readonly modelosApi = inject(ModelosApi);
+  private readonly empresasApi = inject(EmpresasApi);
+  private readonly motivo = inject(PedirMotivo);
+  private readonly aviso = inject(MatSnackBar);
+  private readonly router = inject(Router);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly fb = inject(FormBuilder).nonNullable;
+
+  protected readonly empresa = signal<Empresa | null>(null);
+  protected readonly contrato = signal<Contrato | null>(null);
+  protected readonly modelos = signal<ModeloResumo[]>([]);
+  protected readonly contatos = signal<Contato[]>([]);
+  protected readonly camposManuais = signal<string[]>([]);
+  protected readonly pendencias = signal<string[]>([]);
+  protected readonly previa = signal<SafeHtml | null>(null);
+  protected readonly erro = signal<string | null>(null);
+  protected readonly pronto = signal(false);
+  protected readonly ocupado = signal(false);
+
+  protected readonly rotulo = STATUS_CONTRATO;
+  protected readonly atores = ATORES;
+  protected readonly classe = classeDoStatus;
+  protected readonly moeda = formatarMoeda;
+  protected readonly indices = opcoes(INDICES);
+
+  protected readonly form = this.fb.group({
+    modeloId: this.fb.control('', Validators.required),
+    signatarioId: new FormControl<string | null>(null),
+    vigenciaInicio: this.fb.control(''),
+    vigenciaMeses: this.fb.control(12, [Validators.required, Validators.min(1), Validators.max(120)]),
+    renovacaoAutomatica: this.fb.control(true),
+    indiceReajuste: this.fb.control<IndiceReajuste>('IPCA'),
+    avisoPrevioDias: this.fb.control(30, [Validators.required, Validators.min(0), Validators.max(365)]),
+    fidelidadeMeses: new FormControl<number | null>(null),
+    itens: this.fb.array<ItemForm>([]),
+    variaveisManuais: this.fb.group<Record<string, FormControl<string>>>({}),
+  });
+  protected get itens(): FormArray<ItemForm> {
+    return this.form.controls.itens;
+  }
+  private readonly valor = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  private readonly salvo = signal('');
+  protected readonly alterado = computed(() => {
+    this.valor();
+    return JSON.stringify(this.dados()) !== this.salvo();
+  });
+
+  protected readonly podeEditar = computed(() => this.sessao.pode('contratos:editar'));
+  protected readonly editavel = computed(() => this.podeEditar() && (!this.contrato() || this.contrato()!.status === 'RASCUNHO'));
+  protected readonly modelosPublicados = computed(() => this.modelos().filter((m) => m.versaoPublicada));
+  protected readonly signatarios = computed(() => this.contatos().filter((c) => c.papeis.includes('SIGNATARIO')));
+  protected readonly historicoRecente = computed(() => [...(this.contrato()?.historico ?? [])].reverse());
+  protected readonly totais = computed(() => {
+    this.valor();
+    let mensal = 0;
+    let implantacao = 0;
+    for (const i of this.itens.getRawValue()) {
+      mensal += (i.quantidade || 0) * (i.valorUnitario || 0);
+      implantacao += i.valorImplantacao || 0;
+    }
+    return { mensal, implantacao };
+  });
+  protected readonly pdf = computed(() => {
+    const c = this.contrato();
+    return c ? this.api.urlDoPdf(c) : '';
+  });
+
+  ngOnInit(): void {
+    const empresaId = this.empresaId();
+    const id = this.contratoId();
+    forkJoin({
+      empresa: this.empresasApi.buscar(empresaId),
+      contatos: this.empresasApi.contatos(empresaId).listar(),
+      modelos: this.modelosApi.listar(),
+    }).subscribe({
+      next: ({ empresa, contatos, modelos }) => {
+        this.empresa.set(empresa);
+        this.contatos.set(contatos);
+        this.modelos.set(modelos);
+        if (id) {
+          this.api.buscar(empresaId, id).subscribe({
+            next: (c) => this.mostrar(c),
+            error: (e) => this.erro.set(mensagemDeErro(e, 'Não foi possível carregar o contrato.')),
+          });
+        } else {
+          this.novo();
+        }
+      },
+      error: (e) => this.erro.set(mensagemDeErro(e, 'Não foi possível carregar a empresa.')),
+    });
+  }
+
+  protected adicionarItem(item?: Partial<{ descricao: string; quantidade: number; valorUnitario: number | null; valorImplantacao: number | null }>): void {
+    this.itens.push(
+      this.fb.group({
+        descricao: this.fb.control(item?.descricao ?? '', Validators.required),
+        quantidade: this.fb.control(item?.quantidade ?? 1, [Validators.required, Validators.min(1)]),
+        valorUnitario: new FormControl<number | null>(item?.valorUnitario ?? null, [Validators.required, Validators.min(0)]),
+        valorImplantacao: new FormControl<number | null>(item?.valorImplantacao ?? null, Validators.min(0)),
+      }),
+    );
+  }
+
+  protected removerItem(i: number): void {
+    this.itens.removeAt(i);
+  }
+
+  protected trocouModelo(modeloId: string): void {
+    this.modelosApi.buscar(modeloId).subscribe({
+      next: (m) => this.definirCamposManuais(m.versoes.at(-1)?.variaveisManuais ?? []),
+      error: () => this.definirCamposManuais([]),
+    });
+  }
+
+  protected salvar(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.aviso.open('Confira os campos destacados.', 'Ok');
+      return;
+    }
+    const c = this.contrato();
+    this.ocupado.set(true);
+    (c ? this.api.salvar(c, this.dados()) : this.api.criar(this.empresaId(), this.dados())).subscribe({
+      next: (salvo) => {
+        this.ocupado.set(false);
+        this.aviso.open(c ? 'Rascunho salvo.' : `Rascunho ${salvo.numero} criado.`, 'Ok', { duration: 3000 });
+        if (!c) {
+          this.router.navigate(['/empresas', this.empresaId(), 'contratos', salvo.id], { replaceUrl: true });
+        }
+        this.mostrar(salvo);
+      },
+      error: (e) => this.falhou(e, 'Não foi possível salvar o contrato.'),
+    });
+  }
+
+  protected enviar(): void {
+    this.executar(this.api.acao(this.contrato()!, 'enviar-assinatura'), 'Contrato enviado. O cliente já pode ler e aceitar pelo Smart Cloud.');
+  }
+
+  protected reabrir(): void {
+    this.motivo
+      .abrir({ titulo: 'Reabrir o contrato?', texto: 'O documento enviado deixa de valer e o contrato volta a ser rascunho.', rotulo: 'O que precisa mudar', confirmar: 'Reabrir' })
+      .subscribe((m) => this.executar(this.api.acao(this.contrato()!, 'reabrir', m), 'Contrato reaberto como rascunho.'));
+  }
+
+  protected cancelar(): void {
+    this.motivo
+      .abrir({ titulo: 'Cancelar o contrato?', texto: 'O contrato fica cancelado e nada é faturado. Não dá para desfazer.', rotulo: 'Motivo do cancelamento', confirmar: 'Cancelar contrato' })
+      .subscribe((m) => this.executar(this.api.acao(this.contrato()!, 'cancelar', m), 'Contrato cancelado.'));
+  }
+
+  protected ativar(): void {
+    this.executar(this.api.acao(this.contrato()!, 'ativar'), 'Contrato ativo. A empresa passou para o estágio Ativo.');
+  }
+
+  private executar(chamada: ReturnType<ContratosApi['acao']>, sucesso: string): void {
+    this.ocupado.set(true);
+    chamada.subscribe({
+      next: (c) => {
+        this.ocupado.set(false);
+        this.aviso.open(sucesso, 'Ok');
+        this.mostrar(c);
+      },
+      error: (e) => this.falhou(e, 'Não foi possível concluir a ação.'),
+    });
+  }
+
+  private novo(): void {
+    const publicado = this.modelosPublicados()[0];
+    const amanha = new Date(Date.now() + 86_400_000);
+    const qtd = this.empresa()?.qtdUsuarios ?? 1;
+    this.form.patchValue({
+      modeloId: publicado?.id ?? '',
+      signatarioId: this.signatarios()[0]?.id ?? null,
+      vigenciaInicio: amanha.toISOString().slice(0, 10),
+    });
+    this.adicionarItem({ descricao: 'Plano Essencial (por usuário)', quantidade: qtd });
+    if (publicado) this.trocouModelo(publicado.id);
+    this.pronto.set(true);
+  }
+
+  private mostrar(c: Contrato): void {
+    this.contrato.set(c);
+    this.itens.clear();
+    c.itens.forEach((i) => this.adicionarItem(i));
+    this.definirCamposManuais(c.modelo?.variaveisManuais ?? Object.keys(c.variaveisManuais), c.variaveisManuais);
+    this.form.patchValue({
+      modeloId: c.modelo?.id ?? '',
+      signatarioId: c.signatarioId,
+      vigenciaInicio: c.vigenciaInicio ?? '',
+      vigenciaMeses: c.vigenciaMeses,
+      renovacaoAutomatica: c.renovacaoAutomatica,
+      indiceReajuste: c.indiceReajuste,
+      avisoPrevioDias: c.avisoPrevioDias,
+      fidelidadeMeses: c.fidelidadeMeses,
+    });
+    this.salvo.set(JSON.stringify(this.dados()));
+    this.pronto.set(true);
+    this.api.preVisualizar(c).subscribe({
+      next: (p) => {
+        this.pendencias.set(c.status === 'RASCUNHO' ? p.pendencias : []);
+        this.previa.set(p.html ? this.sanitizer.bypassSecurityTrustHtml(p.html) : null);
+      },
+      error: () => this.previa.set(null),
+    });
+  }
+
+  private definirCamposManuais(nomes: string[], valores: Record<string, string> = {}): void {
+    // Grupo dinâmico (os nomes vêm do modelo): tipado como FormGroup genérico para poder tirar e pôr campos.
+    const grupo = this.form.controls.variaveisManuais as unknown as FormGroup;
+    const atuais = grupo.getRawValue() as Record<string, string>;
+    Object.keys(grupo.controls).forEach((k) => grupo.removeControl(k));
+    nomes.forEach((n) => grupo.addControl(n, this.fb.control(valores[n] ?? atuais[n] ?? '')));
+    this.camposManuais.set(nomes);
+  }
+
+  private dados(): DadosContrato {
+    const v = this.form.getRawValue();
+    return {
+      modeloId: v.modeloId,
+      signatarioId: v.signatarioId,
+      vigenciaInicio: v.vigenciaInicio || null,
+      vigenciaMeses: Number(v.vigenciaMeses),
+      renovacaoAutomatica: v.renovacaoAutomatica,
+      indiceReajuste: v.indiceReajuste,
+      avisoPrevioDias: Number(v.avisoPrevioDias),
+      fidelidadeMeses: v.fidelidadeMeses ? Number(v.fidelidadeMeses) : null,
+      itens: v.itens.map((i) => ({
+        descricao: i.descricao,
+        quantidade: Number(i.quantidade),
+        valorUnitario: Number(i.valorUnitario ?? 0),
+        valorImplantacao: i.valorImplantacao == null || (i.valorImplantacao as unknown) === '' ? null : Number(i.valorImplantacao),
+      })),
+      variaveisManuais: v.variaveisManuais as Record<string, string>,
+    };
+  }
+
+  private falhou(e: unknown, padrao: string): void {
+    this.ocupado.set(false);
+    const lista = pendenciasDoErro(e);
+    if (lista.length) {
+      this.pendencias.set(lista);
+      this.aviso.open('O contrato tem pendências. Veja a lista ao lado.', 'Ok');
+    } else {
+      this.aviso.open(mensagemDeErro(e, padrao), 'Ok');
+    }
+  }
+}

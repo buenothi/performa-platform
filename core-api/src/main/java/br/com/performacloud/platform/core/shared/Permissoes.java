@@ -21,15 +21,22 @@ public final class Permissoes {
     public static final String MINHA_EMPRESA_LER = "minha-empresa:ler";
     public static final String MINHA_EMPRESA_EDITAR = "minha-empresa:editar";
     public static final String AUDITORIA_LER = "auditoria:ler";
+    public static final String CONTRATOS_LER = "contratos:ler";
+    public static final String CONTRATOS_EDITAR = "contratos:editar";
+    public static final String CONTRATOS_ATIVAR = "contratos:ativar";
+    public static final String CONTRATOS_ACEITAR = "contratos:aceitar";
+    public static final String MODELOS_LER = "modelos:ler";
+    public static final String MODELOS_EDITAR = "modelos:editar";
 
     private static final Map<String, Set<String>> POR_PAPEL = Map.of(
             "PERFORMA_ADMIN", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
-                    AUDITORIA_LER),
-            "PERFORMA_COMERCIAL", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR),
-            "PERFORMA_FINANCEIRO", Set.of(CLIENTES_LER, CONTATOS_LER),
-            "PERFORMA_JURIDICO", Set.of(CLIENTES_LER, CONTATOS_LER),
-            "PERFORMA_TECNICO", Set.of(CLIENTES_LER, CONTATOS_LER),
-            "CLIENTE_ADMIN", Set.of(MINHA_EMPRESA_LER, MINHA_EMPRESA_EDITAR),
+                    AUDITORIA_LER, CONTRATOS_LER, CONTRATOS_EDITAR, CONTRATOS_ATIVAR, MODELOS_LER, MODELOS_EDITAR),
+            "PERFORMA_COMERCIAL", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
+                    CONTRATOS_LER, CONTRATOS_EDITAR, MODELOS_LER),
+            "PERFORMA_FINANCEIRO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER),
+            "PERFORMA_JURIDICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, MODELOS_LER, MODELOS_EDITAR),
+            "PERFORMA_TECNICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER),
+            "CLIENTE_ADMIN", Set.of(MINHA_EMPRESA_LER, MINHA_EMPRESA_EDITAR, CONTRATOS_ACEITAR),
             "CLIENTE_FINANCEIRO", Set.of(MINHA_EMPRESA_LER),
             "CLIENTE_LEITOR", Set.of(MINHA_EMPRESA_LER));
 

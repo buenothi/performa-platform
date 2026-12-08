@@ -3,6 +3,7 @@
 // Os dados ficam em memória: o que você cadastra vale até parar o processo.
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { rotasDeContratos } from './contratos-simulados.mjs';
 
 const PORTA_TIME = 3901; // Service Manager (usuário do time Performa)
 const PORTA_CLIENTE = 3902; // Smart Cloud (usuário administrador do cliente)
@@ -72,9 +73,10 @@ const historico = {
 
 const usuarios = {
   time: { usuarioId: 'u-time', tenantId: 't-performa', tenantType: 'OPERADOR', papeis: ['PERFORMA_ADMIN'],
-    permissoes: ['clientes:ler', 'clientes:criar', 'clientes:editar', 'contatos:ler', 'contatos:editar', 'auditoria:ler'] },
+    permissoes: ['clientes:ler', 'clientes:criar', 'clientes:editar', 'contatos:ler', 'contatos:editar', 'auditoria:ler',
+      'contratos:ler', 'contratos:editar', 'contratos:ativar', 'modelos:ler', 'modelos:editar'] },
   cliente: { usuarioId: 'u-cliente', tenantId: 't-e1', tenantType: 'CLIENTE', papeis: ['CLIENTE_ADMIN'],
-    permissoes: ['minha-empresa:ler', 'minha-empresa:editar'] },
+    permissoes: ['minha-empresa:ler', 'minha-empresa:editar', 'contratos:ler', 'contratos:aceitar'] },
 };
 
 // Consultas de CNPJ e CEP: qualquer número válido devolve um cadastro de exemplo.
@@ -148,6 +150,7 @@ async function api(req, res, ator) {
   if (p === '/api/v1/me') return json(res, ator);
   if ((m = p.match(/^\/api\/v1\/consultas\/cep\/(\d{8})$/))) return json(res, consultaCep(m[1]));
   if ((m = p.match(/^\/api\/v1\/consultas\/cnpj\/(\d{14})$/))) return json(res, consultaCnpj(m[1]));
+  if (rotasDeContratos({ req, res, corpo, ator, url, json, problema, registrar, empresas, contatos })) return;
 
   if (ator.tenantType === 'CLIENTE') {
     const minha = empresas.find((e) => e.id === 'e1');

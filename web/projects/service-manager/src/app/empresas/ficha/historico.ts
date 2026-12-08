@@ -35,6 +35,18 @@ export function textoDoEvento(e: EventoHistorico): string {
       return `Contato atualizado${papeis(d)}`;
     case 'CONTATO_REMOVIDO':
       return 'Contato removido (dados pessoais apagados)';
+    case 'CONTRATO_CRIADO':
+      return `Contrato ${d['numero'] ?? ''} criado como rascunho`;
+    case 'CONTRATO_RASCUNHO':
+      return `Contrato ${d['numero'] ?? ''} voltou para rascunho`;
+    case 'CONTRATO_AGUARDANDO_ASSINATURA':
+      return `Contrato ${d['numero'] ?? ''} enviado para aceite`;
+    case 'CONTRATO_ASSINADO':
+      return `Contrato ${d['numero'] ?? ''} aceito`;
+    case 'CONTRATO_ATIVO':
+      return `Contrato ${d['numero'] ?? ''} ativado`;
+    case 'CONTRATO_CANCELADO':
+      return `Contrato ${d['numero'] ?? ''} cancelado`;
     default:
       return e.acao;
   }

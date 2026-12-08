@@ -41,6 +41,13 @@ spring:
 server:
   port: ${PORT:8080}
 
+performa:
+  # A Performa como parte nos contratos ({{performa.*}} nos modelos).
+  contratada:
+    razao-social: ${PERFORMA_RAZAO_SOCIAL:Performa Cloud}
+    documento: ${PERFORMA_CNPJ:}
+    endereco: ${PERFORMA_ENDERECO:}
+
 management:
   endpoints:
     web:

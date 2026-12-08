@@ -17,11 +17,8 @@
         } @else {
           <a mat-flat-button [routerLink]="['/empresas', e.id, 'editar']" [fragment]="p.campo">Resolver: {{ p.rotulo.toLowerCase() }}</a>
         }
-      } @else {
-        <span matTooltip="Chega com o módulo de contratos" tabindex="0" aria-describedby="cta-ajuda">
-          <button mat-flat-button type="button" disabled>Novo contrato</button>
-        </span>
-        <span id="cta-ajuda" class="sr">O botão Novo contrato chega com o módulo de contratos.</span>
+      } @else if (sessao.pode('contratos:editar')) {
+        <a mat-flat-button [routerLink]="['/empresas', e.id, 'contratos', 'novo']">Novo contrato</a>
       }
     </div>
   </header>
@@ -143,7 +140,35 @@
     </mat-tab>
 
     <mat-tab label="Contratos">
-      <div class="aba"><p class="vazio">Propostas e contratos chegam com o módulo de contratos.</p></div>
+      <div class="aba">
+        @if (contratos(); as lista) {
+          @if (lista.length) {
+            <table class="tabela-contratos">
+              <caption class="sr">Contratos da empresa</caption>
+              <thead><tr><th scope="col">Número</th><th scope="col">Situação</th><th scope="col">Início</th><th scope="col" class="num">Mensal</th></tr></thead>
+              <tbody>
+                @for (c of lista; track c.id) {
+                  <tr>
+                    <td><a [routerLink]="['/empresas', e.id, 'contratos', c.id]">{{ c.numero }}</a></td>
+                    <td><span [class]="'badge ' + classeContrato(c.status)">{{ statusContrato[c.status] }}</span></td>
+                    <td>{{ c.vigenciaInicio ? (c.vigenciaInicio | date: 'dd/MM/yyyy') : '—' }}</td>
+                    <td class="num">{{ moeda(c.valorMensalTotal) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="vazio">Nenhum contrato ainda.
+              @if (sessao.pode('contratos:editar') && faltam() === 0) { Use <strong>Novo contrato</strong> para gerar o primeiro a partir de um modelo. }
+              @if (faltam() > 0) { Resolva as pendências do cadastro antes de gerar o contrato. }
+            </p>
+          }
+        } @else if (erroContratos()) {
+          <p class="alerta" role="alert">{{ erroContratos() }}</p>
+        } @else {
+          <p class="mudo" aria-busy="true">Carregando contratos…</p>
+        }
+      </div>
     </mat-tab>
 
     <mat-tab label="Histórico">

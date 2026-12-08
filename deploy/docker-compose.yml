@@ -93,6 +93,10 @@ services:
       # O "iss" dos tokens é o endereço público; as chaves vêm pela rede interna.
       AUTH_ISSUER: http://localhost:9000
       AUTH_JWKS_URI: http://auth-server:9000/oauth2/jwks
+      # Dados da Performa como contratada nos contratos (variáveis performa.*). Sem eles, o envio fica pendente.
+      PERFORMA_RAZAO_SOCIAL: ${PERFORMA_RAZAO_SOCIAL:-Performa Cloud}
+      PERFORMA_CNPJ: ${PERFORMA_CNPJ:-}
+      PERFORMA_ENDERECO: ${PERFORMA_ENDERECO:-}
     depends_on:
       postgres: { condition: service_healthy }
       auth-server: { condition: service_healthy }

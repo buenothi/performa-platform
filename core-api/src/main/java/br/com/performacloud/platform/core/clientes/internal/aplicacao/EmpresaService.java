@@ -3,7 +3,10 @@ package br.com.performacloud.platform.core.clientes.internal.aplicacao;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -15,6 +18,7 @@ import br.com.performacloud.platform.core.clientes.EmpresaAtualizada;
 import br.com.performacloud.platform.core.clientes.EmpresaCriada;
 import br.com.performacloud.platform.core.clientes.Empresas;
 import br.com.performacloud.platform.core.clientes.EstagioDaEmpresaAlterado;
+import br.com.performacloud.platform.core.clientes.FichaDaEmpresa;
 import br.com.performacloud.platform.core.clientes.internal.dominio.DadosCadastrais;
 import br.com.performacloud.platform.core.clientes.internal.dominio.Documento;
 import br.com.performacloud.platform.core.clientes.internal.dominio.DocumentoDuplicadoException;
@@ -22,6 +26,7 @@ import br.com.performacloud.platform.core.clientes.internal.dominio.Empresa;
 import br.com.performacloud.platform.core.clientes.internal.dominio.EmpresaNaoEncontradaException;
 import br.com.performacloud.platform.core.clientes.internal.dominio.EmpresaRepositorio;
 import br.com.performacloud.platform.core.clientes.internal.dominio.Estagio;
+import br.com.performacloud.platform.core.clientes.internal.dominio.TipoEndereco;
 import br.com.performacloud.platform.core.shared.TenantContext;
 import br.com.performacloud.platform.core.shared.VersaoDesatualizadaException;
 
@@ -76,6 +81,45 @@ public class EmpresaService implements Empresas {
     @Transactional(readOnly = true)
     public boolean existe(UUID empresaId) {
         return repositorio.existe(empresaId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<FichaDaEmpresa> ficha(UUID empresaId) {
+        return repositorio.buscar(empresaId).map(EmpresaService::ficha);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, String> razoesSociais(Collection<UUID> empresaIds) {
+        return repositorio.razoesSociais(empresaIds);
+    }
+
+    /** Chamado pelo módulo Contratos quando um contrato entra em vigor. Não exige versão: é efeito de sistema. */
+    @Override
+    public void marcarComoAtiva(UUID empresaId) {
+        Empresa empresa = buscar(empresaId);
+        Estagio anterior = empresa.estagio();
+        if (anterior == Estagio.ATIVO) {
+            return;
+        }
+        String usuario = TenantContext.exigir().usuarioId();
+        Instant agora = clock.instant();
+        empresa.moverPara(Estagio.ATIVO, usuario, agora);
+        Empresa salva = repositorio.salvar(empresa);
+        eventos.publishEvent(new EstagioDaEmpresaAlterado(UUID.randomUUID(), salva.id(), usuario,
+                anterior.name(), Estagio.ATIVO.name(), agora));
+    }
+
+    private static FichaDaEmpresa ficha(Empresa e) {
+        FichaDaEmpresa.Endereco sede = e.enderecos().stream()
+                .filter(end -> end.tipo() == TipoEndereco.SEDE)
+                .findFirst()
+                .map(end -> new FichaDaEmpresa.Endereco(end.cep(), end.logradouro(), end.numero(), end.complemento(),
+                        end.bairro(), end.municipio(), end.uf()))
+                .orElse(null);
+        return new FichaDaEmpresa(e.id(), e.tipoPessoa().name(), e.documento(), e.razaoSocial(), e.nomeFantasia(),
+                e.inscricaoEstadual(), e.inscricaoMunicipal(), e.estagio().name(), sede);
     }
 
     /** Atualiza o cadastro. O cliente (Smart Cloud) não mexe na origem, que é informação interna da Performa. */
