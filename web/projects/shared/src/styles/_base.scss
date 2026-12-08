@@ -44,3 +44,10 @@ h2 { font-size: 1.15rem; }
 /* Diálogo em tela cheia no celular (ver AcoesDeContato). */
 .pf-dialogo-cheio .mat-mdc-dialog-surface { border-radius: 0; }
 .pf-dialogo-cheio .mat-mdc-dialog-content { flex: 1; max-height: none; }
+
+/* Título de módulo com ícone: <h1><pf-icone nome="empresa" />Empresas</h1>. */
+h1:has(> pf-icone) { display: flex; align-items: center; gap: 12px; }
+h1 > pf-icone {
+  --pf-icone: 24px; padding: 8px; border-radius: 10px;
+  color: var(--brand-dark); background: var(--brand-claro);
+}

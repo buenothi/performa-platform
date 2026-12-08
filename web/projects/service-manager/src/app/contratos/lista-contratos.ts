@@ -19,7 +19,6 @@ import {
   imports: [DatePipe, RouterLink, MatChipsModule, MatTableModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1>Contratos</h1>
     <p class="mudo">Para criar um contrato, abra a ficha da empresa e use “Novo contrato”.</p>
 
     <mat-chip-listbox aria-label="Filtrar por status" [value]="status() ?? 'TODOS'" (change)="filtrar($event.value)">
@@ -70,7 +69,6 @@ import {
     }
   `,
   styles: `
-    h1 { margin-bottom: 4px; }
     .mudo { color: var(--ink-2); margin: 0 0 16px; }
     mat-chip-listbox { display: block; margin-bottom: 16px; }
     .vazio { text-align: center; color: var(--ink-2); }

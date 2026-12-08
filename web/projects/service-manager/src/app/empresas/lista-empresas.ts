@@ -17,12 +17,14 @@ import {
   Sessao,
   formatarDocumento,
   opcoes,
+  Icone,
 } from '@performa/shared';
 import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, startWith, switchMap, tap } from 'rxjs';
 
 @Component({
   selector: 'app-lista-empresas',
   imports: [
+    Icone,
     DatePipe,
     ReactiveFormsModule,
     RouterLink,
@@ -35,7 +37,7 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, 
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cabecalho">
-      <h1>Empresas</h1>
+      <h1><pf-icone nome="empresa" />Empresas</h1>
       @if (sessao.pode('clientes:criar')) {
         <a mat-flat-button routerLink="/empresas/nova">Nova empresa</a>
       }

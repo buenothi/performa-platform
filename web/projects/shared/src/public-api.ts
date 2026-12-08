@@ -9,6 +9,7 @@ export * from './lib/api';
 export * from './lib/pendencias';
 export * from './lib/contratos';
 export * from './lib/contratos/dialogo-motivo';
+export * from './lib/icone/icone';
 export * from './lib/shell/shell';
 export * from './lib/empresa/formulario-empresa';
 export * from './lib/contatos/dialogo-contato';

@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { ContratoResumo, MeusContratosApi, STATUS_CONTRATO, classeDoStatus, formatarMoeda } from '@performa/shared';
+import { ContratoResumo, MeusContratosApi, STATUS_CONTRATO, classeDoStatus, formatarMoeda, Icone } from '@performa/shared';
 
 /** Contratos da própria empresa, em cartões (mobile-first). */
 @Component({
   selector: 'app-meus-contratos',
-  imports: [DatePipe, RouterLink],
+  imports: [Icone, DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1>Contratos</h1>
+    <h1><pf-icone nome="contratos" />Contratos</h1>
     @if (erro()) {
       <p class="alerta" role="alert">Não foi possível carregar seus contratos. Tente de novo em instantes.</p>
     } @else if (contratos(); as lista) {

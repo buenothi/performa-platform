@@ -28,6 +28,7 @@ import {
   VariavelDoModelo,
   mensagemDeErro,
   pendenciasDoErro,
+  Icone,
 } from '@performa/shared';
 
 /**
@@ -36,10 +37,10 @@ import {
  */
 @Component({
   selector: 'app-editor-modelo',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatTabsModule],
+  imports: [Icone, DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatTabsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p class="trilha"><a routerLink="/modelos">Modelos</a> / {{ modelo()?.nome ?? 'Novo modelo' }}</p>
+    <p class="trilha"><a routerLink="/contratos">Contratos</a> / <a routerLink="/contratos/modelos">Modelos</a> / {{ modelo()?.nome ?? 'Novo modelo' }}</p>
 
     @if (erro()) {
       <p class="alerta" role="alert">{{ erro() }}</p>
@@ -47,7 +48,7 @@ import {
       <div class="esqueleto" aria-busy="true" aria-label="Carregando modelo"></div>
     } @else {
       <div class="cabecalho">
-        <h1>{{ modelo()?.nome ?? 'Novo modelo' }}</h1>
+        <h1><pf-icone nome="modelos" />{{ modelo()?.nome ?? 'Novo modelo' }}</h1>
         <div class="situacao">
           @if (ultimaVersao(); as v) {
             <span class="badge ok">Versão {{ v.numero }} publicada em {{ v.publicadaEm | date: 'dd/MM/yyyy' }}</span>
@@ -201,7 +202,7 @@ import {
   `,
 })
 export class EditorModelo implements OnInit {
-  /** Vazio em /modelos/novo. */
+  /** Vazio em /contratos/modelos/novo. */
   readonly id = input<string>();
 
   protected readonly sessao = inject(Sessao);
@@ -294,7 +295,7 @@ export class EditorModelo implements OnInit {
         this.problemas.set([]);
         this.carregar(salvo);
         this.aviso.open('Rascunho salvo.', 'Ok', { duration: 3000 });
-        if (!m) this.router.navigate(['/modelos', salvo.id], { replaceUrl: true });
+        if (!m) this.router.navigate(['/contratos/modelos', salvo.id], { replaceUrl: true });
       },
       error: (e) => this.falhou(e, 'Não foi possível salvar o modelo.'),
     });

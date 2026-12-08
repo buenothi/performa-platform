@@ -12,16 +12,17 @@ import {
   FormularioEmpresa,
   documentoValido,
   mensagemDeErro,
+  Icone,
 } from '@performa/shared';
 
 /** Nova empresa: digita o CNPJ, busca na Receita e o cadastro se preenche. */
 @Component({
   selector: 'app-nova-empresa',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, FormularioEmpresa],
+  imports: [Icone, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, FormularioEmpresa],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="trilha" aria-label="Você está em"><a routerLink="/empresas">Empresas</a> / Nova empresa</nav>
-    <h1>Nova empresa</h1>
+    <h1><pf-icone nome="empresa" />Nova empresa</h1>
 
     <section class="cartao documento" aria-labelledby="titulo-documento">
       <h2 id="titulo-documento">Documento</h2>

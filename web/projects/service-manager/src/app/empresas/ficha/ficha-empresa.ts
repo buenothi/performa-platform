@@ -17,6 +17,7 @@ import {
   EmpresasApi,
   Estagio,
   EventoHistorico,
+  Icone,
   ListaContatos,
   ORIGENS,
   PAPEIS,
@@ -40,7 +41,7 @@ type Aba = (typeof ABAS)[number];
 /** Ficha da empresa: responde "o que falta para este cliente avançar". */
 @Component({
   selector: 'app-ficha-empresa',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatMenuModule, MatTabsModule, ListaContatos],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatMenuModule, MatTabsModule, ListaContatos, Icone],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ficha-empresa.html',
   styleUrl: './ficha-empresa.scss',

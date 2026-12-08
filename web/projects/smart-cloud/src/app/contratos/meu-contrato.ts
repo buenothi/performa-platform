@@ -15,6 +15,7 @@ import {
   classeDoStatus,
   formatarMoeda,
   mensagemDeErro,
+  Icone,
 } from '@performa/shared';
 
 /**
@@ -23,7 +24,7 @@ import {
  */
 @Component({
   selector: 'app-meu-contrato',
-  imports: [DatePipe, FormsModule, RouterLink, MatButtonModule, MatCheckboxModule],
+  imports: [Icone, DatePipe, FormsModule, RouterLink, MatButtonModule, MatCheckboxModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="trilha" aria-label="Você está em"><a routerLink="/contratos">Contratos</a> / {{ contrato()?.numero }}</nav>
@@ -31,7 +32,7 @@ import {
       <p class="alerta" role="alert">{{ erro() }}</p>
     } @else if (contrato(); as c) {
       <div class="titulo">
-        <h1>Contrato {{ c.numero }}</h1>
+        <h1><pf-icone nome="contratos" />Contrato {{ c.numero }}</h1>
         <span [class]="'badge ' + classe(c.status)">{{ status[c.status] }}</span>
       </div>
 

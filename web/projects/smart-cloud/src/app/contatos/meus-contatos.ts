@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { AcoesDeContato, Contato, ListaContatos, MinhaEmpresaApi, Sessao } from '@performa/shared';
+import { AcoesDeContato, Contato, ListaContatos, MinhaEmpresaApi, Sessao, Icone } from '@performa/shared';
 
 @Component({
   selector: 'app-meus-contatos',
-  imports: [MatButtonModule, ListaContatos],
+  imports: [Icone, MatButtonModule, ListaContatos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cabecalho">
-      <h1>Contatos</h1>
+      <h1><pf-icone nome="contatos" />Contatos</h1>
       @if (podeEditar() && (contatos()?.length ?? 0) > 0) {
         <button mat-flat-button type="button" (click)="novo()">Novo contato</button>
       }

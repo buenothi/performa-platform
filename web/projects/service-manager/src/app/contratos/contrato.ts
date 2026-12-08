@@ -29,6 +29,7 @@ import {
   mensagemDeErro,
   opcoes,
   pendenciasDoErro,
+  Icone,
 } from '@performa/shared';
 import { forkJoin } from 'rxjs';
 
@@ -48,6 +49,7 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
 @Component({
   selector: 'app-contrato',
   imports: [
+    Icone,
     DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatFormFieldModule,
     MatInputModule, MatSelectModule,
   ],
@@ -62,7 +64,7 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
       <div class="esqueleto" aria-busy="true" aria-label="Carregando contrato"></div>
     } @else {
       <div class="cabecalho">
-        <h1>{{ contrato()?.numero ?? 'Novo contrato' }}</h1>
+        <h1><pf-icone nome="contratos" />{{ contrato()?.numero ?? 'Novo contrato' }}</h1>
         @if (contrato(); as c) {
           <span [class]="'badge ' + classe(c.status)">{{ rotulo[c.status] }}</span>
           @if (c.modelo) { <span class="mudo">Modelo “{{ c.modelo.nome }}”, versão {{ c.modelo.versao }}</span> }

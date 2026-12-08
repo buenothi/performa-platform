@@ -10,9 +10,9 @@ import { ItemMenu, Shell } from '@performa/shared';
 })
 export class App {
   protected readonly menu: ItemMenu[] = [
-    { rotulo: 'Início', rota: '/' },
-    { rotulo: 'Minha empresa', rota: '/empresa' },
-    { rotulo: 'Contatos', rota: '/contatos' },
-    { rotulo: 'Contratos', rota: '/contratos' },
+    { rotulo: 'Início', rota: '/', icone: 'inicio' },
+    { rotulo: 'Minha empresa', rota: '/empresa', icone: 'empresa' },
+    { rotulo: 'Contatos', rota: '/contatos', icone: 'contatos' },
+    { rotulo: 'Contratos', rota: '/contratos', icone: 'contratos' },
   ];
 }
