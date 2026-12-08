@@ -12,6 +12,9 @@ O navegador sempre fala com o **BFF**, nunca direto com o Angular nem com a API:
 tokens, faz o login no Auth Server e repassa `/api/**` ao core-api. Em desenvolvimento, rode o
 `ng serve` e abra o endereço do BFF (o BFF encaminha o resto das rotas para o dev server).
 
+Para ver as telas sem subir o backend, use a API simulada (dados de exemplo, sem login):
+`npm run dev:service-manager` ou `npm run dev:smart-cloud`. Detalhes em [mock/README.md](mock/README.md).
+
 ```bash
 npm ci
 npm run start:service-manager   # depois abra http://localhost:8081

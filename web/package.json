@@ -5,6 +5,9 @@
     "ng": "ng",
     "start:service-manager": "ng serve service-manager",
     "start:smart-cloud": "ng serve smart-cloud",
+    "mock:api": "node mock/api-simulada.mjs",
+    "dev:service-manager": "node mock/dev.mjs service-manager",
+    "dev:smart-cloud": "node mock/dev.mjs smart-cloud",
     "build": "ng build service-manager && ng build smart-cloud",
     "test": "ng test shared --watch=false"
   },
