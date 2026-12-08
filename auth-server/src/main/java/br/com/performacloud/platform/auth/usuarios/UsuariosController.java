@@ -34,8 +34,23 @@ class UsuariosController {
 
     private final GestaoDeUsuarios gestao;
 
-    UsuariosController(GestaoDeUsuarios gestao) {
+    private final ConfiguracaoDeAcesso acesso;
+
+    UsuariosController(GestaoDeUsuarios gestao, ConfiguracaoDeAcesso acesso) {
         this.gestao = gestao;
+        this.acesso = acesso;
+    }
+
+    /** Configurações &gt; Acesso: validade do convite e domínios liberados. */
+    @GetMapping("/regras-de-acesso")
+    ConfiguracaoDeAcesso.Regras regras() {
+        return acesso.atuais();
+    }
+
+    @PutMapping("/regras-de-acesso")
+    ConfiguracaoDeAcesso.Regras salvarRegras(@RequestBody RegrasDeAcesso body, @AuthenticationPrincipal Jwt jwt) {
+        return acesso.salvar(body.validadeConviteHoras() == null ? 0 : body.validadeConviteHoras(), body.dominiosLiberados(),
+                quem(jwt));
     }
 
     @GetMapping
@@ -107,6 +122,9 @@ class UsuariosController {
     }
 
     record Papel(String codigo, String descricao) {
+    }
+
+    record RegrasDeAcesso(Integer validadeConviteHoras, List<String> dominiosLiberados) {
     }
 
 }

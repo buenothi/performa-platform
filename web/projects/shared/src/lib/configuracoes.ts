@@ -113,3 +113,116 @@ export class ConfiguracoesApi {
     });
   }
 }
+
+/** Configurações > Acesso (Auth Server). Lista vazia: qualquer domínio. */
+export interface RegrasDeAcesso {
+  validadeConviteHoras: number;
+  dominiosLiberados: string[];
+  atualizadoEm: string | null;
+}
+
+/** Regras de acesso ficam junto dos usuários, no Auth Server. */
+@Injectable({ providedIn: 'root' })
+export class AcessoApi {
+  private readonly http = inject(HttpClient);
+
+  buscar(): Observable<RegrasDeAcesso> {
+    return this.http.get<RegrasDeAcesso>('/api/v1/usuarios/regras-de-acesso');
+  }
+
+  salvar(regras: { validadeConviteHoras: number; dominiosLiberados: string[] }): Observable<RegrasDeAcesso> {
+    return this.http.put<RegrasDeAcesso>('/api/v1/usuarios/regras-de-acesso', regras);
+  }
+}
+
+export type CobrancaServico = 'MENSAL' | 'POR_USUARIO';
+
+export const COBRANCA_SERVICO: Record<CobrancaServico, string> = {
+  MENSAL: 'Valor fixo por mês',
+  POR_USUARIO: 'Por usuário, por mês',
+};
+
+export interface ServicoDoCatalogo {
+  id: string;
+  codigo: string;
+  nome: string;
+  descricao: string | null;
+  cobranca: CobrancaServico;
+  valorMensal: number;
+  valorImplantacao: number;
+  ativo: boolean;
+  ordem: number;
+  atualizadoEm: string;
+  versao: number;
+}
+
+export type DadosServico = Omit<ServicoDoCatalogo, 'id' | 'atualizadoEm' | 'versao'>;
+
+/** Catálogo de serviços e preços (Core API). */
+@Injectable({ providedIn: 'root' })
+export class CatalogoApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/v1/catalogo/servicos';
+
+  listar(soAtivos = false): Observable<ServicoDoCatalogo[]> {
+    return this.http.get<ServicoDoCatalogo[]>(this.base, { params: { ativos: soAtivos } });
+  }
+
+  criar(dados: DadosServico): Observable<ServicoDoCatalogo> {
+    return this.http.post<ServicoDoCatalogo>(this.base, dados);
+  }
+
+  atualizar(s: ServicoDoCatalogo, dados: DadosServico): Observable<ServicoDoCatalogo> {
+    return this.http.put<ServicoDoCatalogo>(`${this.base}/${s.id}`, dados, {
+      headers: new HttpHeaders({ 'If-Match': `"${s.versao}"` }),
+    });
+  }
+}
+
+export interface CampoDeIntegracao {
+  nome: string;
+  rotulo: string;
+  segredo: boolean;
+  obrigatorio: boolean;
+  dica: string | null;
+  /** Só para parâmetro: segredos nunca voltam do servidor. */
+  valor: string | null;
+  preenchido: boolean;
+  /** Últimos 4 caracteres do segredo gravado, para reconhecer qual chave está lá. */
+  finalDoValor: string | null;
+}
+
+export interface Integracao {
+  tipo: 'ASAAS' | 'CLICKSIGN' | 'WHATSAPP_OFICIAL' | 'EVOLUTION';
+  nome: string;
+  descricao: string;
+  ativa: boolean;
+  ambiente: string;
+  ambientes: string[];
+  campos: CampoDeIntegracao[];
+  configurada: boolean;
+  atualizadoEm: string | null;
+  versao: number;
+}
+
+export const ROTULO_AMBIENTE: Record<string, string> = { SANDBOX: 'Testes (sandbox)', PRODUCAO: 'Produção' };
+
+/** Configurações > Integrações (Core API). */
+@Injectable({ providedIn: 'root' })
+export class IntegracoesApi {
+  private readonly http = inject(HttpClient);
+
+  listar(): Observable<{ cofreDisponivel: boolean; integracoes: Integracao[] }> {
+    return this.http.get<{ cofreDisponivel: boolean; integracoes: Integracao[] }>('/api/v1/configuracoes/integracoes');
+  }
+
+  /** {@code segredos}: só os campos que mudam; texto vazio apaga. */
+  salvar(
+    i: Integracao,
+    dados: { ativa: boolean; ambiente: string; parametros: Record<string, string>; segredos: Record<string, string> },
+  ): Observable<Integracao> {
+    return this.http.put<Integracao>(`/api/v1/configuracoes/integracoes/${i.tipo}`, dados, {
+      headers: new HttpHeaders({ 'If-Match': `"${i.versao}"` }),
+    });
+  }
+}

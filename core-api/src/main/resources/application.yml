@@ -42,6 +42,10 @@ server:
   port: ${PORT:8080}
 
 performa:
+  # Chave AES-256 (32 bytes em Base64) que cifra os segredos de Configurações > Integrações.
+  # Gere com: openssl rand -base64 32. Sem ela, a tela de integrações não aceita segredos.
+  segredos:
+    chave: ${PERFORMA_CHAVE_SEGREDOS:}
   # A Performa como parte nos contratos ({{performa.*}} nos modelos).
   contratada:
     razao-social: ${PERFORMA_RAZAO_SOCIAL:Performa Cloud}

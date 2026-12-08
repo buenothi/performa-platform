@@ -76,6 +76,21 @@ export const routes: Routes = [
         loadComponent: () => import('./configuracoes/usuarios').then((m) => m.Usuarios),
       },
       {
+        path: 'acesso',
+        title: 'Acesso · Configurações · Performa Service Manager',
+        loadComponent: () => import('./configuracoes/acesso').then((m) => m.Acesso),
+      },
+      {
+        path: 'servicos',
+        title: 'Serviços e preços · Configurações · Performa Service Manager',
+        loadComponent: () => import('./configuracoes/servicos').then((m) => m.Servicos),
+      },
+      {
+        path: 'integracoes',
+        title: 'Integrações · Configurações · Performa Service Manager',
+        loadComponent: () => import('./configuracoes/integracoes').then((m) => m.Integracoes),
+      },
+      {
         path: 'dados-da-performa',
         title: 'Dados da Performa · Configurações · Performa Service Manager',
         loadComponent: () => import('./configuracoes/dados-da-performa').then((m) => m.DadosDaPerforma),

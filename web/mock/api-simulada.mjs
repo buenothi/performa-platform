@@ -76,7 +76,7 @@ const usuarios = {
   time: { usuarioId: 'u-time', tenantId: 't-performa', tenantType: 'OPERADOR', papeis: ['PERFORMA_ADMIN'],
     permissoes: ['clientes:ler', 'clientes:criar', 'clientes:editar', 'contatos:ler', 'contatos:editar', 'auditoria:ler',
       'contratos:ler', 'contratos:editar', 'contratos:ativar', 'modelos:ler', 'modelos:editar',
-      'configuracoes:ler', 'configuracoes:editar', 'usuarios:gerenciar'] },
+      'configuracoes:ler', 'configuracoes:editar', 'usuarios:gerenciar', 'catalogo:ler', 'catalogo:editar'] },
   cliente: { usuarioId: 'u-cliente', tenantId: 't-e1', tenantType: 'CLIENTE', papeis: ['CLIENTE_ADMIN'],
     permissoes: ['minha-empresa:ler', 'minha-empresa:editar', 'contratos:ler', 'contratos:aceitar'] },
 };

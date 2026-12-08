@@ -8,7 +8,6 @@ import java.sql.Array;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -42,16 +41,15 @@ public class GestaoDeUsuarios {
 
     private final JdbcClient jdbc;
     private final PasswordEncoder passwordEncoder;
-    private final Duration validadeDoConvite;
+    private final ConfiguracaoDeAcesso acesso;
     private final String issuer;
     private final Clock clock = Clock.systemUTC();
 
-    GestaoDeUsuarios(JdbcClient jdbc, PasswordEncoder passwordEncoder,
-                     @Value("${performa.auth.convite-validade:72h}") Duration validadeDoConvite,
+    GestaoDeUsuarios(JdbcClient jdbc, PasswordEncoder passwordEncoder, ConfiguracaoDeAcesso acesso,
                      @Value("${performa.auth.issuer}") String issuer) {
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
-        this.validadeDoConvite = validadeDoConvite;
+        this.acesso = acesso;
         this.issuer = issuer.endsWith("/") ? issuer.substring(0, issuer.length() - 1) : issuer;
     }
 
@@ -93,6 +91,11 @@ public class GestaoDeUsuarios {
         String n = nome(nome);
         String e = email(email);
         List<String> p = papeis(papeis);
+        ConfiguracaoDeAcesso.Regras regras = acesso.atuais();
+        if (!regras.permite(e)) {
+            throw new RegraDeUsuario("O e-mail precisa ser de um domínio liberado em Configurações > Acesso: "
+                    + String.join(", ", regras.dominiosLiberados()), false);
+        }
         Integer existe = jdbc.sql("select count(*) from identidade.usuario where email = :e").param("e", e)
                 .query(Integer.class).single();
         if (existe > 0) {
@@ -201,7 +204,7 @@ public class GestaoDeUsuarios {
         byte[] bytes = new byte[32];
         ALEATORIO.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        Instant expira = clock.instant().plus(validadeDoConvite);
+        Instant expira = clock.instant().plus(acesso.atuais().validadeDoConvite());
         jdbc.sql("""
                         insert into identidade.convite (id, usuario_id, token_hash, criado_por, expira_em)
                         values (:id, :u, :h, :quem, :expira)

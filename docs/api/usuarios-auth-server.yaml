@@ -11,7 +11,7 @@ info:
 
     A senha nunca passa pelo administrador: criar um usuário (ou pedir um link novo) devolve um link de
     convite, que a pessoa abre para criar a própria senha (`GET/POST /convite/{token}`, páginas do Auth Server).
-    O link vale 72 h (`performa.auth.convite-validade`), uma vez só, e o banco guarda apenas o hash.
+    O link vale o prazo de Configurações > Acesso (72 h por padrão), uma vez só, e o banco guarda apenas o hash.
 servers:
   - url: http://localhost:8081
     description: Via BFF do Service Manager (com cookie de sessão)
@@ -80,6 +80,41 @@ paths:
                   properties:
                     codigo: { $ref: '#/components/schemas/Papel' }
                     descricao: { type: string }
+  /api/v1/usuarios/regras-de-acesso:
+    get:
+      tags: [Usuários do time]
+      operationId: buscarRegrasDeAcesso
+      summary: Validade do convite e domínios liberados
+      responses:
+        '200':
+          description: Regras atuais (sem nada salvo, 72 h e qualquer domínio)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegrasDeAcesso' }
+    put:
+      tags: [Usuários do time]
+      operationId: salvarRegrasDeAcesso
+      summary: Altera as regras de acesso
+      description: |
+        `validadeConviteHoras` de 1 a 720. `dominiosLiberados` vazio aceita qualquer domínio; com itens, usuário
+        novo do time precisa ter e-mail de um deles (o login federado usará a mesma lista). Não afeta quem já existe.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [validadeConviteHoras, dominiosLiberados]
+              properties:
+                validadeConviteHoras: { type: integer, minimum: 1, maximum: 720 }
+                dominiosLiberados: { type: array, maxItems: 50, items: { type: string, examples: [performacloud.com.br] } }
+      responses:
+        '200':
+          description: Salvas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegrasDeAcesso' }
+        '400': { $ref: '#/components/responses/Invalido' }
   /api/v1/usuarios/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -186,6 +221,12 @@ components:
       description: Não é usuário do time
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
   schemas:
+    RegrasDeAcesso:
+      type: object
+      properties:
+        validadeConviteHoras: { type: integer }
+        dominiosLiberados: { type: array, items: { type: string } }
+        atualizadoEm: { type: [string, 'null'], format: date-time }
     Papel:
       type: string
       enum: [PERFORMA_ADMIN, PERFORMA_COMERCIAL, PERFORMA_FINANCEIRO, PERFORMA_JURIDICO, PERFORMA_TECNICO]

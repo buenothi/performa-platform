@@ -134,6 +134,38 @@ class UsuariosDoTimeIT {
     }
 
     @Test
+    void regrasDeAcessoLimitamDominioEDefinemValidadeDoConvite() throws Exception {
+        mvc.perform(comoAdmin(put(API + "/regras-de-acesso")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"validadeConviteHoras\":24,\"dominiosLiberados\":[\"@Performa.test\",\"performa.test\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.validadeConviteHoras").value(24))
+                .andExpect(jsonPath("$.dominiosLiberados.length()").value(1))
+                .andExpect(jsonPath("$.dominiosLiberados[0]").value("performa.test"));
+        try {
+            mvc.perform(comoAdmin(post(API)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nome\":\"Fora\",\"email\":\"fora@gmail.com\",\"papeis\":[\"PERFORMA_TECNICO\"]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value(containsString("domínio liberado")));
+            String corpo = mvc.perform(comoAdmin(post(API)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nome\":\"Dentro\",\"email\":\"dentro.%s@performa.test\",\"papeis\":[\"PERFORMA_TECNICO\"]}"
+                                    .formatted(UUID.randomUUID().toString().substring(0, 8))))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            Instant expira = Instant.parse(JsonPath.read(corpo, "$.convite.expiraEm"));
+            assertThat(expira).isBetween(Instant.now().plusSeconds(23 * 3600), Instant.now().plusSeconds(25 * 3600));
+            mvc.perform(comoAdmin(put(API + "/regras-de-acesso")).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"validadeConviteHoras\":0,\"dominiosLiberados\":[]}"))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(comoAdmin(put(API + "/regras-de-acesso")).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"validadeConviteHoras\":72,\"dominiosLiberados\":[\"não é domínio\"]}"))
+                    .andExpect(status().isBadRequest());
+        } finally {
+            mvc.perform(comoAdmin(put(API + "/regras-de-acesso")).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"validadeConviteHoras\":72,\"dominiosLiberados\":[]}"));
+        }
+    }
+
+    @Test
     void soAdminDoTimeAcessa() throws Exception {
         mvc.perform(get(API)).andExpect(status().isUnauthorized());
         mvc.perform(get(API).header("Authorization", "Bearer " + token(admin(), "OPERADOR", List.of("PERFORMA_COMERCIAL"), "http://auth.test")))

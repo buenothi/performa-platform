@@ -28,6 +28,9 @@ import { Icone } from '@performa/shared';
 export class ModuloConfiguracoes {
   protected readonly abas = [
     { rotulo: 'Usuários', rota: '/configuracoes/usuarios' },
+    { rotulo: 'Acesso', rota: '/configuracoes/acesso' },
+    { rotulo: 'Serviços e preços', rota: '/configuracoes/servicos' },
+    { rotulo: 'Integrações', rota: '/configuracoes/integracoes' },
     { rotulo: 'Dados da Performa', rota: '/configuracoes/dados-da-performa' },
   ];
 }
