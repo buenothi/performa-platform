@@ -28,15 +28,15 @@ export const routes: Routes = [
     title: 'Editar empresa · Performa Service Manager',
     loadComponent: () => import('./empresas/editar-empresa').then((m) => m.EditarEmpresa),
   },
+  // Endereços antigos do contrato, de quando ele ficava dentro da empresa: o contrato agora mora em Contratos.
   {
     path: 'empresas/:empresaId/contratos/novo',
-    title: 'Novo contrato · Performa Service Manager',
-    loadComponent: () => import('./contratos/contrato').then((m) => m.ContratoPage),
+    redirectTo: ({ params }) => inject(Router).createUrlTree(['/contratos/novo'], { queryParams: { empresaId: params['empresaId'] } }),
   },
   {
     path: 'empresas/:empresaId/contratos/:contratoId',
-    title: 'Contrato · Performa Service Manager',
-    loadComponent: () => import('./contratos/contrato').then((m) => m.ContratoPage),
+    redirectTo: ({ params }) =>
+      inject(Router).createUrlTree(['/contratos', params['contratoId']], { queryParams: { empresaId: params['empresaId'] } }),
   },
   {
     path: 'contratos',
@@ -63,6 +63,18 @@ export const routes: Routes = [
     path: 'contratos/modelos/:id',
     title: 'Modelo de contrato · Performa Service Manager',
     loadComponent: () => import('./modelos/editor-modelo').then((m) => m.EditorModelo),
+  },
+  // Contrato: /contratos/novo?empresaId=... e /contratos/:contratoId?empresaId=... (a API do contrato é por empresa).
+  // Fica em Contratos para o menu e a trilha mostrarem o módulo certo, viesse a pessoa da lista ou da ficha.
+  {
+    path: 'contratos/novo',
+    title: 'Novo contrato · Performa Service Manager',
+    loadComponent: () => import('./contratos/contrato').then((m) => m.ContratoPage),
+  },
+  {
+    path: 'contratos/:contratoId',
+    title: 'Contrato · Performa Service Manager',
+    loadComponent: () => import('./contratos/contrato').then((m) => m.ContratoPage),
   },
   {
     path: 'configuracoes',

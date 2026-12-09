@@ -19,7 +19,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import {
   CatalogoDeVariaveis,
   MODELO_INICIAL,
@@ -30,6 +30,7 @@ import {
   mensagemDeErro,
   pendenciasDoErro,
   Icone,
+  Trilha,
 } from '@performa/shared';
 
 /**
@@ -38,10 +39,10 @@ import {
  */
 @Component({
   selector: 'app-editor-modelo',
-  imports: [Icone, DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatDialogModule],
+  imports: [Trilha, Icone, DatePipe, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatDialogModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p class="trilha"><a routerLink="/contratos">Contratos</a> / <a routerLink="/contratos/modelos">Modelos</a> / {{ modelo()?.nome ?? 'Novo modelo' }}</p>
+    <pf-trilha [itens]="[{ rotulo: 'Contratos', rota: '/contratos' }, { rotulo: 'Modelos de contrato', rota: '/contratos/modelos' }, { rotulo: modelo()?.nome ?? 'Novo modelo' }]" />
 
     @if (erro()) {
       <p class="alerta" role="alert">{{ erro() }}</p>
@@ -170,8 +171,6 @@ import {
     </ng-template>
   `,
   styles: `
-    .trilha { margin: 0 0 8px; color: var(--ink-2); font-size: .9rem; }
-    .trilha a { color: var(--ink-2); }
     .cabecalho { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 16px; }
     .cabecalho h1 { margin: 0; }
     .situacao { display: flex; flex-wrap: wrap; gap: 8px; }

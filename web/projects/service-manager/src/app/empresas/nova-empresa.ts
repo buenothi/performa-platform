@@ -4,7 +4,7 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import {
   DadosCadastrais,
   EmpresasApi,
@@ -13,15 +13,16 @@ import {
   documentoValido,
   mensagemDeErro,
   Icone,
+  Trilha,
 } from '@performa/shared';
 
 /** Nova empresa: digita o CNPJ, busca na Receita e o cadastro se preenche. */
 @Component({
   selector: 'app-nova-empresa',
-  imports: [Icone, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, FormularioEmpresa],
+  imports: [Trilha, Icone, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, FormularioEmpresa],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav class="trilha" aria-label="Você está em"><a routerLink="/empresas">Empresas</a> / Nova empresa</nav>
+    <pf-trilha [itens]="[{ rotulo: 'Empresas', rota: '/empresas' }, { rotulo: 'Nova empresa' }]" />
     <h1><pf-icone nome="empresa" />Nova empresa</h1>
 
     <section class="cartao documento" aria-labelledby="titulo-documento">
@@ -55,8 +56,6 @@ import {
       (cancelar)="router.navigateByUrl('/empresas')" />
   `,
   styles: `
-    .trilha { margin-bottom: 8px; color: var(--ink-2); font-size: .875rem; }
-    .trilha a { color: var(--brand-dark); }
     .documento { margin-bottom: 16px; padding: 16px 20px; }
     .documento h2 { margin: 0 0 8px; font-size: 1rem; }
     .linha { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
