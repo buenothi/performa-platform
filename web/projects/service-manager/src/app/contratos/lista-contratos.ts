@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTableModule } from '@angular/material/table';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   ContratoResumo,
   ContratosApi,
@@ -38,7 +38,7 @@ import {
               <caption class="sr">Contratos</caption>
               <ng-container matColumnDef="numero">
                 <th mat-header-cell *matHeaderCellDef scope="col">Número</th>
-                <td mat-cell *matCellDef="let c"><a class="nome" [routerLink]="rota(c)">{{ c.numero }}</a></td>
+                <td mat-cell *matCellDef="let c"><a class="nome" [routerLink]="['/contratos', c.id]" [queryParams]="{ empresaId: c.empresaId }">{{ c.numero }}</a></td>
               </ng-container>
               <ng-container matColumnDef="empresa">
                 <th mat-header-cell *matHeaderCellDef scope="col">Empresa</th>
@@ -85,7 +85,10 @@ export class ListaContratos {
   private readonly router = inject(Router);
   protected readonly contratos = signal<ContratoResumo[]>([]);
   protected readonly estado = signal<'carregando' | 'ok' | 'erro'>('carregando');
-  protected readonly status = signal<StatusContrato | null>(null);
+  /** Filtro na URL (?status=...), para voltar do contrato com a lista como estava. */
+  protected readonly status = signal<StatusContrato | null>(
+    (inject(ActivatedRoute).snapshot.queryParamMap.get('status') as StatusContrato | null) || null,
+  );
   protected readonly todos = opcoes(STATUS_CONTRATO);
   protected readonly rotulo: Record<string, string> = STATUS_CONTRATO;
   protected readonly classe = classeDoStatus;
@@ -98,15 +101,12 @@ export class ListaContratos {
 
   protected filtrar(s: StatusContrato | 'TODOS' | null | undefined): void {
     this.status.set(!s || s === 'TODOS' ? null : s);
+    this.router.navigate([], { queryParams: { status: this.status() }, replaceUrl: true });
     this.carregar();
   }
 
-  protected rota(c: ContratoResumo): string[] {
-    return ['/empresas', c.empresaId, 'contratos', c.id];
-  }
-
   protected abrir(c: ContratoResumo): void {
-    this.router.navigate(this.rota(c));
+    this.router.navigate(['/contratos', c.id], { queryParams: { empresaId: c.empresaId } });
   }
 
   private carregar(): void {

@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTableModule } from '@angular/material/table';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatSelectModule } from '@angular/material/select';
 import {
   ESTAGIOS,
   Empresa,
@@ -19,7 +21,7 @@ import {
   opcoes,
   Icone,
 } from '@performa/shared';
-import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, startWith, switchMap, tap } from 'rxjs';
+import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, map, merge, startWith, switchMap, tap } from 'rxjs';
 
 @Component({
   selector: 'app-lista-empresas',
@@ -32,6 +34,7 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, 
     MatChipsModule,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
     MatTableModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,12 +51,23 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, 
         <mat-label>Buscar por nome ou CNPJ/CPF</mat-label>
         <input matInput type="search" [formControl]="busca" autocomplete="off" />
       </mat-form-field>
-      <mat-chip-listbox aria-label="Filtrar por estágio" [value]="estagio() ?? 'TODOS'" (change)="filtrarEstagio($event.value)">
-        <mat-chip-option value="TODOS">Todos</mat-chip-option>
-        @for (e of estagios; track e[0]) {
-          <mat-chip-option [value]="e[0]">{{ e[1] }}</mat-chip-option>
-        }
-      </mat-chip-listbox>
+      @if (estreito()) {
+        <!-- No celular os 8 estágios em chips ocupavam três linhas: vira uma lista de seleção. -->
+        <mat-form-field class="estagio">
+          <mat-label>Estágio</mat-label>
+          <mat-select [value]="estagio() ?? 'TODOS'" (selectionChange)="filtrarEstagio($event.value)">
+            <mat-option value="TODOS">Todos</mat-option>
+            @for (e of estagios; track e[0]) { <mat-option [value]="e[0]">{{ e[1] }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+      } @else {
+        <mat-chip-listbox aria-label="Filtrar por estágio" [value]="estagio() ?? 'TODOS'" (change)="filtrarEstagio($event.value)">
+          <mat-chip-option value="TODOS">Todos</mat-chip-option>
+          @for (e of estagios; track e[0]) {
+            <mat-chip-option [value]="e[0]">{{ e[1] }}</mat-chip-option>
+          }
+        </mat-chip-listbox>
+      }
     </div>
 
     @switch (estado()) {
@@ -75,6 +89,22 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, 
               }
             }
           </div>
+        } @else if (estreito()) {
+          <!-- No celular, um cartão por empresa: nome, estágio e documento sempre visíveis, sem rolar para o lado. -->
+          <ul class="cartoes" aria-label="Empresas cadastradas">
+            @for (e of empresas(); track e.id) {
+              <li>
+                <a class="cartao cartao-empresa" [routerLink]="['/empresas', e.id]">
+                  <span class="topo-cartao">
+                    <span class="nome">{{ e.razaoSocial }}</span>
+                    <span class="badge" [class.ok]="e.estagio === 'ATIVO'" [class.alerta-leve]="e.estagio === 'SUSPENSO'">{{ rotuloEstagio[e.estagio] }}</span>
+                  </span>
+                  @if (e.nomeFantasia) { <span class="fantasia">{{ e.nomeFantasia }}</span> }
+                  <span class="detalhe"><span class="mono">{{ documento(e.documento) }}</span>@if (e.segmento) { · {{ segmentos[e.segmento] }} }</span>
+                </a>
+              </li>
+            }
+          </ul>
         } @else {
           <div class="cartao tabela">
             <table mat-table [dataSource]="empresas()">
@@ -115,6 +145,7 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, 
     .cabecalho h1 { margin: 0; }
     .filtros { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin-bottom: 16px; }
     .busca { flex: 1 1 280px; max-width: 420px; }
+    @media (max-width: 640px) { .busca { max-width: none; } .filtros { gap: 0 12px; } }
     .vazio { text-align: center; color: var(--ink-2); }
     .tabela { padding: 0; overflow-x: auto; }
     table { width: 100%; }
@@ -124,6 +155,12 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, merge, 
     .nome:hover { text-decoration: underline; }
     .fantasia { display: block; font-size: .875rem; color: var(--ink-2); }
     .mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .estagio { flex: 1 1 160px; }
+    .cartoes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .cartao-empresa { display: block; padding: 12px 16px; color: var(--ink); text-decoration: none; }
+    .cartao-empresa:hover { border-color: var(--ink-2); }
+    .topo-cartao { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .detalhe { display: block; margin-top: 4px; font-size: .8125rem; color: var(--ink-2); }
   `,
 })
 export class ListaEmpresas {
@@ -131,9 +168,15 @@ export class ListaEmpresas {
   private readonly router = inject(Router);
   protected readonly empresas = signal<Empresa[]>([]);
   protected readonly estado = signal<'carregando' | 'ok' | 'erro'>('carregando');
-  protected readonly estagio = signal<Estagio | null>(null);
+  private readonly rota = inject(ActivatedRoute);
+  /** Filtros vêm da URL (?estagio=...&q=...): ao abrir uma ficha e voltar, a lista continua filtrada. */
+  protected readonly estagio = signal<Estagio | null>((this.rota.snapshot.queryParamMap.get('estagio') as Estagio | null) || null);
   protected readonly filtrando = signal(false);
-  protected readonly busca = new FormControl('', { nonNullable: true });
+  protected readonly busca = new FormControl(this.rota.snapshot.queryParamMap.get('q') ?? '', { nonNullable: true });
+  protected readonly estreito = toSignal(
+    inject(BreakpointObserver).observe('(max-width: 640px)').pipe(map((r) => r.matches)),
+    { initialValue: false },
+  );
   protected readonly colunas = ['razaoSocial', 'documento', 'segmento', 'estagio', 'criadoEm'];
   protected readonly segmentos: Record<string, string> = SEGMENTOS;
   protected readonly rotuloEstagio: Record<string, string> = ESTAGIOS;
@@ -146,7 +189,13 @@ export class ListaEmpresas {
     merge(this.busca.valueChanges.pipe(debounceTime(300), distinctUntilChanged()), this.estagioMudou)
       .pipe(
         startWith(null),
-        tap(() => this.filtrando.set(!!this.busca.value.trim() || !!this.estagio())),
+        tap(() => {
+          this.filtrando.set(!!this.busca.value.trim() || !!this.estagio());
+          this.router.navigate([], {
+            queryParams: { estagio: this.estagio(), q: this.busca.value.trim() || null },
+            replaceUrl: true,
+          });
+        }),
         switchMap(() =>
           api.listar({ estagio: this.estagio(), busca: this.busca.value }).pipe(
             catchError(() => {

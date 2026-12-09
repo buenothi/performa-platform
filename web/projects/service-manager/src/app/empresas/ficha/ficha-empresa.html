@@ -1,5 +1,5 @@
 @if (empresa(); as e) {
-  <nav class="trilha" aria-label="Você está em"><a routerLink="/empresas">Empresas</a> / {{ e.razaoSocial }}</nav>
+  <pf-trilha [itens]="[{ rotulo: 'Empresas', rota: '/empresas' }, { rotulo: e.razaoSocial }]" />
 
   <header class="topo">
     <div class="titulo">
@@ -18,7 +18,7 @@
           <a mat-flat-button [routerLink]="['/empresas', e.id, 'editar']" [fragment]="p.campo">Resolver: {{ p.rotulo.toLowerCase() }}</a>
         }
       } @else if (sessao.pode('contratos:editar')) {
-        <a mat-flat-button [routerLink]="['/empresas', e.id, 'contratos', 'novo']">Novo contrato</a>
+        <a mat-flat-button routerLink="/contratos/novo" [queryParams]="{ empresaId: e.id }">Novo contrato</a>
       }
     </div>
   </header>
@@ -149,7 +149,7 @@
               <tbody>
                 @for (c of lista; track c.id) {
                   <tr>
-                    <td><a [routerLink]="['/empresas', e.id, 'contratos', c.id]">{{ c.numero }}</a></td>
+                    <td><a [routerLink]="['/contratos', c.id]" [queryParams]="{ empresaId: e.id }">{{ c.numero }}</a></td>
                     <td><span [class]="'badge ' + classeContrato(c.status)">{{ statusContrato[c.status] }}</span></td>
                     <td>{{ c.vigenciaInicio ? (c.vigenciaInicio | date: 'dd/MM/yyyy') : '—' }}</td>
                     <td class="num">{{ moeda(c.valorMensalTotal) }}</td>

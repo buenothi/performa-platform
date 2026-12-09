@@ -1,17 +1,15 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { DadosCadastrais, Empresa, EmpresasApi, FormularioEmpresa, formatarDocumento, mensagemDeErro, Icone } from '@performa/shared';
+import { DadosCadastrais, Empresa, EmpresasApi, FormularioEmpresa, formatarDocumento, mensagemDeErro, Icone, Trilha } from '@performa/shared';
 
 @Component({
   selector: 'app-editar-empresa',
-  imports: [Icone, RouterLink, FormularioEmpresa],
+  imports: [Trilha, Icone, FormularioEmpresa],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (empresa(); as e) {
-      <nav class="trilha" aria-label="Você está em">
-        <a routerLink="/empresas">Empresas</a> / <a [routerLink]="['/empresas', e.id]">{{ e.razaoSocial }}</a> / Editar
-      </nav>
+      <pf-trilha [itens]="[{ rotulo: 'Empresas', rota: '/empresas' }, { rotulo: e.razaoSocial, rota: ['/empresas', e.id] }, { rotulo: 'Editar cadastro' }]" />
       <h1><pf-icone nome="empresa" />Editar cadastro</h1>
       <p class="doc">{{ e.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF' }} {{ doc(e.documento) }} (não muda depois do cadastro)</p>
       <pf-formulario-empresa
@@ -29,8 +27,6 @@ import { DadosCadastrais, Empresa, EmpresasApi, FormularioEmpresa, formatarDocum
     }
   `,
   styles: `
-    .trilha { margin-bottom: 8px; color: var(--ink-2); font-size: .875rem; }
-    .trilha a { color: var(--brand-dark); }
     .doc { margin: -8px 0 16px; color: var(--ink-2); }
   `,
 })

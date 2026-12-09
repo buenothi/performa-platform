@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { RouterLink } from '@angular/router';
 import {
   Contrato,
   INDICES,
@@ -16,6 +15,7 @@ import {
   formatarMoeda,
   mensagemDeErro,
   Icone,
+  Trilha,
 } from '@performa/shared';
 
 /**
@@ -24,10 +24,10 @@ import {
  */
 @Component({
   selector: 'app-meu-contrato',
-  imports: [Icone, DatePipe, FormsModule, RouterLink, MatButtonModule, MatCheckboxModule],
+  imports: [Trilha, Icone, DatePipe, FormsModule, MatButtonModule, MatCheckboxModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav class="trilha" aria-label="Você está em"><a routerLink="/contratos">Contratos</a> / {{ contrato()?.numero }}</nav>
+    <pf-trilha [itens]="[{ rotulo: 'Contratos', rota: '/contratos' }, { rotulo: contrato()?.numero ?? 'Contrato' }]" />
     @if (erro()) {
       <p class="alerta" role="alert">{{ erro() }}</p>
     } @else if (contrato(); as c) {
@@ -85,8 +85,6 @@ import {
     }
   `,
   styles: `
-    .trilha { margin-bottom: 8px; color: var(--ink-2); }
-    .trilha a { color: var(--ink-2); }
     .titulo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .titulo h1 { margin: 0; }
     .cartao { padding: 16px; margin-top: 16px; }

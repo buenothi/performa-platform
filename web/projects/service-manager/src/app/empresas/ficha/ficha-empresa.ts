@@ -32,6 +32,7 @@ import {
   mensagemDeErro,
   opcoes,
   pendenciasDoCadastro,
+  Trilha,
 } from '@performa/shared';
 import { autorDoEvento, textoDoEvento } from './historico';
 
@@ -41,7 +42,7 @@ type Aba = (typeof ABAS)[number];
 /** Ficha da empresa: responde "o que falta para este cliente avançar". */
 @Component({
   selector: 'app-ficha-empresa',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatMenuModule, MatTabsModule, ListaContatos, Icone],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatMenuModule, MatTabsModule, ListaContatos, Icone, Trilha],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ficha-empresa.html',
   styleUrl: './ficha-empresa.scss',

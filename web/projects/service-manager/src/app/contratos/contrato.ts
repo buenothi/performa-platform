@@ -34,6 +34,7 @@ import {
   opcoes,
   pendenciasDoErro,
   Icone,
+  Trilha,
 } from '@performa/shared';
 import { forkJoin } from 'rxjs';
 
@@ -57,46 +58,58 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
 @Component({
   selector: 'app-contrato',
   imports: [
-    Icone,
+    Icone, Trilha,
     DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatFormFieldModule,
     MatInputModule, MatMenuModule, MatSelectModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (empresa(); as e) {
-      <p class="trilha"><a routerLink="/empresas">Empresas</a> / <a [routerLink]="['/empresas', e.id]" [queryParams]="{ aba: 'contratos' }">{{ e.razaoSocial }}</a> / {{ contrato()?.numero ?? 'Novo contrato' }}</p>
+      <pf-trilha [itens]="[{ rotulo: 'Contratos', rota: '/contratos' }, { rotulo: contrato()?.numero ?? (contratoId() ? 'Contrato' : 'Novo contrato') }]" />
     }
     @if (erro()) {
       <p class="alerta" role="alert">{{ erro() }}</p>
     } @else if (!pronto()) {
       <div class="esqueleto" aria-busy="true" aria-label="Carregando contrato"></div>
     } @else {
+      <!-- Cabeçalho: título e metadados à esquerda; uma barra de ações à direita, com a ação do status por último
+           e as ações perigosas (cancelar) no menu "Mais ações", longe do clique fácil. -->
       <div class="cabecalho">
-        <h1><pf-icone nome="contratos" />{{ contrato()?.numero ?? 'Novo contrato' }}</h1>
+        <div class="titulo">
+          <h1><pf-icone nome="contratos" />{{ contrato()?.numero ?? 'Novo contrato' }}</h1>
+          <p class="meta">
+            @if (contrato(); as c) { <span [class]="'badge ' + classe(c.status)">{{ rotulo[c.status] }}</span> }
+            @if (empresa(); as e) { <a [routerLink]="['/empresas', e.id]" [queryParams]="{ aba: 'contratos' }">{{ e.razaoSocial }}</a> }
+            @if (contrato()?.modelo; as m) { <span class="mudo">Modelo “{{ m.nome }}”, versão {{ m.versao }}</span> }
+          </p>
+        </div>
         @if (contrato(); as c) {
-          <span [class]="'badge ' + classe(c.status)">{{ rotulo[c.status] }}</span>
-          @if (c.modelo) { <span class="mudo">Modelo “{{ c.modelo.nome }}”, versão {{ c.modelo.versao }}</span> }
-        }
-        <span class="espaco"></span>
-        @if (contrato(); as c) {
-          @if (c.documento) { <a mat-stroked-button [href]="pdf()" target="_blank" rel="noopener">Abrir PDF</a> }
-          @if (podeEditar()) {
-            @switch (c.status) {
-              @case ('RASCUNHO') {
-                <button mat-button type="button" (click)="cancelar()" [disabled]="ocupado()">Cancelar contrato</button>
-                <button mat-flat-button type="button" (click)="enviar()" [disabled]="ocupado() || alterado() || pendencias().length > 0">
-                  Enviar para aceite do cliente
-                </button>
-              }
-              @case ('AGUARDANDO_ASSINATURA') {
-                <button mat-button type="button" (click)="cancelar()" [disabled]="ocupado()">Cancelar contrato</button>
-                <button mat-stroked-button type="button" (click)="reabrir()" [disabled]="ocupado()">Reabrir para corrigir</button>
+          <div class="acoes-topo">
+            @if (c.documento) { <a mat-stroked-button [href]="pdf()" target="_blank" rel="noopener">Abrir PDF</a> }
+            @if (podeEditar()) {
+              @switch (c.status) {
+                @case ('RASCUNHO') {
+                  <button mat-flat-button type="button" (click)="enviar()" [disabled]="ocupado() || alterado() || pendencias().length > 0">
+                    Enviar para aceite do cliente
+                  </button>
+                }
+                @case ('AGUARDANDO_ASSINATURA') {
+                  <button mat-stroked-button type="button" (click)="reabrir()" [disabled]="ocupado()">Reabrir para corrigir</button>
+                }
               }
             }
-          }
-          @if (c.status === 'ASSINADO' && sessao.pode('contratos:ativar')) {
-            <button mat-flat-button type="button" (click)="ativar()" [disabled]="ocupado()">Ativar agora</button>
-          }
+            @if (c.status === 'ASSINADO' && sessao.pode('contratos:ativar')) {
+              <button mat-flat-button type="button" (click)="ativar()" [disabled]="ocupado()">Ativar agora</button>
+            }
+            @if (podeCancelar()) {
+              <button mat-icon-button type="button" [matMenuTriggerFor]="maisAcoes" aria-label="Mais ações" [disabled]="ocupado()">
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 20q-.83 0-1.41-.59Q10 18.83 10 18t.59-1.41Q11.17 16 12 16t1.41.59Q14 17.17 14 18t-.59 1.41Q12.83 20 12 20Zm0-6q-.83 0-1.41-.59Q10 12.83 10 12t.59-1.41Q11.17 10 12 10t1.41.59Q14 11.17 14 12t-.59 1.41Q12.83 14 12 14Zm0-6q-.83 0-1.41-.59Q10 6.83 10 6t.59-1.41Q11.17 4 12 4t1.41.59Q14 5.17 14 6t-.59 1.41Q12.83 8 12 8Z"/></svg>
+              </button>
+              <mat-menu #maisAcoes="matMenu" xPosition="before">
+                <button mat-menu-item type="button" class="perigo" (click)="cancelar()">Cancelar contrato</button>
+              </mat-menu>
+            }
+          </div>
         }
       </div>
 
@@ -118,6 +131,51 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
       }
 
       <div class="grade">
+        @if (contrato(); as c) {
+          @if (!editavel()) {
+            <!-- Fora de rascunho o contrato não muda aqui: mostra os dados como leitura, não como formulário travado. -->
+            <section class="cartao leitura" aria-label="Dados do contrato">
+              <h2>Modelo e signatário</h2>
+              <dl>
+                <dt>Modelo</dt><dd>{{ c.modelo ? c.modelo.nome + ', versão ' + c.modelo.versao : '—' }}</dd>
+                <dt>Quem assina</dt><dd>{{ nomeDoSignatario() }}</dd>
+              </dl>
+
+              <h2>Itens</h2>
+              <div class="tabela-itens">
+                <table>
+                  <caption class="sr">Itens do contrato</caption>
+                  <thead><tr><th scope="col">Descrição</th><th scope="col" class="numero">Qtd.</th><th scope="col" class="numero">Mensal por unidade</th><th scope="col" class="numero">Implantação</th></tr></thead>
+                  <tbody>
+                    @for (i of c.itens; track $index) {
+                      <tr><td>{{ i.descricao }}</td><td class="numero">{{ i.quantidade }}</td><td class="numero">{{ moeda(i.valorUnitario) }}</td><td class="numero">{{ i.valorImplantacao ? moeda(i.valorImplantacao) : '—' }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <p class="totais">Mensal <strong>{{ moeda(totais().mensal) }}</strong> · Implantação <strong>{{ moeda(totais().implantacao) }}</strong></p>
+
+              <h2>Condições</h2>
+              <dl>
+                <dt>Início da vigência</dt><dd>{{ c.vigenciaInicio ? (c.vigenciaInicio | date: 'dd/MM/yyyy') : '—' }}</dd>
+                <dt>Vigência</dt><dd>{{ c.vigenciaMeses }} meses{{ c.renovacaoAutomatica ? ', renova automaticamente' : ', sem renovação automática' }}</dd>
+                <dt>Reajuste</dt><dd>{{ rotuloIndice[c.indiceReajuste] ?? c.indiceReajuste }}</dd>
+                <dt>Aviso prévio</dt><dd>{{ c.avisoPrevioDias }} dias</dd>
+                <dt>Fidelidade</dt><dd>{{ c.fidelidadeMeses ? c.fidelidadeMeses + ' meses' : 'Sem fidelidade' }}</dd>
+              </dl>
+
+              @if (camposManuais().length) {
+                <h2>Campos do modelo</h2>
+                <dl>
+                  @for (nome of camposManuais(); track nome) {
+                    <dt>{{ nome.replaceAll('_', ' ') }}</dt><dd>{{ c.variaveisManuais[nome] || '—' }}</dd>
+                  }
+                </dl>
+              }
+            </section>
+          }
+        }
+        @if (editavel() || !contrato()) {
         <form class="cartao formulario" [formGroup]="form" (ngSubmit)="salvar()">
           <fieldset [disabled]="!editavel()">
             <legend class="sr">Dados do contrato</legend>
@@ -233,6 +291,7 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
             </div>
           }
         </form>
+        }
 
         <aside class="lateral">
           <section class="cartao" aria-labelledby="t-pend">
@@ -296,20 +355,37 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
     }
   `,
   styles: `
-    .trilha { margin: 0 0 8px; color: var(--ink-2); font-size: .9rem; }
-    .trilha a { color: var(--ink-2); }
-    .cabecalho { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+    .cabecalho { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
     .cabecalho h1 { margin: 0; }
-    .espaco { flex: 1; }
+    .titulo { flex: 1 1 400px; }
+    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; }
+    .meta a { color: var(--ink); font-weight: 600; }
+    .acoes-topo { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; }
+    .acoes-topo .mat-mdc-button-base { white-space: nowrap; }
+    .perigo { color: var(--perigo); }
+    .leitura dl { display: grid; grid-template-columns: minmax(140px, max-content) 1fr; gap: 8px 16px; margin: 0; }
+    .leitura dt { color: var(--ink-2); }
+    dd { margin: 0; }
+    .tabela-itens { overflow-x: auto; }
+    .tabela-itens table { width: 100%; border-spacing: 0; }
+    .tabela-itens :is(th, td) { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
+    .tabela-itens th { color: var(--ink-2); font-size: .8125rem; }
+    .tabela-itens .numero { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    @media (max-width: 640px) {
+      .acoes-topo { width: 100%; flex-wrap: nowrap; }
+      .acoes-topo > a, .acoes-topo > button:not([mat-icon-button]) { flex: 1 1 auto; }
+      .leitura dl { grid-template-columns: 1fr; gap: 0; }
+      .leitura dd { margin-bottom: 8px; }
+    }
     .mudo { color: var(--ink-2); }
     .dica { margin: 0 0 12px; }
     .aviso { padding: 12px 16px; margin: 0 0 12px; }
     .aviso.ok { border-color: var(--ok); }
     .grade { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 16px; align-items: start; }
-    @media (max-width: 1100px) { .grade { grid-template-columns: 1fr; } }
+    @media (max-width: 1100px) { .grade { grid-template-columns: minmax(0, 1fr); } }
     fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     h2 { font-size: 1.05rem; margin: 20px 0 8px; }
-    fieldset > h2:first-of-type { margin-top: 0; }
+    :is(fieldset, .leitura) > h2:first-of-type { margin-top: 0; }
     .linha { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
     .linha mat-form-field { flex: 1 1 160px; }
     .linha .largo { flex: 1 1 260px; }
@@ -361,7 +437,7 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
 })
 export class ContratoPage implements OnInit {
   readonly empresaId = input.required<string>();
-  /** Vazio em /empresas/:empresaId/contratos/novo. */
+  /** Vazio em /contratos/novo?empresaId=... */
   readonly contratoId = input<string>();
 
   protected readonly sessao = inject(Sessao);
@@ -418,6 +494,18 @@ export class ContratoPage implements OnInit {
 
   protected readonly podeEditar = computed(() => this.sessao.pode('contratos:editar'));
   protected readonly editavel = computed(() => this.podeEditar() && (!this.contrato() || this.contrato()!.status === 'RASCUNHO'));
+  /** Cancelar fica no menu "Mais ações" enquanto o contrato ainda não foi aceito. */
+  protected readonly podeCancelar = computed(() => {
+    const st = this.contrato()?.status;
+    return this.podeEditar() && (st === 'RASCUNHO' || st === 'AGUARDANDO_ASSINATURA');
+  });
+  protected readonly nomeDoSignatario = computed(() => {
+    const id = this.contrato()?.signatarioId;
+    const s = id ? this.contatos().find((c) => c.id === id) : this.signatarios()[0];
+    if (!s) return 'Nenhum signatário cadastrado';
+    return s.nome + (s.cargo ? ` · ${s.cargo}` : '') + (id ? '' : ' (primeiro signatário cadastrado)');
+  });
+  protected readonly rotuloIndice: Record<string, string> = INDICES;
   protected readonly modelosPublicados = computed(() => this.modelos().filter((m) => m.versaoPublicada));
   protected readonly signatarios = computed(() => this.contatos().filter((c) => c.papeis.includes('SIGNATARIO')));
   protected readonly situacoes: Record<SituacaoDaEtapa, string> = {
@@ -531,7 +619,7 @@ export class ContratoPage implements OnInit {
         this.ocupado.set(false);
         this.aviso.open(c ? 'Rascunho salvo.' : `Rascunho ${salvo.numero} criado.`, 'Ok', { duration: 3000 });
         if (!c) {
-          this.router.navigate(['/empresas', this.empresaId(), 'contratos', salvo.id], { replaceUrl: true });
+          this.router.navigate(['/contratos', salvo.id], { queryParams: { empresaId: this.empresaId() }, replaceUrl: true });
         }
         this.mostrar(salvo);
       },
