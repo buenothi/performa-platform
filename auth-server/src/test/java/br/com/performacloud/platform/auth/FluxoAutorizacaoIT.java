@@ -98,6 +98,8 @@ class FluxoAutorizacaoIT {
         assertThat((String) JsonPath.read(payload, "$.tenant_type")).isEqualTo("OPERADOR");
         assertThat((String) JsonPath.read(payload, "$.tid")).isNotBlank();
         assertThat((List<String>) JsonPath.read(payload, "$.roles")).containsExactly("PERFORMA_ADMIN");
+        assertThat((String) JsonPath.read(payload, "$.email")).isEqualTo(ADMIN);
+        assertThat((String) JsonPath.read(payload, "$.name")).isNotBlank();
         assertThat((String) JsonPath.read(payload, "$.iss")).isEqualTo("http://auth.test");
     }
 
@@ -127,6 +129,7 @@ class FluxoAutorizacaoIT {
         String payload = new String(Base64.getUrlDecoder().decode(accessToken.split("\\.")[1]), StandardCharsets.UTF_8);
         assertThat((String) JsonPath.read(payload, "$.tenant_type")).isEqualTo("CLIENTE");
         assertThat((String) JsonPath.read(payload, "$.tid")).isEqualTo(TENANT_CLIENTE.toString());
+        assertThat((String) JsonPath.read(payload, "$.name")).isEqualTo("Dona");
     }
 
     @Test

@@ -33,12 +33,12 @@ export interface ItemDaTrilha {
   `,
   styles: `
     :host { display: block; margin: 0 0 8px; }
-    ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; font-size: .875rem; color: var(--ink-2); }
-    li { display: inline-flex; align-items: center; min-width: 0; }
+    ol { list-style: none; margin: 0; padding: 0; font-size: .875rem; color: var(--ink-2); }
+    li { display: inline; }
     li + li::before { content: '/'; margin: 0 8px; color: var(--ink-2); }
     a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; border-radius: 4px; }
     a:hover { color: var(--brand-dark); }
-    [aria-current] { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60ch; }
+    [aria-current] { color: var(--ink); }
   `,
 })
 export class Trilha {

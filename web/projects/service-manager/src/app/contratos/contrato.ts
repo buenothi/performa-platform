@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
@@ -36,6 +37,7 @@ import {
   Icone,
   Trilha,
 } from '@performa/shared';
+import { ContratoLeitura } from './contrato-leitura';
 import { forkJoin } from 'rxjs';
 
 type ItemForm = FormGroup<{
@@ -58,9 +60,9 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
 @Component({
   selector: 'app-contrato',
   imports: [
-    Icone, Trilha,
+    Icone, Trilha, ContratoLeitura,
     DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatFormFieldModule,
-    MatInputModule, MatMenuModule, MatSelectModule,
+    MatInputModule, MatMenuModule, MatSelectModule, MatDialogModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -134,45 +136,7 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
         @if (contrato(); as c) {
           @if (!editavel()) {
             <!-- Fora de rascunho o contrato não muda aqui: mostra os dados como leitura, não como formulário travado. -->
-            <section class="cartao leitura" aria-label="Dados do contrato">
-              <h2>Modelo e signatário</h2>
-              <dl>
-                <dt>Modelo</dt><dd>{{ c.modelo ? c.modelo.nome + ', versão ' + c.modelo.versao : '—' }}</dd>
-                <dt>Quem assina</dt><dd>{{ nomeDoSignatario() }}</dd>
-              </dl>
-
-              <h2>Itens</h2>
-              <div class="tabela-itens">
-                <table>
-                  <caption class="sr">Itens do contrato</caption>
-                  <thead><tr><th scope="col">Descrição</th><th scope="col" class="numero">Qtd.</th><th scope="col" class="numero">Mensal por unidade</th><th scope="col" class="numero">Implantação</th></tr></thead>
-                  <tbody>
-                    @for (i of c.itens; track $index) {
-                      <tr><td>{{ i.descricao }}</td><td class="numero">{{ i.quantidade }}</td><td class="numero">{{ moeda(i.valorUnitario) }}</td><td class="numero">{{ i.valorImplantacao ? moeda(i.valorImplantacao) : '—' }}</td></tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              <p class="totais">Mensal <strong>{{ moeda(totais().mensal) }}</strong> · Implantação <strong>{{ moeda(totais().implantacao) }}</strong></p>
-
-              <h2>Condições</h2>
-              <dl>
-                <dt>Início da vigência</dt><dd>{{ c.vigenciaInicio ? (c.vigenciaInicio | date: 'dd/MM/yyyy') : '—' }}</dd>
-                <dt>Vigência</dt><dd>{{ c.vigenciaMeses }} meses{{ c.renovacaoAutomatica ? ', renova automaticamente' : ', sem renovação automática' }}</dd>
-                <dt>Reajuste</dt><dd>{{ rotuloIndice[c.indiceReajuste] ?? c.indiceReajuste }}</dd>
-                <dt>Aviso prévio</dt><dd>{{ c.avisoPrevioDias }} dias</dd>
-                <dt>Fidelidade</dt><dd>{{ c.fidelidadeMeses ? c.fidelidadeMeses + ' meses' : 'Sem fidelidade' }}</dd>
-              </dl>
-
-              @if (camposManuais().length) {
-                <h2>Campos do modelo</h2>
-                <dl>
-                  @for (nome of camposManuais(); track nome) {
-                    <dt>{{ nome.replaceAll('_', ' ') }}</dt><dd>{{ c.variaveisManuais[nome] || '—' }}</dd>
-                  }
-                </dl>
-              }
-            </section>
+            <app-contrato-leitura class="cartao" [contrato]="c" [signatario]="nomeDoSignatario()" [camposManuais]="camposManuais()" />
           }
         }
         @if (editavel() || !contrato()) {
@@ -308,14 +272,33 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
                 <p class="ok-texto">Tudo pronto para enviar.</p>
               }
             } @else if (contrato()!.documento; as d) {
-              <p class="mudo">Gerado em {{ d.geradoEm | date: 'dd/MM/yyyy HH:mm' }}. Código de verificação (SHA-256):</p>
-              <p class="hash">{{ d.hashSha256 }}</p>
+              <p class="mudo">Gerado em {{ d.geradoEm | date: 'dd/MM/yyyy HH:mm' }}.</p>
+              <!-- O código só interessa a quem confere a integridade do PDF: fica recolhido, com botão de copiar. -->
+              <details class="verificacao">
+                <summary>Código de verificação (SHA-256)</summary>
+                <p class="hash">{{ d.hashSha256 }}</p>
+                <button mat-button type="button" (click)="copiarHash(d.hashSha256)">Copiar código</button>
+              </details>
             }
           </section>
           @if (previa(); as html) {
-            <section class="cartao previa" aria-label="Documento">
+            <section class="cartao previa" aria-labelledby="t-previa">
+              <div class="previa-topo">
+                <h2 id="t-previa">Prévia do documento</h2>
+                <button mat-button type="button" (click)="verCompleto(telaCheia)">Ver completo</button>
+              </div>
               <iframe title="Documento do contrato" sandbox="" [srcdoc]="html"></iframe>
             </section>
+            <!-- Leitura em tela cheia, sem depender de abrir o PDF numa aba nova. -->
+            <ng-template #telaCheia>
+              <div class="previa-cheia">
+                <div class="previa-cheia-topo">
+                  <h2 mat-dialog-title>{{ contrato()?.numero ?? 'Prévia do documento' }}</h2>
+                  <button mat-flat-button type="button" mat-dialog-close>Fechar</button>
+                </div>
+                <iframe title="Documento do contrato em tela cheia" sandbox="" [srcdoc]="html"></iframe>
+              </div>
+            </ng-template>
           }
           <section class="cartao" aria-labelledby="t-hist">
             <h2 id="t-hist">Linha do tempo</h2>
@@ -363,19 +346,9 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
     .acoes-topo { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; }
     .acoes-topo .mat-mdc-button-base { white-space: nowrap; }
     .perigo { color: var(--perigo); }
-    .leitura dl { display: grid; grid-template-columns: minmax(140px, max-content) 1fr; gap: 8px 16px; margin: 0; }
-    .leitura dt { color: var(--ink-2); }
-    dd { margin: 0; }
-    .tabela-itens { overflow-x: auto; }
-    .tabela-itens table { width: 100%; border-spacing: 0; }
-    .tabela-itens :is(th, td) { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
-    .tabela-itens th { color: var(--ink-2); font-size: .8125rem; }
-    .tabela-itens .numero { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     @media (max-width: 640px) {
       .acoes-topo { width: 100%; flex-wrap: nowrap; }
       .acoes-topo > a, .acoes-topo > button:not([mat-icon-button]) { flex: 1 1 auto; }
-      .leitura dl { grid-template-columns: 1fr; gap: 0; }
-      .leitura dd { margin-bottom: 8px; }
     }
     .mudo { color: var(--ink-2); }
     .dica { margin: 0 0 12px; }
@@ -385,7 +358,7 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
     @media (max-width: 1100px) { .grade { grid-template-columns: minmax(0, 1fr); } }
     fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     h2 { font-size: 1.05rem; margin: 20px 0 8px; }
-    :is(fieldset, .leitura) > h2:first-of-type { margin-top: 0; }
+    fieldset > h2:first-of-type { margin-top: 0; }
     .linha { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
     .linha mat-form-field { flex: 1 1 160px; }
     .linha .largo { flex: 1 1 260px; }
@@ -408,8 +381,14 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
     .pendencias li { margin-bottom: 4px; }
     .ok-texto { color: var(--ok); font-weight: 600; margin: 0; }
     .hash { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; margin: 4px 0 0; }
+    .verificacao summary { cursor: pointer; color: var(--ink-2); }
     .previa { padding: 0 !important; overflow: hidden; }
-    .previa iframe { display: block; width: 100%; height: 70vh; border: 0; background: #fff; }
+    .previa-topo, .previa-cheia-topo { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); }
+    .previa-topo h2 { margin: 0; font-size: .9375rem; }
+    .previa iframe, .previa-cheia iframe { display: block; width: 100%; height: 70vh; border: 0; background: #fff; }
+    .previa-cheia { display: flex; flex-direction: column; height: 100%; }
+    .previa-cheia-topo h2 { margin: 0; padding: 0; }
+    .previa-cheia iframe { flex: 1; height: auto; }
     .tempo-grade { display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: 20px; align-items: start; }
     .tempo-grade > p { margin: 0; }
     @media (max-width: 420px) { .tempo-grade { grid-template-columns: 1fr; } }
@@ -446,6 +425,7 @@ export class ContratoPage implements OnInit {
   private readonly empresasApi = inject(EmpresasApi);
   private readonly motivo = inject(PedirMotivo);
   private readonly aviso = inject(MatSnackBar);
+  private readonly dialogo = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly fb = inject(FormBuilder).nonNullable;
@@ -505,7 +485,6 @@ export class ContratoPage implements OnInit {
     if (!s) return 'Nenhum signatário cadastrado';
     return s.nome + (s.cargo ? ` · ${s.cargo}` : '') + (id ? '' : ' (primeiro signatário cadastrado)');
   });
-  protected readonly rotuloIndice: Record<string, string> = INDICES;
   protected readonly modelosPublicados = computed(() => this.modelos().filter((m) => m.versaoPublicada));
   protected readonly signatarios = computed(() => this.contatos().filter((c) => c.papeis.includes('SIGNATARIO')));
   protected readonly situacoes: Record<SituacaoDaEtapa, string> = {
@@ -635,6 +614,17 @@ export class ContratoPage implements OnInit {
     this.motivo
       .abrir({ titulo: 'Reabrir o contrato?', texto: 'O documento enviado deixa de valer e o contrato volta a ser rascunho.', rotulo: 'O que precisa mudar', confirmar: 'Reabrir' })
       .subscribe((m) => this.executar(this.api.acao(this.contrato()!, 'reabrir', m), 'Contrato reaberto como rascunho.'));
+  }
+
+  protected verCompleto(tela: TemplateRef<unknown>): void {
+    this.dialogo.open(tela, { panelClass: 'pf-dialogo-cheio', width: '100vw', height: '100vh', maxWidth: '100vw', maxHeight: '100vh' });
+  }
+
+  protected copiarHash(hash: string): void {
+    navigator.clipboard.writeText(hash).then(
+      () => this.aviso.open('Código copiado.', 'Ok', { duration: 2000 }),
+      () => this.aviso.open('Não foi possível copiar. Selecione o código e copie.', 'Ok'),
+    );
   }
 
   protected cancelar(): void {

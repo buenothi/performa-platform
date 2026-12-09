@@ -2,6 +2,7 @@ package br.com.performacloud.platform.auth.token;
 
 import java.util.UUID;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -16,7 +17,8 @@ import br.com.performacloud.platform.auth.usuarios.TenantAuthorities;
 import br.com.performacloud.platform.auth.usuarios.TipoTenant;
 
 /**
- * Coloca o contexto de tenant nos tokens: {@code tid}, {@code tenant_type} e {@code roles}.
+ * Coloca o contexto de tenant nos tokens: {@code tid}, {@code tenant_type} e {@code roles}, mais {@code name} e
+ * {@code email} do usuário, para as faces mostrarem quem está logado.
  * Também barra o usuário que tenta entrar pela face errada: só OPERADOR no Service Manager,
  * só CLIENTE no Smart Cloud.
  */
@@ -24,6 +26,12 @@ import br.com.performacloud.platform.auth.usuarios.TipoTenant;
 public class PerformaTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
 
     public static final String TENANT_TYPE_SETTING = "performa.tenant-type";
+
+    private final JdbcClient jdbc;
+
+    public PerformaTokenCustomizer(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
 
     @Override
     public void customize(JwtEncodingContext context) {
@@ -46,10 +54,33 @@ public class PerformaTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodin
                     "Este acesso não é permitido por esta aplicação", null));
         }
 
+        Identificacao quem = identificacao(principal.getName());
         context.getClaims().claims(claims -> {
             claims.put("tid", tenantId.toString());
             claims.put("tenant_type", tipo.name());
             claims.put("roles", TenantAuthorities.roles(principal.getAuthorities()));
+            if (quem != null) {
+                claims.put("name", quem.nome());
+                claims.put("email", quem.email());
+            }
         });
+    }
+
+    /** Nome e e-mail do usuário; o {@code sub} é o id (ver UsuarioUserDetailsService). */
+    private Identificacao identificacao(String usuarioId) {
+        UUID id;
+        try {
+            id = UUID.fromString(usuarioId);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        return jdbc.sql("select nome, email from identidade.usuario where id = :id")
+                .param("id", id)
+                .query((rs, i) -> new Identificacao(rs.getString("nome"), rs.getString("email")))
+                .optional()
+                .orElse(null);
+    }
+
+    private record Identificacao(String nome, String email) {
     }
 }

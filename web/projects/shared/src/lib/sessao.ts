@@ -7,6 +7,9 @@ export type TipoTenant = 'OPERADOR' | 'CLIENTE';
 /** Resposta de {@code GET /api/v1/me}. */
 export interface Me {
   usuarioId: string;
+  /** Nome e e-mail vêm do token; podem faltar em sessões antigas. */
+  nome?: string | null;
+  email?: string | null;
   tenantId: string;
   tenantType: TipoTenant;
   papeis: string[];

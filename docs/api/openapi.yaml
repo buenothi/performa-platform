@@ -1371,6 +1371,11 @@ components:
       required: [usuarioId, tenantId, tenantType, papeis, permissoes]
       properties:
         usuarioId: { type: string, format: uuid }
+        nome:
+          type: [string, 'null']
+          description: Nome do usuário, para a moldura mostrar quem está logado.
+          examples: [Thiago Bueno]
+        email: { type: [string, 'null'], format: email }
         tenantId: { type: string, format: uuid }
         tenantType: { $ref: '#/components/schemas/TipoTenant' }
         papeis:
