@@ -4,26 +4,31 @@
   <header class="topo">
     <div class="titulo">
       <h1><pf-icone nome="empresa" />{{ e.razaoSocial }}</h1>
-      <span class="badge destaque">{{ estagios[e.estagio] }}</span>
     </div>
     <div class="acoes">
       @if (sessao.pode('clientes:editar')) {
         <a mat-stroked-button [routerLink]="['/empresas', e.id, 'editar']">Editar cadastro</a>
       }
-      <!-- Um botão principal só: resolver a próxima pendência enquanto houver; depois, Novo contrato. -->
-      @if (proxima(); as p) {
-        @if (p.onde === 'contatos') {
-          <button mat-flat-button type="button" (click)="irPara('contatos')">Resolver: {{ p.rotulo.toLowerCase() }}</button>
+      <!-- Um botão principal só por tela: enquanto há pendência, ele fica no cartão "Antes do contrato"
+           (próximo passo) e Novo contrato é secundário; com o cadastro pronto, Novo contrato vira o principal. -->
+      @if (sessao.pode('contratos:editar')) {
+        @if (faltam() > 0) {
+          <a mat-stroked-button routerLink="/contratos/novo" [queryParams]="{ empresaId: e.id }">Novo contrato</a>
         } @else {
-          <a mat-flat-button [routerLink]="['/empresas', e.id, 'editar']" [fragment]="p.campo">Resolver: {{ p.rotulo.toLowerCase() }}</a>
+          <a mat-flat-button routerLink="/contratos/novo" [queryParams]="{ empresaId: e.id }">Novo contrato</a>
         }
-      } @else if (sessao.pode('contratos:editar')) {
-        <a mat-flat-button routerLink="/contratos/novo" [queryParams]="{ empresaId: e.id }">Novo contrato</a>
       }
     </div>
   </header>
 
   <section class="ciclo" aria-label="Ciclo de vida">
+    <!-- No celular as bolinhas sem nome não diziam nada: vira uma frase com a etapa atual e a próxima. -->
+    @if (posicaoNoCiclo() >= 0) {
+      <p class="ciclo-texto">
+        Etapa {{ posicaoNoCiclo() + 1 }} de {{ ciclo.length }}: <strong>{{ estagios[e.estagio] }}</strong>
+        @if (posicaoNoCiclo() < ciclo.length - 1) { <span class="mudo"> · próxima: {{ estagios[ciclo[posicaoNoCiclo() + 1]] }}</span> }
+      </p>
+    }
     <ol>
       @for (etapa of ciclo; track etapa; let i = $index) {
         <li [class.feita]="i < posicaoNoCiclo()" [class.atual]="etapa === e.estagio"
@@ -48,9 +53,10 @@
     }
   </section>
 
-  <section class="cartao pendencias" [class.tudo-ok]="faltam() === 0" aria-labelledby="t-pendencias">
+  @if (faltam() > 0) {
+  <section class="cartao pendencias" aria-labelledby="t-pendencias">
     <h2 id="t-pendencias">Antes do contrato</h2>
-    <p class="mudo">{{ faltam() === 0 ? 'Cadastro pronto para o contrato.' : (faltam() === 1 ? 'Falta 1 item.' : 'Faltam ' + faltam() + ' itens.') }}</p>
+    <p class="mudo">{{ faltam() === 1 ? 'Falta 1 item.' : 'Faltam ' + faltam() + ' itens.' }}</p>
     <ul class="simples">
       @for (p of pendencias(); track p.id) {
         <li [class.ok]="p.ok">
@@ -60,7 +66,14 @@
             <span class="sr">{{ p.ok ? ': ok' : ': pendente' }}</span>
             @if (!p.ok) {
               <br />
-              @if (p.onde === 'contatos') {
+              @if (p.id === proxima()?.id) {
+                <!-- Próximo passo: o botão principal da ficha enquanto o cadastro não está pronto. -->
+                @if (p.onde === 'contatos') {
+                  <button mat-flat-button class="proximo" type="button" (click)="irPara('contatos')">{{ p.acao }}</button>
+                } @else {
+                  <a mat-flat-button class="proximo" [routerLink]="['/empresas', e.id, 'editar']" [fragment]="p.campo">{{ p.acao }}</a>
+                }
+              } @else if (p.onde === 'contatos') {
                 <button class="link" type="button" (click)="irPara('contatos')">{{ p.acao }}</button>
               } @else {
                 <a class="link" [routerLink]="['/empresas', e.id, 'editar']" [fragment]="p.campo">{{ p.acao }}</a>
@@ -72,6 +85,7 @@
     </ul>
     <p class="mudo nota">Faturamento entra aqui quando o módulo chegar.</p>
   </section>
+  }
 
   <mat-tab-group [selectedIndex]="aba()" (selectedIndexChange)="trocarAba($event)" animationDuration="0ms" mat-stretch-tabs="false">
     <mat-tab label="Resumo">

@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatDialog } from '@angular/material/dialog';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   ContratoResumo,
   ContratosApi,
+  Sessao,
   STATUS_CONTRATO,
   StatusContrato,
   classeDoStatus,
@@ -13,18 +16,23 @@ import {
   opcoes,
 } from '@performa/shared';
 
-/** Todos os contratos, com filtro por status. Novo contrato começa pela ficha da empresa. */
+import { DialogoNovoContrato } from './dialogo-novo-contrato';
+
+/** Todos os contratos, com filtro por status. Novo contrato pede a empresa num diálogo (ou começa pela ficha). */
 @Component({
   selector: 'app-lista-contratos',
-  imports: [DatePipe, RouterLink, MatChipsModule, MatTableModule],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatChipsModule, MatTableModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p class="mudo">Para criar um contrato, abra a ficha da empresa e use “Novo contrato”.</p>
-
-    <mat-chip-listbox aria-label="Filtrar por status" [value]="status() ?? 'TODOS'" (change)="filtrar($event.value)">
-      <mat-chip-option value="TODOS">Todos</mat-chip-option>
-      @for (s of todos; track s[0]) { <mat-chip-option [value]="s[0]">{{ s[1] }}</mat-chip-option> }
-    </mat-chip-listbox>
+    <div class="barra">
+      <mat-chip-listbox aria-label="Filtrar por status" [value]="status() ?? 'TODOS'" (change)="filtrar($event.value)">
+        <mat-chip-option value="TODOS">Todos</mat-chip-option>
+        @for (s of todos; track s[0]) { <mat-chip-option [value]="s[0]">{{ s[1] }}</mat-chip-option> }
+      </mat-chip-listbox>
+      @if (sessao.pode('contratos:editar')) {
+        <button mat-flat-button type="button" (click)="novo()">Novo contrato</button>
+      }
+    </div>
 
     @switch (estado()) {
       @case ('carregando') { <div class="esqueleto" aria-busy="true" aria-label="Carregando contratos"></div> }
@@ -69,8 +77,7 @@ import {
     }
   `,
   styles: `
-    .mudo { color: var(--ink-2); margin: 0 0 16px; }
-    mat-chip-listbox { display: block; margin-bottom: 16px; }
+    .barra { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
     .vazio { text-align: center; color: var(--ink-2); }
     .tabela { padding: 0; overflow-x: auto; }
     table { width: 100%; }
@@ -83,6 +90,8 @@ import {
 export class ListaContratos {
   private readonly api = inject(ContratosApi);
   private readonly router = inject(Router);
+  private readonly dialogo = inject(MatDialog);
+  protected readonly sessao = inject(Sessao);
   protected readonly contratos = signal<ContratoResumo[]>([]);
   protected readonly estado = signal<'carregando' | 'ok' | 'erro'>('carregando');
   /** Filtro na URL (?status=...), para voltar do contrato com a lista como estava. */
@@ -103,6 +112,16 @@ export class ListaContratos {
     this.status.set(!s || s === 'TODOS' ? null : s);
     this.router.navigate([], { queryParams: { status: this.status() }, replaceUrl: true });
     this.carregar();
+  }
+
+  /** Escolhe a empresa num diálogo e segue para o contrato novo, como pela ficha. */
+  protected novo(): void {
+    this.dialogo
+      .open<DialogoNovoContrato, void, string>(DialogoNovoContrato, { autoFocus: 'dialog', width: '520px', maxWidth: '95vw' })
+      .afterClosed()
+      .subscribe((empresaId) => {
+        if (empresaId) this.router.navigate(['/contratos/novo'], { queryParams: { empresaId } });
+      });
   }
 
   protected abrir(c: ContratoResumo): void {

@@ -4,12 +4,20 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatListModule } from '@angular/material/list';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { map } from 'rxjs';
 import { Icone, NomeDoIcone } from '../icone/icone';
+import { ROTULO_PAPEL_TIME } from '../configuracoes';
 import { Sessao } from '../sessao';
+
+const ROTULO_PAPEL: Record<string, string> = {
+  ...ROTULO_PAPEL_TIME,
+  CLIENTE_ADMIN: 'Administrador da empresa',
+  CLIENTE_LEITOR: 'Consulta',
+};
 
 export interface ItemMenu {
   rotulo: string;
@@ -24,7 +32,7 @@ export interface ItemMenu {
  */
 @Component({
   selector: 'pf-shell',
-  imports: [NgTemplateOutlet, Icone, RouterLink, RouterLinkActive, MatButtonModule, MatListModule, MatSidenavModule, MatToolbarModule],
+  imports: [NgTemplateOutlet, Icone, RouterLink, RouterLinkActive, MatButtonModule, MatListModule, MatMenuModule, MatSidenavModule, MatToolbarModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -46,7 +54,7 @@ export interface ItemMenu {
               }
             </mat-nav-list>
           </nav>
-          <button mat-stroked-button type="button" class="sair" (click)="sessao.sair()">Sair</button>
+          <ng-container *ngTemplateOutlet="conta; context: { completo: true }" />
         </mat-sidenav>
         <mat-sidenav-content>
           @if (!largo()) {
@@ -64,7 +72,7 @@ export interface ItemMenu {
         </mat-sidenav-content>
       </mat-sidenav-container>
     } @else {
-      <mat-toolbar class="barra topo">
+      <mat-toolbar class="barra topo"><div class="faixa">
         <a class="identidade" routerLink="/">
           <img class="logo" src="logo-performa.png" alt="Performa" width="402" height="134" />
           <span class="produto">{{ produto() }}</span>
@@ -78,11 +86,27 @@ export interface ItemMenu {
             </a>
           }
         </nav>
-        <button mat-stroked-button type="button" (click)="sessao.sair()">Sair</button>
-      </mat-toolbar>
+        <ng-container *ngTemplateOutlet="conta; context: { completo: false }" />
+      </div></mat-toolbar>
       <main id="conteudo" tabindex="-1" class="estreito"><ng-container *ngTemplateOutlet="conteudo" /></main>
     }
     <ng-template #conteudo><ng-content /></ng-template>
+
+    <!-- Conta: quem está logado e com que papel; Sair fica no menu da conta, não como botão sempre à vista. -->
+    <ng-template #conta let-completo="completo">
+      <button type="button" class="conta" [class.completa]="completo" [matMenuTriggerFor]="menuConta"
+              [attr.aria-label]="'Conta de ' + (nome() || 'usuário') + ', abrir menu'">
+        <span class="iniciais" aria-hidden="true">{{ iniciais() }}</span>
+        <span class="quem">
+          <span class="nome">{{ completo ? nome() : primeiroNome() }}</span>
+          @if (completo && papel()) { <span class="papel">{{ papel() }}</span> }
+        </span>
+      </button>
+      <mat-menu #menuConta="matMenu" [yPosition]="completo ? 'above' : 'below'">
+        @if (sessao.me()?.email; as email) { <p class="email" (click)="$event.stopPropagation()">{{ email }}</p> }
+        <button mat-menu-item type="button" (click)="sessao.sair()">Sair</button>
+      </mat-menu>
+    </ng-template>
   `,
   styles: `
     :host { display: block; min-height: 100vh; background: var(--bg-alt); }
@@ -104,15 +128,33 @@ export interface ItemMenu {
     .lateral-id { flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 12px 20px; }
     .lateral-id .logo { height: auto; width: 100%; max-width: 200px; }
     .barra .identidade { margin: 0 8px; }
-    .topo .identidade { flex: 1; margin: 0; }
-    .sair { margin: 16px 12px 0; }
+    .topo .identidade { flex: none; margin: 0 16px 0 0; }
+    .conta {
+      display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px 4px 4px; border: 1px solid var(--line);
+      border-radius: 999px; background: #fff; color: var(--ink); font: 500 .875rem/1.3 var(--font); cursor: pointer; text-align: left; max-width: 100%;
+    }
+    .conta:hover { background: var(--bg-alt); }
+    .conta.completa { margin: 16px 4px 0; padding: 8px; border-radius: 12px; }
+    .iniciais {
+      flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+      background: var(--brand-claro); color: var(--brand-dark); font-weight: 700; font-size: .875rem;
+    }
+    .quem { display: flex; flex-direction: column; min-width: 0; }
+    .quem .nome { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .papel { font-size: .8125rem; color: var(--ink-2); }
+    .email { margin: 0; padding: 8px 16px; color: var(--ink-2); font-size: .8125rem; border-bottom: 1px solid var(--line); }
     .barra { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid var(--line); }
-    .topo { gap: 8px; flex-wrap: wrap; height: auto; min-height: 64px; }
+    .topo { height: auto; min-height: 64px; }
+    /* Faixa do topo do Smart Cloud na mesma largura do conteúdo: logo, menu e conta alinhados ao texto. */
+    .faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; max-width: 960px; margin: 0 auto; }
     .topo nav { flex: 1; display: flex; gap: 4px; overflow-x: auto; }
     @media (max-width: 640px) {
       .topo { padding-top: 8px; padding-bottom: 4px; }
+      .topo .quem { display: none; }
+      .topo .conta { padding: 3px; }
       .logo { height: 32px; }
       .topo nav { order: 3; flex-basis: 100%; }
+      .topo .identidade { flex: 1; }
       /* No celular, ícone em cima e rótulo embaixo: os quatro itens cabem sem rolar. */
       .topo nav a { flex: 1 1 0; min-width: 0; height: auto; min-height: 56px; padding: 6px 4px; font-size: .8125rem; line-height: 1.2; }
       .topo nav a ::ng-deep .mdc-button__label { white-space: normal; text-align: center; }
@@ -121,9 +163,9 @@ export interface ItemMenu {
     }
     .topo nav a.ativo { background: var(--bg-alt); }
     /* Smart Cloud: alvos de toque de 44 px no menu e no Sair. */
-    .topo nav a, .topo > button { min-height: 44px; }
+    .topo nav a { min-height: 44px; }
     main { max-width: 1200px; margin: 0 auto; padding: 24px; }
-    main.estreito { max-width: 880px; padding: 16px; }
+    main.estreito { max-width: 992px; padding: 16px; }
     main:focus { outline: none; }
   `,
   host: { '[attr.data-layout]': 'layout()' },
@@ -140,4 +182,17 @@ export class Shell {
     { initialValue: true },
   );
   protected readonly largo = computed(() => this.telaLarga());
+  protected readonly nome = computed(() => this.sessao.me()?.nome?.trim() || this.sessao.me()?.email || '');
+  protected readonly primeiroNome = computed(() => this.nome().split(/\s+/)[0] ?? '');
+  protected readonly iniciais = computed(() => {
+    const partes = this.nome().split(/[\s@.]+/).filter(Boolean);
+    const letras = partes.length > 1 ? partes[0][0] + partes[partes.length - 1][0] : (partes[0] ?? '?').slice(0, 2);
+    return letras.toUpperCase();
+  });
+  /** Papel principal, em português; o administrador aparece primeiro. */
+  protected readonly papel = computed(() => {
+    const papeis = this.sessao.me()?.papeis ?? [];
+    const principal = papeis.includes('PERFORMA_ADMIN') ? 'PERFORMA_ADMIN' : papeis[0];
+    return principal ? (ROTULO_PAPEL[principal] ?? principal) : '';
+  });
 }

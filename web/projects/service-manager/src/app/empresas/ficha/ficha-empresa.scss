@@ -2,6 +2,9 @@
 .titulo { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .titulo h1 { margin: 0; }
 .acoes { display: flex; gap: 12px; align-items: center; }
+.acoes .mat-mdc-button-base { white-space: nowrap; }
+.ciclo-texto { display: none; margin: 0; }
+.proximo { margin-top: 8px; white-space: nowrap; }
 .ciclo { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin: 20px 0 8px; }
 .ciclo ol { display: flex; flex: 1 1 480px; margin: 0; padding: 0; list-style: none; }
 .ciclo li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .8125rem; color: var(--ink-2); }
@@ -26,7 +29,6 @@ dd { margin: 0; }
 .pendencias { margin: 8px 0 16px; padding: 16px 20px; border-color: #e0b04c; }
 .pendencias h2 { margin: 0 0 12px; font-size: 1rem; }
 .pendencias .simples { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; }
-.pendencias.tudo-ok { border-color: var(--line); }
 .pendencias p { margin: -6px 0 12px; }
 .pendencias li { display: flex; gap: 10px; align-items: flex-start; }
 .pendencias .marca {
@@ -46,9 +48,13 @@ address { font-style: normal; font-size: .925rem; }
 .linha-do-tempo li:last-child { border-bottom: 0; }
 .linha-do-tempo time { min-width: 130px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
-/* Celular: o ciclo mostra só o rótulo da etapa atual, para os nomes não colarem. */
+/* Celular: o ciclo vira a frase "Etapa 2 de 5: Diagnóstico · próxima: Proposta", e as ações do topo
+   ocupam a largura toda, lado a lado, sem quebrar o rótulo dentro do botão. */
 @media (max-width: 599.98px) {
-  .ciclo li:not(.atual) .rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ciclo ol { display: none; }
+  .ciclo-texto { display: block; flex: 1 1 100%; }
+  .acoes { width: 100%; }
+  .acoes > * { flex: 1 1 0; }
 }
 
 .tabela-contratos { width: 100%; border-collapse: collapse; }
