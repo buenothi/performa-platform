@@ -6,7 +6,7 @@ import { ItemMenu, Shell } from '@performa/shared';
   selector: 'app-root',
   imports: [RouterOutlet, Shell],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<pf-shell produto="Smart Cloud" layout="topo" [menu]="menu"><router-outlet /></pf-shell>`,
+  template: `<pf-shell produto="Smart Cloud" descricao="Portal do cliente" layout="topo" [menu]="menu"><router-outlet /></pf-shell>`,
 })
 export class App {
   protected readonly menu: ItemMenu[] = [
