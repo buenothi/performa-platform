@@ -141,14 +141,15 @@ export interface ItemMenu {
     .app-nome { font-size: 1rem; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
     .app-desc { font-size: .75rem; color: var(--ink-2); white-space: nowrap; }
     .marca-lateral {
-      flex-direction: column; align-items: stretch; gap: 14px; margin: -16px -8px 16px; padding: 20px 20px 18px;
+      flex-direction: column; align-items: flex-start; gap: 12px; margin: -16px -8px 16px; padding: 20px 20px 16px;
       border-bottom: 1px solid var(--line); border-radius: 0;
     }
-    .marca-lateral .logo { height: auto; width: 100%; max-width: 176px; }
+    .marca-lateral .logo { height: auto; width: 100%; max-width: 168px; }
     .marca-lateral .filete { display: none; }
-    .marca-lateral .app { padding: 10px; border-radius: 12px; background: var(--bg-alt); border: 1px solid var(--line); }
-    .marca-lateral .app-nome { font-size: .9375rem; white-space: normal; }
-    .marca-lateral .selo { width: 36px; height: 36px; border-radius: 10px; font-size: .8125rem; }
+    /* Sem quadro: o nome do app fica logo abaixo do logo, alinhado à esquerda e mais leve que ele. */
+    .marca-lateral .app { gap: 8px; padding-left: 2px; }
+    .marca-lateral .selo { width: 26px; height: 26px; border-radius: 7px; font-size: .6875rem; }
+    .marca-lateral .app-nome { font-size: .9375rem; }
     .marca:hover .app-nome { color: var(--brand-dark); }
     .barra .marca { margin: 0 8px; }
     .topo .marca { flex: none; margin: 0 16px 0 0; }
