@@ -6,7 +6,7 @@ import { ItemMenu, Sessao, Shell } from '@performa/shared';
   selector: 'app-root',
   imports: [RouterOutlet, Shell],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<pf-shell produto="Service Manager" layout="lateral" [menu]="menu()"><router-outlet /></pf-shell>`,
+  template: `<pf-shell produto="Service Manager" descricao="Área do time Performa" layout="lateral" [menu]="menu()"><router-outlet /></pf-shell>`,
 })
 export class App {
   private readonly sessao = inject(Sessao);

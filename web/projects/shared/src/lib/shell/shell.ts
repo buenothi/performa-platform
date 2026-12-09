@@ -39,10 +39,7 @@ export interface ItemMenu {
     @if (layout() === 'lateral') {
       <mat-sidenav-container class="moldura">
         <mat-sidenav #lateral [mode]="largo() ? 'side' : 'over'" [opened]="largo()" class="lateral">
-          <a class="identidade lateral-id" routerLink="/">
-            <img class="logo" src="logo-performa.png" alt="Performa" width="402" height="134" />
-            <span class="produto">{{ produto() }}</span>
-          </a>
+          <ng-container *ngTemplateOutlet="marca; context: { lateral: true }" />
           <nav aria-label="Principal">
             <mat-nav-list>
               @for (item of menu(); track item.rota) {
@@ -62,10 +59,7 @@ export interface ItemMenu {
               <button mat-icon-button type="button" (click)="lateral.toggle()" aria-label="Abrir menu">
                 <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
               </button>
-              <a class="identidade" routerLink="/">
-                <img class="logo" src="logo-performa.png" alt="Performa" width="402" height="134" />
-                <span class="produto">{{ produto() }}</span>
-              </a>
+              <ng-container *ngTemplateOutlet="marca; context: { lateral: false }" />
             </mat-toolbar>
           }
           <main id="conteudo" tabindex="-1"><ng-container *ngTemplateOutlet="conteudo" /></main>
@@ -73,10 +67,7 @@ export interface ItemMenu {
       </mat-sidenav-container>
     } @else {
       <mat-toolbar class="barra topo"><div class="faixa">
-        <a class="identidade" routerLink="/">
-          <img class="logo" src="logo-performa.png" alt="Performa" width="402" height="134" />
-          <span class="produto">{{ produto() }}</span>
-        </a>
+        <ng-container *ngTemplateOutlet="marca; context: { lateral: false }" />
         <nav aria-label="Principal">
           @for (item of menu(); track item.rota) {
             <a mat-button [routerLink]="item.rota" routerLinkActive="ativo"
@@ -91,6 +82,22 @@ export interface ItemMenu {
       <main id="conteudo" tabindex="-1" class="estreito"><ng-container *ngTemplateOutlet="conteudo" /></main>
     }
     <ng-template #conteudo><ng-content /></ng-template>
+
+    <!-- Marca: o logo é da empresa (Performa) e, separado dele por um filete, o nome do aplicativo com um selo
+         de sigla, como um ícone de app. Assim fica claro o que é marca e o que é produto. -->
+    <ng-template #marca let-lateral="lateral">
+      <a class="marca" [class.marca-lateral]="lateral" routerLink="/" [attr.aria-label]="'Performa ' + produto() + ', início'">
+        <img class="logo" src="logo-performa.png" alt="" width="402" height="134" />
+        <span class="filete" aria-hidden="true"></span>
+        <span class="app">
+          <span class="selo" aria-hidden="true">{{ sigla() }}</span>
+          <span class="app-texto">
+            <span class="app-nome">{{ produto() }}</span>
+            @if (descricao()) { <span class="app-desc">{{ descricao() }}</span> }
+          </span>
+        </span>
+      </a>
+    </ng-template>
 
     <!-- Conta: quem está logado e com que papel; Sair fica no menu da conta, não como botão sempre à vista. -->
     <ng-template #conta let-completo="completo">
@@ -121,14 +128,30 @@ export interface ItemMenu {
     .lateral .mdc-list-item--activated pf-icone { color: var(--brand-dark); }
     .topo nav pf-icone { --pf-icone: 20px; margin-right: 6px; color: var(--ink-2); }
     .topo nav a.ativo pf-icone { color: var(--brand-dark); }
-    /* Logo oficial + nome da face; o link leva ao início e se anuncia como "Performa <face>". */
-    .identidade { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; border-radius: 8px; }
-    .logo { display: block; height: 36px; width: auto; }
-    .produto { font-weight: 600; font-size: 1rem; white-space: nowrap; }
-    .lateral-id { flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 12px 20px; }
-    .lateral-id .logo { height: auto; width: 100%; max-width: 200px; }
-    .barra .identidade { margin: 0 8px; }
-    .topo .identidade { flex: none; margin: 0 16px 0 0; }
+    /* Marca: logo da empresa | nome do app com selo. Na lateral, empilhado num bloco próprio. */
+    .marca { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; border-radius: 10px; min-width: 0; }
+    .logo { display: block; height: 36px; width: auto; flex: none; }
+    .filete { flex: none; align-self: stretch; width: 1px; margin: 4px 0; background: var(--line); }
+    .app { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .selo {
+      flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
+      background: var(--ink); color: #fff; font-size: .75rem; font-weight: 700; letter-spacing: .04em;
+    }
+    .app-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+    .app-nome { font-size: 1rem; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+    .app-desc { font-size: .75rem; color: var(--ink-2); white-space: nowrap; }
+    .marca-lateral {
+      flex-direction: column; align-items: stretch; gap: 14px; margin: -16px -8px 16px; padding: 20px 20px 18px;
+      border-bottom: 1px solid var(--line); border-radius: 0;
+    }
+    .marca-lateral .logo { height: auto; width: 100%; max-width: 176px; }
+    .marca-lateral .filete { display: none; }
+    .marca-lateral .app { padding: 10px; border-radius: 12px; background: var(--bg-alt); border: 1px solid var(--line); }
+    .marca-lateral .app-nome { font-size: .9375rem; white-space: normal; }
+    .marca-lateral .selo { width: 36px; height: 36px; border-radius: 10px; font-size: .8125rem; }
+    .marca:hover .app-nome { color: var(--brand-dark); }
+    .barra .marca { margin: 0 8px; }
+    .topo .marca { flex: none; margin: 0 16px 0 0; }
     .conta {
       display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px 4px 4px; border: 1px solid var(--line);
       border-radius: 999px; background: #fff; color: var(--ink); font: 500 .875rem/1.3 var(--font); cursor: pointer; text-align: left; max-width: 100%;
@@ -152,9 +175,11 @@ export interface ItemMenu {
       .topo { padding-top: 8px; padding-bottom: 4px; }
       .topo .quem { display: none; }
       .topo .conta { padding: 3px; }
-      .logo { height: 32px; }
+      .logo { height: 30px; }
+      .app-desc { display: none; }
+      .selo { width: 28px; height: 28px; font-size: .6875rem; }
       .topo nav { order: 3; flex-basis: 100%; }
-      .topo .identidade { flex: 1; }
+      .topo .marca { flex: 1; gap: 10px; }
       /* No celular, ícone em cima e rótulo embaixo: os quatro itens cabem sem rolar. */
       .topo nav a { flex: 1 1 0; min-width: 0; height: auto; min-height: 56px; padding: 6px 4px; font-size: .8125rem; line-height: 1.2; }
       .topo nav a ::ng-deep .mdc-button__label { white-space: normal; text-align: center; }
@@ -172,6 +197,12 @@ export interface ItemMenu {
 })
 export class Shell {
   readonly produto = input.required<string>();
+  /** Uma linha sob o nome do app, dizendo para quem ele é (ex.: "Área do time Performa"). */
+  readonly descricao = input<string>('');
+  /** Sigla do selo do app: iniciais do nome ("Service Manager" vira SM). */
+  protected readonly sigla = computed(() =>
+    this.produto().split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase(),
+  );
   readonly menu = input<ItemMenu[]>([]);
   readonly layout = input<'lateral' | 'topo'>('lateral');
   protected readonly sessao = inject(Sessao);
