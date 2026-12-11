@@ -108,7 +108,7 @@ public class EmpresaService implements Empresas {
         empresa.moverPara(Estagio.ATIVO, usuario, agora);
         Empresa salva = repositorio.salvar(empresa);
         eventos.publishEvent(new EstagioDaEmpresaAlterado(UUID.randomUUID(), salva.id(), usuario,
-                anterior.name(), Estagio.ATIVO.name(), agora));
+                anterior.name(), Estagio.ATIVO.name(), null, agora));
     }
 
     private static FichaDaEmpresa ficha(Empresa e) {
@@ -138,6 +138,10 @@ public class EmpresaService implements Empresas {
     }
 
     public Empresa mudarEstagio(UUID id, long versaoEsperada, Estagio novo) {
+        return mudarEstagio(id, versaoEsperada, novo, null);
+    }
+
+    public Empresa mudarEstagio(UUID id, long versaoEsperada, Estagio novo, String motivo) {
         if (novo == null) {
             throw new IllegalArgumentException("Informe o estágio");
         }
@@ -151,7 +155,7 @@ public class EmpresaService implements Empresas {
         empresa.moverPara(novo, usuario, agora);
         Empresa salva = repositorio.salvar(empresa);
         eventos.publishEvent(new EstagioDaEmpresaAlterado(UUID.randomUUID(), salva.id(), usuario,
-                anterior.name(), novo.name(), agora));
+                anterior.name(), novo.name(), motivo == null || motivo.isBlank() ? null : motivo.strip(), agora));
         return salva;
     }
 

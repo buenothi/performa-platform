@@ -16,7 +16,10 @@ import {
   Trilha,
 } from '@performa/shared';
 
-/** Nova empresa: digita o CNPJ, busca na Receita e o cadastro se preenche. */
+/**
+ * Nova empresa em dois passos: primeiro só o documento. Com CNPJ, a busca na Receita preenche o cadastro;
+ * com CPF, ou se a pessoa preferir, o formulário abre em branco ("Preencher à mão").
+ */
 @Component({
   selector: 'app-nova-empresa',
   imports: [Trilha, Icone, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, FormularioEmpresa],
@@ -31,19 +34,24 @@ import {
         <mat-form-field>
           <mat-label>CNPJ ou CPF</mat-label>
           <input matInput id="documento" [formControl]="documento" inputmode="numeric" autocomplete="off" required
-                 (keydown.enter)="$event.preventDefault(); buscar()" />
+                 (keydown.enter)="$event.preventDefault(); continuar()" />
           <mat-hint>Com ou sem pontuação. Para CNPJ, buscamos os dados na Receita.</mat-hint>
           <mat-error>Documento inválido. Confira os números.</mat-error>
         </mat-form-field>
-        <button mat-stroked-button type="button" (click)="buscar()" [disabled]="buscando() || !ehCnpj()">
-          {{ buscando() ? 'Buscando…' : 'Buscar dados do CNPJ' }}
+        <!-- Botão principal até o cadastro abrir; depois o principal é "Cadastrar empresa", e este vira contorno. -->
+        <button [matButton]="formularioAberto() ? 'outlined' : 'filled'" type="button" (click)="continuar()" [disabled]="buscando()">
+          {{ buscando() ? 'Buscando…' : ehCnpj() ? 'Buscar dados do CNPJ' : 'Continuar' }}
         </button>
+        @if (!formularioAberto() && ehCnpj()) {
+          <button mat-button type="button" (click)="abrirFormulario()">Preencher à mão</button>
+        }
       </div>
       @if (aviso()) {
         <p class="aviso" role="status">{{ aviso() }}</p>
       }
     </section>
 
+    @if (formularioAberto()) {
     <pf-formulario-empresa
       [valorInicial]="sugestao()"
       [timePerforma]="true"
@@ -54,6 +62,9 @@ import {
       (tentouSalvar)="documento.markAsTouched()"
       (salvar)="cadastrar($event)"
       (cancelar)="router.navigateByUrl('/empresas')" />
+    } @else {
+      <p class="passo">Depois do documento, você confere e completa o cadastro.</p>
+    }
   `,
   styles: `
     .documento { margin-bottom: 16px; padding: 16px 20px; }
@@ -62,6 +73,7 @@ import {
     .linha mat-form-field { flex: 1 1 260px; max-width: 360px; }
     .linha button { margin-top: 8px; }
     .aviso { margin: 8px 0 0; color: var(--ink-2); }
+    .passo { margin: 0; color: var(--ink-2); }
   `,
 })
 export class NovaEmpresa {
@@ -82,14 +94,30 @@ export class NovaEmpresa {
   protected readonly enviando = signal(false);
   protected readonly aviso = signal<string | null>(null);
   protected readonly erro = signal<string | null>(null);
+  /** O cadastro só aparece depois do documento (busca feita, CPF informado ou "Preencher à mão"). */
+  protected readonly formularioAberto = signal(false);
 
   protected ehCnpj(): boolean {
     return this.documento.value.replace(/\D/g, '').length === 14;
   }
 
-  protected buscar(): void {
+  protected continuar(): void {
     this.documento.markAsTouched();
-    if (this.documento.invalid || !this.ehCnpj()) return;
+    if (this.documento.invalid) return;
+    if (this.ehCnpj()) {
+      this.buscar();
+    } else {
+      this.abrirFormulario();
+    }
+  }
+
+  protected abrirFormulario(): void {
+    this.formularioAberto.set(true);
+    // Leva o foco ao primeiro campo do cadastro, que acabou de aparecer.
+    setTimeout(() => document.querySelector<HTMLElement>('pf-formulario-empresa input')?.focus());
+  }
+
+  private buscar(): void {
     this.buscando.set(true);
     this.aviso.set(null);
     this.api.consultarCnpj(this.documento.value).subscribe({
@@ -123,10 +151,12 @@ export class NovaEmpresa {
         });
         const situacao = d.situacaoCadastral && d.situacaoCadastral !== 'ATIVA' ? ` Atenção: situação ${d.situacaoCadastral} na Receita.` : '';
         this.aviso.set(`Dados preenchidos com o cadastro da Receita. Confira e complete.${situacao}`);
+        this.abrirFormulario();
       },
       error: (e) => {
         this.buscando.set(false);
         this.aviso.set(mensagemDeErro(e, 'Não foi possível buscar o CNPJ agora. Preencha os dados à mão.'));
+        this.abrirFormulario();
       },
     });
   }

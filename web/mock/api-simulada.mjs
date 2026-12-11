@@ -22,7 +22,7 @@ let versao = 1;
 const empresa = (id, razaoSocial, nomeFantasia, documento, estagio, segmento, o = {}) => ({
   id, razaoSocial, nomeFantasia, documento, tipoPessoa: documento.length === 14 ? 'PJ' : 'PF', estagio, segmento,
   porte: 'ME', qtdUsuarios: 15, origem: 'INDICACAO', inscricaoEstadual: null, inscricaoMunicipal: null,
-  enderecos: [endereco('SEDE')], criadoEm: diasAtras(30), atualizadoEm: diasAtras(2), versao: versao++, ...o,
+  enderecos: [endereco('SEDE')], criadoEm: diasAtras(30), atualizadoEm: diasAtras(2 + ((versao * 9) % 26)), versao: versao++, ...o,
 });
 
 const empresas = [
@@ -190,7 +190,7 @@ async function api(req, res, ator) {
     if (resto === '/acoes/mudar-estagio') {
       const de = e.estagio;
       Object.assign(e, { estagio: corpo.estagio, atualizadoEm: agora(), versao: e.versao + 1 });
-      registrar(e.id, 'ESTAGIO_ALTERADO', 'empresa', e.id, ator, { de, para: corpo.estagio });
+      registrar(e.id, 'ESTAGIO_ALTERADO', 'empresa', e.id, ator, { de, para: corpo.estagio, ...(corpo.motivo ? { motivo: corpo.motivo } : {}) });
       return json(res, e);
     }
     if (resto === '/historico') return json(res, [...(historico[e.id] ?? [])].reverse());

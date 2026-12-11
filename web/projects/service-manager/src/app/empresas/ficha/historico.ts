@@ -28,7 +28,9 @@ export function textoDoEvento(e: EventoHistorico): string {
       return campos.length ? `Cadastro atualizado: ${campos.join(', ')}` : 'Cadastro atualizado';
     }
     case 'ESTAGIO_ALTERADO':
-      return `Estágio mudou de ${ESTAGIOS[d['de'] as Estagio] ?? d['de']} para ${ESTAGIOS[d['para'] as Estagio] ?? d['para']}`;
+      return `Estágio mudou de ${ESTAGIOS[d['de'] as Estagio] ?? d['de']} para ${ESTAGIOS[d['para'] as Estagio] ?? d['para']}${
+        d['motivo'] ? `. Motivo: ${d['motivo']}` : ''
+      }`;
     case 'CONTATO_CRIADO':
       return `Contato cadastrado${papeis(d)}`;
     case 'CONTATO_ATUALIZADO':

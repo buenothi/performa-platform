@@ -176,7 +176,9 @@ paths:
       tags: [Empresas]
       operationId: mudarEstagioDaEmpresa
       summary: Move a empresa para outro estágio do ciclo de vida
-      description: Exige `clientes:editar`. Publica `EstagioDaEmpresaAlterado`.
+      description: >-
+        Exige `clientes:editar`. Publica `EstagioDaEmpresaAlterado`. O `motivo` é opcional na API e vai
+        para o histórico; a tela pede o motivo ao suspender ou encerrar.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -188,6 +190,7 @@ paths:
               required: [estagio]
               properties:
                 estagio: { $ref: '#/components/schemas/Estagio' }
+                motivo: { type: [string, 'null'], maxLength: 1000 }
       responses:
         '200':
           description: Estágio alterado

@@ -45,9 +45,24 @@
       <button mat-button type="button" [matMenuTriggerFor]="menuEstagio" [disabled]="mudandoEstagio()">
         {{ mudandoEstagio() ? 'Mudando…' : 'Mudar estágio' }}
       </button>
+      <!-- A próxima etapa do ciclo vem primeiro, em destaque; suspender e encerrar ficam separados e pedem motivo. -->
       <mat-menu #menuEstagio="matMenu">
-        @for (s of todosEstagios; track s[0]) {
-          <button mat-menu-item type="button" (click)="mudarEstagio(s[0])" [disabled]="s[0] === e.estagio">{{ s[1] }}</button>
+        @if (proximoEstagio(); as p) {
+          <button mat-menu-item type="button" class="proximo-estagio" (click)="mudarEstagio(p)">
+            Avançar para {{ estagios[p] }}
+          </button>
+          <mat-divider />
+        }
+        @for (s of ciclo; track s) {
+          @if (s !== proximoEstagio()) {
+            <button mat-menu-item type="button" (click)="mudarEstagio(s)" [disabled]="s === e.estagio">
+              {{ estagios[s] }}@if (s === e.estagio) { (atual) }
+            </button>
+          }
+        }
+        <mat-divider />
+        @for (s of foraDoCiclo; track s[0]) {
+          <button mat-menu-item type="button" (click)="mudarEstagio(s[0])" [disabled]="s[0] === e.estagio">{{ s[1] }}…</button>
         }
       </mat-menu>
     }
