@@ -19,6 +19,7 @@ import br.com.performacloud.platform.core.clientes.EmpresaCriada;
 import br.com.performacloud.platform.core.clientes.Empresas;
 import br.com.performacloud.platform.core.clientes.EstagioDaEmpresaAlterado;
 import br.com.performacloud.platform.core.clientes.FichaDaEmpresa;
+import br.com.performacloud.platform.core.clientes.SituacaoDaEmpresa;
 import br.com.performacloud.platform.core.clientes.internal.dominio.DadosCadastrais;
 import br.com.performacloud.platform.core.clientes.internal.dominio.Documento;
 import br.com.performacloud.platform.core.clientes.internal.dominio.DocumentoDuplicadoException;
@@ -93,6 +94,17 @@ public class EmpresaService implements Empresas {
     @Transactional(readOnly = true)
     public Map<UUID, String> razoesSociais(Collection<UUID> empresaIds) {
         return repositorio.razoesSociais(empresaIds);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SituacaoDaEmpresa> situacoes(int limite) {
+        return repositorio.listar(null, null, null, limite).stream()
+                .map(e -> new SituacaoDaEmpresa(e.id(), e.razaoSocial(), e.nomeFantasia(), e.estagio().name(),
+                        e.qtdUsuarios(),
+                        e.enderecos().stream().anyMatch(end -> end.tipo() == TipoEndereco.SEDE && end.codigoIbge() != null),
+                        e.atualizadoEm()))
+                .toList();
     }
 
     /** Chamado pelo módulo Contratos quando um contrato entra em vigor. Não exige versão: é efeito de sistema. */

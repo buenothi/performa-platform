@@ -1,6 +1,11 @@
 package br.com.performacloud.platform.core.contatos.internal.adaptadores.persistencia;
 
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,6 +30,16 @@ class ContatoRepositorioJpa implements ContatoRepositorio {
     public List<Contato> listarAtivos(UUID empresaId) {
         return jpa.findByEmpresaIdAndExcluidoEmIsNullOrderByNome(empresaId).stream()
                 .map(ContatoEntity::paraDominio).toList();
+    }
+
+    @Override
+    public Map<UUID, Set<String>> papeisPorEmpresa() {
+        Map<UUID, Set<String>> mapa = new HashMap<>();
+        for (Object[] linha : jpa.papeisDosAtivos()) {
+            Set<String> papeis = mapa.computeIfAbsent((UUID) linha[0], k -> new TreeSet<>());
+            papeis.addAll(Arrays.asList((String[]) linha[1]));
+        }
+        return mapa;
     }
 
     @Override

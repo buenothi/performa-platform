@@ -3,7 +3,7 @@
 // Os dados ficam em memória: o que você cadastra vale até parar o processo.
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { rotasDeContratos } from './contratos-simulados.mjs';
+import { contratosEmAndamento, rotasDeContratos } from './contratos-simulados.mjs';
 import { rotasDeConfiguracoes } from './configuracoes-simuladas.mjs';
 
 const PORTA_TIME = 3901; // Service Manager (usuário do time Performa)
@@ -142,6 +142,38 @@ function atualizarEmpresa(e, dados, ator) {
   return e;
 }
 
+/** Mesma regra do PainelService / SituacaoNoCiclo da Core API. */
+function painel() {
+  const emAndamento = contratosEmAndamento();
+  const porEstagio = {};
+  for (const e of empresas) porEstagio[e.estagio] = (porEstagio[e.estagio] ?? 0) + 1;
+  const linhas = empresas
+    .filter((e) => ['LEAD', 'DIAGNOSTICO', 'PROPOSTA', 'ONBOARDING'].includes(e.estagio))
+    .map((e) => {
+      const papeis = new Set(contatos.filter((c) => c.empresaId === e.id && !c.removido).flatMap((c) => c.papeis));
+      const contratos = emAndamento[e.id] ?? new Set();
+      const sede = e.enderecos.find((x) => x.tipo === 'SEDE');
+      const pendencias = [
+        !sede?.codigoIbge && 'sede', !(e.qtdUsuarios > 0) && 'usuarios',
+        !papeis.has('FOCAL') && 'focal', !papeis.has('SIGNATARIO') && 'signatario',
+      ].filter(Boolean);
+      const proximoPasso = contratos.has('AGUARDANDO_ASSINATURA') ? 'ACEITE_DO_CONTRATO'
+        : contratos.has('ASSINADO') ? 'INICIO_DA_VIGENCIA'
+        : pendencias.length ? 'COMPLETAR_CADASTRO'
+        : contratos.has('RASCUNHO') ? 'ENVIAR_CONTRATO'
+        : ['PROPOSTA', 'ONBOARDING'].includes(e.estagio) ? 'CRIAR_CONTRATO' : 'AVANCAR_ESTAGIO';
+      return {
+        id: e.id, razaoSocial: e.razaoSocial, nomeFantasia: e.nomeFantasia, estagio: e.estagio, atualizadoEm: e.atualizadoEm,
+        diasParada: Math.max(0, Math.floor((Date.now() - Date.parse(e.atualizadoEm)) / 86400000)), pendencias,
+        comQuem: ['ACEITE_DO_CONTRATO', 'COMPLETAR_CADASTRO'].includes(proximoPasso) ? 'CLIENTE' : 'TIME', proximoPasso,
+      };
+    })
+    .sort((a, b) => b.diasParada - a.diasParada || b.pendencias.length - a.pendencias.length);
+  const porResponsavel = {};
+  for (const l of linhas) porResponsavel[l.comQuem] = (porResponsavel[l.comQuem] ?? 0) + 1;
+  return { geradoEm: agora(), porEstagio, porResponsavel, empresas: linhas };
+}
+
 async function api(req, res, ator) {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
@@ -163,6 +195,7 @@ async function api(req, res, ator) {
     return problema(res, 403, 'Não permitido para usuário de cliente.');
   }
 
+  if (p === '/api/v1/painel' && req.method === 'GET') return json(res, painel());
   if (p === '/api/v1/empresas' && req.method === 'GET') {
     const busca = (url.searchParams.get('busca') ?? '').toLowerCase();
     const numeros = busca.replace(/\D/g, '');

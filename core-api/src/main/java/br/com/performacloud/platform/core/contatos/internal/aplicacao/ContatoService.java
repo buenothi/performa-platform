@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -52,6 +54,12 @@ public class ContatoService implements Contatos {
                 .map(c -> new ResumoDoContato(c.id(), c.nome(), c.cpf(), c.email(), c.cargo(),
                         new LinkedHashSet<>(c.nomesDosPapeis())))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Set<String>> papeisPorEmpresa() {
+        return repositorio.papeisPorEmpresa();
     }
 
     @Transactional(readOnly = true)

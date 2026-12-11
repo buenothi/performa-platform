@@ -21,6 +21,8 @@ security:
   - bearer: []
 tags:
   - name: Sessão
+  - name: Painel
+    description: Primeira tela do time Performa, com o que está parado e com quem.
   - name: Empresas
     description: Cadastro de empresas clientes (time Performa).
   - name: Minha empresa
@@ -54,6 +56,23 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
+  /api/v1/painel:
+    get:
+      tags: [Painel]
+      operationId: painel
+      summary: O que está parado e com quem
+      description: >-
+        Exige `clientes:ler`. Lista as empresas ainda no ciclo (Lead a Onboarding), da parada há mais tempo para a
+        mais recente, com as pendências do cadastro (as mesmas do Smart Cloud), com quem está o próximo passo e qual é.
+        Junta Clientes, Contatos e Contratos; lê até 1000 empresas.
+      responses:
+        '200':
+          description: Painel do time
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Painel' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
   /api/v1/empresas:
     get:
       tags: [Empresas]
@@ -1343,6 +1362,39 @@ components:
     Estagio:
       type: string
       enum: [LEAD, DIAGNOSTICO, PROPOSTA, ONBOARDING, ATIVO, SUSPENSO, ENCERRADO]
+    Painel:
+      type: object
+      required: [geradoEm, porEstagio, porResponsavel, empresas]
+      properties:
+        geradoEm: { type: string, format: date-time }
+        porEstagio:
+          description: Quantas empresas há em cada estágio (todos os estágios, não só os do ciclo).
+          type: object
+          additionalProperties: { type: integer }
+        porResponsavel:
+          description: Quantas empresas do ciclo estão com o cliente e quantas com o time.
+          type: object
+          additionalProperties: { type: integer }
+        empresas:
+          type: array
+          items: { $ref: '#/components/schemas/EmpresaNoPainel' }
+    EmpresaNoPainel:
+      type: object
+      required: [id, razaoSocial, estagio, atualizadoEm, diasParada, pendencias, comQuem, proximoPasso]
+      properties:
+        id: { type: string, format: uuid }
+        razaoSocial: { type: string }
+        nomeFantasia: { type: [string, 'null'] }
+        estagio: { $ref: '#/components/schemas/Estagio' }
+        atualizadoEm: { type: string, format: date-time }
+        diasParada: { type: integer, description: Dias inteiros desde a última alteração da empresa. }
+        pendencias:
+          type: array
+          items: { type: string, enum: [sede, usuarios, focal, signatario] }
+        comQuem: { type: string, enum: [CLIENTE, TIME] }
+        proximoPasso:
+          type: string
+          enum: [ACEITE_DO_CONTRATO, INICIO_DA_VIGENCIA, COMPLETAR_CADASTRO, ENVIAR_CONTRATO, CRIAR_CONTRATO, AVANCAR_ESTAGIO]
     Porte:
       type: string
       enum: [MEI, ME, EPP, MEDIO, GRANDE]
