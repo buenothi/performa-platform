@@ -189,8 +189,11 @@ export class ListaEmpresas {
     merge(this.busca.valueChanges.pipe(debounceTime(300), distinctUntilChanged()), this.estagioMudou)
       .pipe(
         startWith(null),
-        tap(() => {
+        tap((origem) => {
           this.filtrando.set(!!this.busca.value.trim() || !!this.estagio());
+          // Na carga a URL já tem os filtros. Navegar aqui, no meio da navegação que abriu a tela,
+          // deixava o menu lateral com o módulo anterior aceso.
+          if (origem === null) return;
           this.router.navigate([], {
             queryParams: { estagio: this.estagio(), q: this.busca.value.trim() || null },
             replaceUrl: true,
