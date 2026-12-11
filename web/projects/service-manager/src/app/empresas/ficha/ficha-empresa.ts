@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -24,13 +25,13 @@ import {
   PORTES,
   SEGMENTOS,
   STATUS_CONTRATO,
+  PedirMotivo,
   Sessao,
   classeDoStatus,
   formatarCep,
   formatarDocumento,
   formatarMoeda,
   mensagemDeErro,
-  opcoes,
   pendenciasDoCadastro,
   Trilha,
 } from '@performa/shared';
@@ -42,7 +43,7 @@ type Aba = (typeof ABAS)[number];
 /** Ficha da empresa: responde "o que falta para este cliente avançar". */
 @Component({
   selector: 'app-ficha-empresa',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatMenuModule, MatTabsModule, ListaContatos, Icone, Trilha],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatDividerModule, MatMenuModule, MatTabsModule, ListaContatos, Icone, Trilha],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ficha-empresa.html',
   styleUrl: './ficha-empresa.scss',
@@ -55,6 +56,7 @@ export class FichaEmpresa implements OnInit {
   private readonly contratosApi = inject(ContratosApi);
   private readonly acoesContato = inject(AcoesDeContato);
   private readonly aviso = inject(MatSnackBar);
+  private readonly pedirMotivo = inject(PedirMotivo);
   private readonly router = inject(Router);
   private readonly rota = inject(ActivatedRoute);
 
@@ -69,7 +71,8 @@ export class FichaEmpresa implements OnInit {
 
   protected readonly ciclo = CICLO_DE_VIDA;
   protected readonly estagios = ESTAGIOS;
-  protected readonly todosEstagios = opcoes(ESTAGIOS);
+  /** Saídas do ciclo normal: pedem confirmação com motivo, que vai para o histórico. */
+  protected readonly foraDoCiclo: [Estagio, string][] = [['SUSPENSO', 'Suspender'], ['ENCERRADO', 'Encerrar']];
   protected readonly segmentos = SEGMENTOS;
   protected readonly portes = PORTES;
   protected readonly origens = ORIGENS;
@@ -88,6 +91,11 @@ export class FichaEmpresa implements OnInit {
   });
   protected readonly faltam = computed(() => this.pendencias().filter((p) => !p.ok).length);
   protected readonly proxima = computed(() => this.pendencias().find((p) => !p.ok) ?? null);
+  /** Etapa seguinte do ciclo, sugerida em destaque no menu. Nada quando já está em Ativo ou fora do ciclo. */
+  protected readonly proximoEstagio = computed<Estagio | null>(() => {
+    const i = this.ciclo.indexOf(this.empresa()?.estagio ?? 'LEAD');
+    return i >= 0 && i < this.ciclo.length - 1 ? this.ciclo[i + 1] : null;
+  });
   protected readonly posicaoNoCiclo = computed(() => this.ciclo.indexOf(this.empresa()?.estagio ?? 'LEAD'));
   protected readonly sede = computed(() => this.empresa()?.enderecos.find((e) => e.tipo === 'SEDE') ?? null);
   protected readonly cobranca = computed(() => this.empresa()?.enderecos.find((e) => e.tipo === 'COBRANCA') ?? null);
@@ -129,8 +137,26 @@ export class FichaEmpresa implements OnInit {
   protected mudarEstagio(novo: Estagio): void {
     const e = this.empresa();
     if (!e || e.estagio === novo) return;
+    if (novo === 'SUSPENSO' || novo === 'ENCERRADO') {
+      const suspender = novo === 'SUSPENSO';
+      this.pedirMotivo
+        .abrir({
+          titulo: suspender ? 'Suspender a empresa?' : 'Encerrar a empresa?',
+          texto: suspender
+            ? `${e.razaoSocial} sai do ciclo até ser retomada. O motivo fica no histórico.`
+            : `${e.razaoSocial} deixa de ser cliente. O motivo fica no histórico.`,
+          rotulo: suspender ? 'Motivo da suspensão' : 'Motivo do encerramento',
+          confirmar: suspender ? 'Suspender' : 'Encerrar',
+        })
+        .subscribe((motivo) => this.enviarEstagio(e, novo, motivo));
+      return;
+    }
+    this.enviarEstagio(e, novo);
+  }
+
+  private enviarEstagio(e: Empresa, novo: Estagio, motivo?: string): void {
     this.mudandoEstagio.set(true);
-    this.api.mudarEstagio(e.id, e.versao, novo).subscribe({
+    this.api.mudarEstagio(e.id, e.versao, novo, motivo).subscribe({
       next: (atualizada) => {
         this.mudandoEstagio.set(false);
         this.empresa.set(atualizada);

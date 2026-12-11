@@ -49,7 +49,10 @@ class AuditoriaListener {
     @ApplicationModuleListener
     void on(EstagioDaEmpresaAlterado evento) {
         registrar(evento.eventId(), evento.empresaId(), evento.ator(), TipoTenant.OPERADOR, "ESTAGIO_ALTERADO",
-                "empresa", evento.empresaId(), Map.of("de", evento.de(), "para", evento.para()), evento.ocorridoEm());
+                "empresa", evento.empresaId(), evento.motivo() == null
+                        ? Map.of("de", evento.de(), "para", evento.para())
+                        : Map.of("de", evento.de(), "para", evento.para(), "motivo", evento.motivo()),
+                evento.ocorridoEm());
     }
 
     @ApplicationModuleListener

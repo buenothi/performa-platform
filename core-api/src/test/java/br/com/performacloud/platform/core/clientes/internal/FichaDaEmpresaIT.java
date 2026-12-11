@@ -113,7 +113,7 @@ class FichaDaEmpresaIT {
 
         mvc.perform(post("/api/v1/empresas/" + id + "/acoes/mudar-estagio").with(operador("PERFORMA_COMERCIAL"))
                         .header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"estagio\":\"DIAGNOSTICO\"}"))
+                        .content("{\"estagio\":\"DIAGNOSTICO\",\"motivo\":\" Reunião marcada \"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estagio").value("DIAGNOSTICO"))
                 .andExpect(header().string("ETag", "\"1\""));
@@ -129,6 +129,7 @@ class FichaDaEmpresaIT {
                 .andExpect(jsonPath("$[0].acao").value("ESTAGIO_ALTERADO"))
                 .andExpect(jsonPath("$[0].detalhes.de").value("LEAD"))
                 .andExpect(jsonPath("$[0].detalhes.para").value("DIAGNOSTICO"))
+                .andExpect(jsonPath("$[0].detalhes.motivo").value("Reunião marcada"))
                 .andExpect(jsonPath("$[0].atorTipo").value("OPERADOR"))
                 .andExpect(jsonPath("$[1].acao").value("EMPRESA_CRIADA"));
     }

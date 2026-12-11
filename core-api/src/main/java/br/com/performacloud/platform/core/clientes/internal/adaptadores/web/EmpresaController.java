@@ -84,7 +84,7 @@ class EmpresaController {
     ResponseEntity<EmpresaResponse> mudarEstagio(@PathVariable UUID id,
                                                  @RequestHeader("If-Match") String ifMatch,
                                                  @Valid @RequestBody MudancaEstagioRequest request) {
-        Empresa empresa = service.mudarEstagio(id, versao(ifMatch), request.estagio());
+        Empresa empresa = service.mudarEstagio(id, versao(ifMatch), request.estagio(), request.motivo());
         return ResponseEntity.ok().eTag(etag(empresa)).body(EmpresaResponse.de(empresa));
     }
 
@@ -153,7 +153,7 @@ class EmpresaController {
         }
     }
 
-    record MudancaEstagioRequest(@NotNull Estagio estagio) {
+    record MudancaEstagioRequest(@NotNull Estagio estagio, @Size(max = 1000) String motivo) {
     }
 
     /** Endereço na resposta: o mesmo formato da entrada. */

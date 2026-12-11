@@ -60,3 +60,9 @@ address { font-style: normal; font-size: .925rem; }
 .tabela-contratos { width: 100%; border-collapse: collapse; }
 .tabela-contratos th, .tabela-contratos td { padding: 10px 8px; border-bottom: 1px solid var(--line, #e5e5e5); text-align: left; }
 .tabela-contratos .num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Menu "Mudar estágio": a próxima etapa do ciclo em destaque. */
+.proximo-estagio {
+  --mat-menu-item-label-text-color: var(--brand-dark);
+  --mat-menu-item-label-text-weight: 600;
+  background: var(--brand-soft);
+}

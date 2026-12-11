@@ -13,7 +13,7 @@ export interface DialogoMotivoDados {
   confirmar: string;
 }
 
-/** Pede o motivo de uma ação que fica registrada na linha do tempo do contrato (cancelar, reabrir, recusar). */
+/** Pede o motivo de uma ação que fica registrada no histórico (cancelar ou reabrir contrato, suspender ou encerrar empresa). */
 @Component({
   selector: 'pf-dialogo-motivo',
   imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule],

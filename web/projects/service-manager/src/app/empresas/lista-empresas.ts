@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -35,7 +36,7 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, map, me
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatTableModule,
+    MatTableModule, MatSortModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -101,16 +102,18 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, map, me
                   </span>
                   @if (e.nomeFantasia) { <span class="fantasia">{{ e.nomeFantasia }}</span> }
                   <span class="detalhe"><span class="mono">{{ documento(e.documento) }}</span>@if (e.segmento) { · {{ segmentos[e.segmento] }} }</span>
+                  <span class="detalhe">Atualizada em {{ e.atualizadoEm | date: 'dd/MM/yyyy' }}</span>
                 </a>
               </li>
             }
           </ul>
         } @else {
           <div class="cartao tabela">
-            <table mat-table [dataSource]="empresas()">
+            <!-- Ordenação no navegador (a lista vem com até 200 empresas). "Atualizado" crescente mostra quem está parado há mais tempo. -->
+            <table mat-table [dataSource]="ordenadas()" matSort (matSortChange)="ordem.set($event)">
               <caption class="sr">Empresas cadastradas</caption>
               <ng-container matColumnDef="razaoSocial">
-                <th mat-header-cell *matHeaderCellDef scope="col">Empresa</th>
+                <th mat-header-cell *matHeaderCellDef scope="col" mat-sort-header sortActionDescription="Ordenar por nome">Empresa</th>
                 <td mat-cell *matCellDef="let e">
                   <a class="nome" [routerLink]="['/empresas', e.id]">{{ e.razaoSocial }}</a>
                   @if (e.nomeFantasia) { <span class="fantasia">{{ e.nomeFantasia }}</span> }
@@ -125,12 +128,12 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, map, me
                 <td mat-cell *matCellDef="let e">{{ e.segmento ? segmentos[e.segmento] : '—' }}</td>
               </ng-container>
               <ng-container matColumnDef="estagio">
-                <th mat-header-cell *matHeaderCellDef scope="col">Estágio</th>
+                <th mat-header-cell *matHeaderCellDef scope="col" mat-sort-header sortActionDescription="Ordenar por estágio">Estágio</th>
                 <td mat-cell *matCellDef="let e"><span class="badge" [class.ok]="e.estagio === 'ATIVO'" [class.alerta-leve]="e.estagio === 'SUSPENSO'">{{ rotuloEstagio[e.estagio] }}</span></td>
               </ng-container>
-              <ng-container matColumnDef="criadoEm">
-                <th mat-header-cell *matHeaderCellDef scope="col">Cadastro</th>
-                <td mat-cell *matCellDef="let e">{{ e.criadoEm | date: 'dd/MM/yyyy' }}</td>
+              <ng-container matColumnDef="atualizadoEm">
+                <th mat-header-cell *matHeaderCellDef scope="col" mat-sort-header sortActionDescription="Ordenar pela última atualização">Atualizado</th>
+                <td mat-cell *matCellDef="let e">{{ e.atualizadoEm | date: 'dd/MM/yyyy' }}</td>
               </ng-container>
               <tr mat-header-row *matHeaderRowDef="colunas"></tr>
               <tr mat-row *matRowDef="let e; columns: colunas" class="linha" (click)="abrir(e)"></tr>
@@ -177,12 +180,26 @@ export class ListaEmpresas {
     inject(BreakpointObserver).observe('(max-width: 640px)').pipe(map((r) => r.matches)),
     { initialValue: false },
   );
-  protected readonly colunas = ['razaoSocial', 'documento', 'segmento', 'estagio', 'criadoEm'];
+  protected readonly colunas = ['razaoSocial', 'documento', 'segmento', 'estagio', 'atualizadoEm'];
   protected readonly segmentos: Record<string, string> = SEGMENTOS;
   protected readonly rotuloEstagio: Record<string, string> = ESTAGIOS;
   protected readonly estagios = opcoes(ESTAGIOS);
   protected readonly documento = formatarDocumento;
   private readonly estagioMudou = new Subject<void>();
+  protected readonly ordem = signal<Sort>({ active: '', direction: '' });
+  private readonly posicaoDoEstagio = Object.keys(ESTAGIOS);
+  protected readonly ordenadas = computed(() => {
+    const { active, direction } = this.ordem();
+    const lista = this.empresas();
+    if (!active || !direction) return lista;
+    const chave = (e: Empresa): string | number =>
+      active === 'estagio' ? this.posicaoDoEstagio.indexOf(e.estagio) : active === 'atualizadoEm' ? e.atualizadoEm : e.razaoSocial;
+    const sinal = direction === 'asc' ? 1 : -1;
+    return [...lista].sort((a, b) => {
+      const x = chave(a), y = chave(b);
+      return sinal * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR'));
+    });
+  });
 
   constructor() {
     const api = inject(EmpresasApi);
