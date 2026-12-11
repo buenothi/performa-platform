@@ -11,6 +11,9 @@ import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -24,6 +27,7 @@ import br.com.performacloud.platform.core.configuracoes.DadosDaPerforma;
 import br.com.performacloud.platform.core.contatos.Contatos;
 import br.com.performacloud.platform.core.contatos.ResumoDoContato;
 import br.com.performacloud.platform.core.contratos.ContratoAtivado;
+import br.com.performacloud.platform.core.contratos.Contratos;
 import br.com.performacloud.platform.core.contratos.StatusDoContratoAlterado;
 import br.com.performacloud.platform.core.contratos.internal.dominio.Contrato;
 import br.com.performacloud.platform.core.contratos.internal.dominio.Contrato.Ator;
@@ -48,7 +52,7 @@ import br.com.performacloud.platform.core.shared.VersaoDesatualizadaException;
  */
 @Service
 @Transactional
-public class ContratoService {
+public class ContratoService implements Contratos {
 
     /** Datas de contrato são datas brasileiras. */
     static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
@@ -369,5 +373,19 @@ public class ContratoService {
     private Contratada contratada() {
         DadosDaPerforma d = configuracoes.dadosDaPerforma();
         return new Contratada(d.razaoSocial(), d.cnpj(), d.endereco());
+    }
+
+    /** Para o painel do time. Até 1000 contratos por status bastam enquanto a base é pequena. */
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Set<String>> emAndamentoPorEmpresa() {
+        Map<UUID, Set<String>> mapa = new HashMap<>();
+        for (StatusContrato status : List.of(StatusContrato.RASCUNHO, StatusContrato.AGUARDANDO_ASSINATURA,
+                StatusContrato.ASSINADO)) {
+            for (Contrato c : contratos.listar(null, status, 1000)) {
+                mapa.computeIfAbsent(c.empresaId(), k -> new TreeSet<>()).add(status.name());
+            }
+        }
+        return mapa;
     }
 }

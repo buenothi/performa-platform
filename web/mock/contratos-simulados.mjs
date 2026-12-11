@@ -269,6 +269,15 @@ function problema422(res, json, pendencias) {
 // ---- rotas -----------------------------------------------------------------------------------------------------
 
 /** Devolve true se tratou a rota. ctx: { empresas, contatos, registrar, json, problema, res, req, corpo, ator, url }. */
+/** Status dos contratos em andamento de cada empresa, para o painel do time. */
+export function contratosEmAndamento() {
+  const mapa = {};
+  for (const c of contratos) {
+    if (['RASCUNHO', 'AGUARDANDO_ASSINATURA', 'ASSINADO'].includes(c.status)) (mapa[c.empresaId] ??= new Set()).add(c.status);
+  }
+  return mapa;
+}
+
 export function rotasDeContratos(ctx) {
   const { req, res, corpo, ator, json, problema } = ctx;
   const p = ctx.url.pathname;

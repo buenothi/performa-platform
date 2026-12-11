@@ -1,6 +1,8 @@
 package br.com.performacloud.platform.core.contatos.internal.dominio;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,6 +14,9 @@ public interface ContatoRepositorio {
 
     /** Contato ativo da empresa. */
     Optional<Contato> buscarAtivo(UUID empresaId, UUID contatoId);
+
+    /** Papéis (nomes) dos contatos ativos, agrupados por empresa. */
+    Map<UUID, Set<String>> papeisPorEmpresa();
 
     /**
      * Grava o contato. Falha com {@code VersaoDesatualizadaException} se alguém o alterou depois da leitura.

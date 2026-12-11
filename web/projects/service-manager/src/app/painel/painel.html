@@ -1,0 +1,108 @@
+<div class="cabecalho">
+  <h1><pf-icone nome="inicio" />Início</h1>
+  @if (sessao.pode('clientes:criar')) {
+    <a mat-flat-button routerLink="/empresas/nova">Nova empresa</a>
+  }
+</div>
+<p class="pergunta">O que está parado e com quem.</p>
+
+@switch (estado()) {
+  @case ('carregando') {
+    <div class="esqueleto" aria-busy="true" aria-label="Carregando o painel"></div>
+  }
+  @case ('erro') {
+    <p class="alerta" role="alert">
+      Não foi possível carregar o painel.
+      <button mat-button type="button" (click)="carregar()">Tentar de novo</button>
+    </p>
+  }
+  @default {
+    @if (painel(); as p) {
+      <!-- Quantas empresas há em cada estágio; cada número abre a lista de Empresas já filtrada. -->
+      <nav class="estagios" aria-label="Empresas por estágio">
+        @for (s of ordemDosEstagios; track s) {
+          <a class="estagio" routerLink="/empresas" [queryParams]="{ estagio: s }">
+            <span class="numero">{{ p.porEstagio[s] ?? 0 }}</span>
+            <span class="rotulo">{{ estagios[s] }}</span>
+          </a>
+        }
+      </nav>
+
+      <section class="cartao lista" aria-labelledby="t-atencao">
+        <div class="topo-lista">
+          <h2 id="t-atencao">Empresas no ciclo</h2>
+          <mat-chip-listbox aria-label="Filtrar empresas" [value]="filtro()" (change)="filtrar($event.value)">
+            <mat-chip-option value="TODAS">Todas ({{ empresas().length }})</mat-chip-option>
+            <mat-chip-option value="CLIENTE">{{ comQuem.CLIENTE }} ({{ p.porResponsavel.CLIENTE ?? 0 }})</mat-chip-option>
+            <mat-chip-option value="TIME">{{ comQuem.TIME }} ({{ p.porResponsavel.TIME ?? 0 }})</mat-chip-option>
+            <mat-chip-option value="PARADAS">Paradas há {{ diasParada }}+ dias ({{ paradas() }})</mat-chip-option>
+          </mat-chip-listbox>
+        </div>
+
+        @if (visiveis().length === 0) {
+          <p class="vazio">
+            {{ empresas().length === 0 ? 'Nenhuma empresa no ciclo agora. As novas entram aqui a partir de Lead.' : 'Nenhuma empresa com esse filtro.' }}
+          </p>
+        } @else if (estreito()) {
+          <ul class="cartoes">
+            @for (e of visiveis(); track e.id) {
+              <li>
+                <a class="item" [routerLink]="['/empresas', e.id]">
+                  <span class="linha-1">
+                    <span class="nome">{{ e.razaoSocial }}</span>
+                    <span class="badge">{{ estagios[e.estagio] }}</span>
+                  </span>
+                  <span class="passo">{{ passos[e.proximoPasso] }} · {{ comQuem[e.comQuem].toLowerCase() }}</span>
+                  <span class="detalhe">
+                    @if (e.pendencias.length) { Faltam {{ e.pendencias.length }}: {{ pendenciasPorExtenso(e) }} · }
+                    <span [class.parada]="e.diasParada >= diasParada">parada há {{ e.diasParada }} {{ e.diasParada === 1 ? 'dia' : 'dias' }}</span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <table>
+            <caption class="sr">Empresas no ciclo, da parada há mais tempo para a mais recente</caption>
+            <thead>
+              <tr>
+                <th scope="col">Empresa</th>
+                <th scope="col">Estágio</th>
+                <th scope="col">Próximo passo</th>
+                <th scope="col">Cadastro</th>
+                <th scope="col" class="num">Parada há</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of visiveis(); track e.id) {
+                <tr>
+                  <td>
+                    <a class="nome" [routerLink]="['/empresas', e.id]">{{ e.razaoSocial }}</a>
+                    @if (e.nomeFantasia) { <span class="detalhe">{{ e.nomeFantasia }}</span> }
+                  </td>
+                  <td><span class="badge">{{ estagios[e.estagio] }}</span></td>
+                  <td>
+                    {{ passos[e.proximoPasso] }}
+                    <span class="detalhe" [class.cliente]="e.comQuem === 'CLIENTE'">{{ comQuem[e.comQuem] }}</span>
+                  </td>
+                  <td>
+                    @if (e.pendencias.length) {
+                      <span class="badge alerta-leve">Faltam {{ e.pendencias.length }}</span>
+                      <span class="detalhe">{{ pendenciasPorExtenso(e) }}</span>
+                    } @else {
+                      <span class="badge ok">Completo</span>
+                    }
+                  </td>
+                  <td class="num" [class.parada]="e.diasParada >= diasParada">
+                    {{ e.diasParada }} {{ e.diasParada === 1 ? 'dia' : 'dias' }}
+                    <span class="detalhe">desde {{ e.atualizadoEm | date: 'dd/MM' }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </section>
+    }
+  }
+}

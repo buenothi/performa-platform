@@ -7,7 +7,12 @@ const podeConfigurar: CanActivateFn = () =>
   inject(Sessao).pode('configuracoes:ler') || inject(Router).createUrlTree(['/empresas']);
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'empresas' },
+  {
+    path: '',
+    pathMatch: 'full',
+    title: 'Início · Performa Service Manager',
+    loadComponent: () => import('./painel/painel').then((m) => m.PainelDoTime),
+  },
   {
     path: 'empresas',
     title: 'Empresas · Performa Service Manager',

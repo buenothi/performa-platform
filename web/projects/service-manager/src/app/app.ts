@@ -15,7 +15,10 @@ export class App {
   // Modelos de contrato ficam numa aba dentro de Contratos (ver ModuloContratos).
   protected readonly menu = computed<ItemMenu[]>(() => {
     this.sessao.me(); // recalcula quando a sessão carrega
-    const itens: ItemMenu[] = [{ rotulo: 'Empresas', rota: '/empresas', icone: 'empresa' }];
+    const itens: ItemMenu[] = [
+      { rotulo: 'Início', rota: '/', icone: 'inicio' },
+      { rotulo: 'Empresas', rota: '/empresas', icone: 'empresa' },
+    ];
     if (this.sessao.pode('contratos:ler')) itens.push({ rotulo: 'Contratos', rota: '/contratos', icone: 'contratos' });
     // Sempre por último: usuários do time e ajustes centralizados, só para o administrador.
     if (this.sessao.pode('configuracoes:ler')) itens.push({ rotulo: 'Configurações', rota: '/configuracoes', icone: 'configuracoes' });

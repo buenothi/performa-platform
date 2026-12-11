@@ -7,6 +7,7 @@ export * from './lib/documento';
 export * from './lib/modelo';
 export * from './lib/api';
 export * from './lib/pendencias';
+export * from './lib/painel';
 export * from './lib/contratos';
 export * from './lib/configuracoes';
 export * from './lib/contratos/dialogo-motivo';
