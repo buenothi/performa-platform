@@ -43,8 +43,11 @@ export interface ItemMenu {
           <nav aria-label="Principal">
             <mat-nav-list>
               @for (item of menu(); track item.rota) {
-                <a mat-list-item [routerLink]="item.rota" routerLinkActive #ativo="routerLinkActive"
-                   [activated]="ativo.isActive" (click)="largo() || lateral.close()">
+                <!-- O destaque vem direto do RouterLinkActive (classe do MDC), não de [activated]: com OnPush
+                     o binding não era reavaliado ao trocar de módulo e o item anterior ficava aceso. -->
+                <a mat-list-item [routerLink]="item.rota" routerLinkActive="mdc-list-item--activated"
+                   [routerLinkActiveOptions]="{ exact: item.rota === '/' }" ariaCurrentWhenActive="page"
+                   (click)="largo() || lateral.close()">
                   @if (item.icone) { <pf-icone matListItemIcon [nome]="item.icone" /> }
                   <span matListItemTitle>{{ item.rotulo }}</span>
                 </a>
@@ -70,7 +73,7 @@ export interface ItemMenu {
         <ng-container *ngTemplateOutlet="marca; context: { lateral: false }" />
         <nav aria-label="Principal">
           @for (item of menu(); track item.rota) {
-            <a mat-button [routerLink]="item.rota" routerLinkActive="ativo"
+            <a mat-button [routerLink]="item.rota" routerLinkActive="ativo" ariaCurrentWhenActive="page"
                [routerLinkActiveOptions]="{ exact: item.rota === '/' }">
               @if (item.icone) { <pf-icone matButtonIcon [nome]="item.icone" /> }
               {{ item.rotulo }}
