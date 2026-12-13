@@ -15,6 +15,7 @@ export * from './lib/icone/icone';
 export * from './lib/trilha/trilha';
 export * from './lib/shell/shell';
 export * from './lib/empresa/formulario-empresa';
+export * from './lib/empresa/receita';
 export * from './lib/contatos/dialogo-contato';
 export * from './lib/contatos/lista-contatos';
 export * from './lib/contatos/acoes-de-contato';

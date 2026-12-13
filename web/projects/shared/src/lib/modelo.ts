@@ -92,6 +92,8 @@ export interface DadosCnpj {
   porte: Porte | null;
   situacaoCadastral: string | null;
   endereco: DadosCep;
+  /** Provedor que respondeu (BrasilAPI, CNPJá, ReceitaWS). */
+  fonte?: string | null;
 }
 
 export type AcaoHistorico =
