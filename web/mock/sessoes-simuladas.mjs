@@ -13,9 +13,10 @@ const ESTATICOS = new URL('../../auth-server/src/main/resources/static/', import
 const PERMISSOES = {
   PERFORMA_ADMIN: ['clientes:ler', 'clientes:criar', 'clientes:editar', 'contatos:ler', 'contatos:editar', 'auditoria:ler',
     'contratos:ler', 'contratos:editar', 'contratos:ativar', 'modelos:ler', 'modelos:editar',
-    'configuracoes:ler', 'configuracoes:editar', 'usuarios:gerenciar', 'catalogo:ler', 'catalogo:editar'],
+    'configuracoes:ler', 'configuracoes:editar', 'usuarios:gerenciar', 'catalogo:ler', 'catalogo:editar', 'vendas:ler',
+    'vendas:editar'],
   PERFORMA_COMERCIAL: ['clientes:ler', 'clientes:criar', 'clientes:editar', 'contatos:ler', 'contatos:editar',
-    'contratos:ler', 'contratos:editar', 'modelos:ler', 'catalogo:ler'],
+    'contratos:ler', 'contratos:editar', 'modelos:ler', 'catalogo:ler', 'vendas:ler', 'vendas:editar'],
   PERFORMA_FINANCEIRO: ['clientes:ler', 'contatos:ler', 'contratos:ler', 'catalogo:ler'],
   PERFORMA_JURIDICO: ['clientes:ler', 'contatos:ler', 'contratos:ler', 'modelos:ler', 'modelos:editar'],
   PERFORMA_TECNICO: ['clientes:ler', 'contatos:ler', 'contratos:ler', 'catalogo:ler'],

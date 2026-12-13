@@ -4,14 +4,18 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, of, switchMap } from 'rxjs';
 import {
   DadosCadastrais,
   EmpresasApi,
   ErroDeCampo,
   FormularioEmpresa,
   documentoValido,
+  Lead,
+  VendasApi,
   mensagemDeErro,
+  origemDoCanal,
   Icone,
   Trilha,
 } from '@performa/shared';
@@ -27,6 +31,12 @@ import {
   template: `
     <pf-trilha [itens]="[{ rotulo: 'Empresas', rota: '/empresas' }, { rotulo: 'Nova empresa' }]" />
     <h1><pf-icone nome="empresa" />Nova empresa</h1>
+    @if (lead(); as l) {
+      <p class="origem" role="note">
+        Convertendo o lead <strong>{{ l.nome }}</strong>{{ l.empresa ? ' (' + l.empresa + ')' : '' }}.
+        Ao cadastrar, o lead fica como Ganho e a pessoa entra como contato focal.
+      </p>
+    }
 
     <section class="cartao documento" aria-labelledby="titulo-documento">
       <h2 id="titulo-documento">Documento</h2>
@@ -74,11 +84,15 @@ import {
     .linha button { margin-top: 8px; }
     .aviso { margin: 8px 0 0; color: var(--ink-2); }
     .passo { margin: 0; color: var(--ink-2); }
+    .origem { margin: 0 0 16px; padding: 12px 16px; border-radius: 10px; background: var(--brand-claro); }
   `,
 })
 export class NovaEmpresa {
   private readonly api = inject(EmpresasApi);
+  private readonly vendas = inject(VendasApi);
   protected readonly router = inject(Router);
+  /** Lead do funil que está virando cliente (?lead=...), vindo de Vendas. */
+  protected readonly lead = signal<Lead | null>(null);
 
   protected readonly documento = new FormControl('', {
     nonNullable: true,
@@ -97,6 +111,33 @@ export class NovaEmpresa {
   /** O cadastro só aparece depois do documento (busca feita, CPF informado ou "Preencher à mão"). */
   protected readonly formularioAberto = signal(false);
 
+  constructor() {
+    const leadId = inject(ActivatedRoute).snapshot.queryParamMap.get('lead');
+    if (leadId) {
+      this.vendas.lead(leadId).subscribe({
+        next: (l) => {
+          this.lead.set(l);
+          if (l.documento) {
+            this.documento.setValue(l.documento);
+            this.continuar();
+          }
+        },
+        error: () => this.aviso.set('Não foi possível abrir o lead; cadastre a empresa normalmente.'),
+      });
+    }
+  }
+
+  /** Completa a sugestão com o que o lead já tem: o nome (da empresa ou da pessoa) e a origem (canal do funil). */
+  private comLead(d: DadosCadastrais | null): DadosCadastrais | null {
+    const l = this.lead();
+    if (!l) return d;
+    const base: DadosCadastrais = d ?? {
+      razaoSocial: '', nomeFantasia: null, inscricaoEstadual: null, inscricaoMunicipal: null, segmento: null,
+      porte: null, qtdUsuarios: null, origem: null, enderecos: [],
+    };
+    return { ...base, razaoSocial: base.razaoSocial || l.empresa || l.nome, origem: base.origem ?? origemDoCanal(l.canal) };
+  }
+
   protected ehCnpj(): boolean {
     return this.documento.value.replace(/\D/g, '').length === 14;
   }
@@ -112,6 +153,7 @@ export class NovaEmpresa {
   }
 
   protected abrirFormulario(): void {
+    this.sugestao.set(this.comLead(this.sugestao()));
     this.formularioAberto.set(true);
     // Leva o foco ao primeiro campo do cadastro, que acabou de aparecer.
     setTimeout(() => document.querySelector<HTMLElement>('pf-formulario-empresa input')?.focus());
@@ -164,7 +206,28 @@ export class NovaEmpresa {
   protected cadastrar(dados: DadosCadastrais): void {
     this.enviando.set(true);
     this.erro.set(null);
-    this.api.criar({ documento: this.documento.value, ...dados }).subscribe({
+    const l = this.lead();
+    this.api
+      .criar({ documento: this.documento.value, ...dados })
+      .pipe(
+        // Vindo de um lead: liga o lead à empresa (fica Ganho) e traz a pessoa como contato focal. Se um desses
+        // passos falhar, a empresa já existe e segue para a ficha; o contato pode ser cadastrado à mão.
+        switchMap((e) =>
+          !l
+            ? of(e)
+            : this.vendas.converter(l.id, e.id).pipe(
+                switchMap(() =>
+                  this.api.contatos(e.id).criar({
+                    nome: l.nome, cpf: null, email: l.email, telefone: l.telefone, whatsapp: l.whatsapp,
+                    cargo: l.cargo, papeis: ['FOCAL'], consentimentoComunicacao: false,
+                  }),
+                ),
+                catchError(() => of(null)),
+                switchMap(() => of(e)),
+              ),
+        ),
+      )
+      .subscribe({
       next: (e) => this.router.navigate(['/empresas', e.id]),
       error: (e) => {
         this.enviando.set(false);

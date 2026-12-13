@@ -38,6 +38,9 @@ compartilhada: um contato criado no Service Manager aparece no Smart Cloud. Ctrl
   (Sorriso Pleno) e um contrato aguardando aceite na empresa do cliente, para ver o aceite no Smart Cloud.
   A prévia imita o motor de modelos (troca variáveis e repete `{{#each itens}}`) e o link do PDF abre o
   contrato em HTML. Código em `contratos-simulados.mjs`.
+- Vendas: 10 leads em todos os estágios do funil (LinkedIn, Instagram, WhatsApp, indicação...), com tarefas
+  atrasadas, de hoje e próximas, e linha do tempo. Thiago e Mariana são os responsáveis. Converter um lead
+  (ficha do lead › Converter em empresa) cria a empresa e o contato. Código em `vendas-simuladas.mjs`.
 - Histórico, consulta de CNPJ e de CEP (qualquer número válido devolve um cadastro de exemplo).
 - Tudo que você cadastra, edita ou remove vale até parar o processo; ao subir de novo, os dados voltam ao
   original.

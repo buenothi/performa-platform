@@ -58,6 +58,12 @@ class UsuariosController {
         return gestao.listar();
     }
 
+    /** Quem está no time (ativo ou com convite pendente), só id e nome: para escolher responsável em Vendas. */
+    @GetMapping("/time")
+    List<GestaoDeUsuarios.PessoaDoTime> time() {
+        return gestao.time();
+    }
+
     /** Papéis que a tela oferece, com a descrição de cada um. */
     @GetMapping("/papeis")
     List<Papel> papeis() {

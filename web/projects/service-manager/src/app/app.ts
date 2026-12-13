@@ -17,8 +17,10 @@ export class App {
     this.sessao.me(); // recalcula quando a sessão carrega
     const itens: ItemMenu[] = [
       { rotulo: 'Início', rota: '/', icone: 'inicio' },
-      { rotulo: 'Empresas', rota: '/empresas', icone: 'empresa' },
     ];
+    // Vendas vem antes de Empresas: é onde o cliente nasce (lead ganho vira empresa).
+    if (this.sessao.pode('vendas:ler')) itens.push({ rotulo: 'Vendas', rota: '/vendas', icone: 'vendas' });
+    itens.push({ rotulo: 'Empresas', rota: '/empresas', icone: 'empresa' });
     if (this.sessao.pode('contratos:ler')) itens.push({ rotulo: 'Contratos', rota: '/contratos', icone: 'contratos' });
     // Sempre por último: usuários do time e ajustes centralizados, só para o administrador.
     if (this.sessao.pode('configuracoes:ler')) itens.push({ rotulo: 'Configurações', rota: '/configuracoes', icone: 'configuracoes' });

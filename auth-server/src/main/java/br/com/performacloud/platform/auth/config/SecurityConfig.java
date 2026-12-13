@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.config.Customizer;
@@ -57,7 +58,8 @@ public class SecurityConfig {
 
     /**
      * API de gestão de usuários do time (Configurações &gt; Usuários do Service Manager). Recebe o access token que o
-     * BFF repassa e só aceita administrador do tenant operador.
+     * BFF repassa e só aceita administrador do tenant operador. A exceção é a lista de nomes do time, que qualquer
+     * pessoa do time lê (para escolher responsável).
      */
     @Bean
     @Order(2)
@@ -67,7 +69,10 @@ public class SecurityConfig {
         JwtAuthenticationConverter conversor = new JwtAuthenticationConverter();
         conversor.setJwtGrantedAuthoritiesConverter(SecurityConfig::authoritiesDoToken);
         http.securityMatcher("/api/**")
-                .authorizeHttpRequests(authorize -> authorize.anyRequest()
+                .authorizeHttpRequests(authorize -> authorize
+                        // Nomes do time (responsável de lead, de tarefa): qualquer pessoa do time pode ler.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/time").hasAuthority("TENANT_TYPE_OPERADOR")
+                        .anyRequest()
                         .access(AuthorizationManagers.allOf(
                                 AuthorityAuthorizationManager.hasAuthority("TENANT_TYPE_OPERADOR"),
                                 AuthorityAuthorizationManager.hasRole("PERFORMA_ADMIN"))))

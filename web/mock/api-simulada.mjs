@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { contratosEmAndamento, rotasDeContratos } from './contratos-simulados.mjs';
 import { rotasDeConfiguracoes } from './configuracoes-simuladas.mjs';
+import { rotasDeVendas } from './vendas-simuladas.mjs';
 import { atorDaRequisicao, rotasDeSessao } from './sessoes-simuladas.mjs';
 
 const PORTA_TIME = 3901; // Service Manager (usuário do time Performa)
@@ -187,7 +188,11 @@ const REGRAS = [
   ['OPERADOR', null, /^\/api\/v1\/catalogo/, 'catalogo:editar'],
   ['OPERADOR', LER, /^\/api\/v1\/configuracoes/, 'configuracoes:ler'],
   ['OPERADOR', null, /^\/api\/v1\/configuracoes/, 'configuracoes:editar'],
+  ['OPERADOR', LER, /^\/api\/v1\/usuarios\/time$/, null],
   ['OPERADOR', null, /^\/api\/v1\/usuarios/, 'usuarios:gerenciar'],
+  ['OPERADOR', ['POST'], /^\/api\/v1\/vendas\/leads\/[^/]+\/acoes\/converter$/, 'clientes:criar', (m, p, a) => a.permissoes.includes('vendas:editar')],
+  ['OPERADOR', LER, /^\/api\/v1\/vendas/, 'vendas:ler'],
+  ['OPERADOR', null, /^\/api\/v1\/vendas/, 'vendas:editar'],
   ['CLIENTE', ['POST'], /^\/api\/v1\/minha-empresa\/contratos\/[^/]+\/acoes\//, 'contratos:aceitar'],
   ['CLIENTE', LER, /^\/api\/v1\/minha-empresa/, 'minha-empresa:ler'],
   ['CLIENTE', null, /^\/api\/v1\/minha-empresa/, 'minha-empresa:editar'],
@@ -196,7 +201,7 @@ const REGRAS = [
 function permissaoExigida(ator, metodo, p) {
   for (const [tipo, metodos, rota, permissao, casa] of REGRAS) {
     if (tipo !== ator.tenantType || (metodos && !metodos.includes(metodo)) || !rota.test(p)) continue;
-    if (casa && !casa(metodo, p)) continue;
+    if (casa && !casa(metodo, p, ator)) continue;
     return permissao;
   }
   return null;
@@ -214,6 +219,7 @@ async function api(req, res, ator) {
   if ((m = p.match(/^\/api\/v1\/consultas\/cep\/(\d{8})$/))) return json(res, consultaCep(m[1]));
   if ((m = p.match(/^\/api\/v1\/consultas\/cnpj\/(\d{14})$/))) return json(res, consultaCnpj(m[1]));
   if (rotasDeContratos({ req, res, corpo, ator, url, json, problema, registrar, empresas, contatos })) return;
+  if (ator.tenantType === 'OPERADOR' && rotasDeVendas({ req, res, corpo, ator, url, json, problema, empresas })) return;
   if (rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problema })) return;
 
   if (ator.tenantType === 'CLIENTE') {

@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -175,6 +176,19 @@ class UsuariosDoTimeIT {
         mvc.perform(get(API).header("Authorization", "Bearer " + token(admin(), "OPERADOR", List.of("PERFORMA_ADMIN"), "http://outro.test")))
                 .andExpect(status().isUnauthorized());
         mvc.perform(comoAdmin(get(API + "/papeis"))).andExpect(jsonPath("$[0].codigo").value("PERFORMA_ADMIN"));
+    }
+
+    @Test
+    void qualquerPessoaDoTimeLeOsNomesDoTime() throws Exception {
+        mvc.perform(get(API + "/time").header("Authorization", "Bearer " + token(admin(), "OPERADOR", List.of("PERFORMA_COMERCIAL"), "http://auth.test")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", Matchers.hasItem(admin().toString())))
+                .andExpect(jsonPath("$[0].email").doesNotExist());
+        mvc.perform(get(API + "/time").header("Authorization", "Bearer " + token(UUID.randomUUID(), "CLIENTE", List.of("CLIENTE_ADMIN"), "http://auth.test")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(API).header("Authorization", "Bearer " + token(admin(), "OPERADOR", List.of("PERFORMA_COMERCIAL"), "http://auth.test"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
     }
 
     private MockHttpServletRequestBuilder comoAdmin(MockHttpServletRequestBuilder req) {
