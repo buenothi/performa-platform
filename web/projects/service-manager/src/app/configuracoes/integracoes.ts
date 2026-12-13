@@ -148,7 +148,7 @@ export class CartaoIntegracao {
   }
 }
 
-/** Configurações > Integrações: credenciais de Asaas, Clicksign, WhatsApp oficial e Evolution. */
+/** Configurações > Integrações: credenciais de Asaas, Clicksign, WhatsApp oficial, Evolution, Slack e Teams. */
 @Component({
   selector: 'app-integracoes',
   imports: [CartaoIntegracao],

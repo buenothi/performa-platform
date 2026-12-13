@@ -55,7 +55,8 @@ export class ModuloConfiguracoes {
     { rotulo: 'Usuários', descricao: 'Time Performa e convites', rota: '/configuracoes/usuarios' },
     { rotulo: 'Acesso', descricao: 'Validade do convite e domínios', rota: '/configuracoes/acesso' },
     { rotulo: 'Serviços e preços', descricao: 'Catálogo usado nos contratos', rota: '/configuracoes/servicos' },
-    { rotulo: 'Integrações', descricao: 'Asaas, Clicksign e WhatsApp', rota: '/configuracoes/integracoes' },
+    { rotulo: 'Integrações', descricao: 'Asaas, Clicksign, WhatsApp, Slack e Teams', rota: '/configuracoes/integracoes' },
+    { rotulo: 'Alertas', descricao: 'Avisos do time por WhatsApp, Slack e Teams', rota: '/configuracoes/alertas' },
     { rotulo: 'Dados da Performa', descricao: 'Quem aparece como contratada', rota: '/configuracoes/dados-da-performa' },
   ];
 

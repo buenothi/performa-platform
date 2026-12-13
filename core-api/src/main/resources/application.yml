@@ -51,6 +51,9 @@ performa:
     razao-social: ${PERFORMA_RAZAO_SOCIAL:Performa Cloud}
     documento: ${PERFORMA_CNPJ:}
     endereco: ${PERFORMA_ENDERECO:}
+  # Alertas e lembretes (Configurações > Alertas). Os links das mensagens apontam para o Service Manager.
+  notificacoes:
+    endereco-service-manager: ${SERVICE_MANAGER_URL:http://localhost:8081}
 
 management:
   endpoints:

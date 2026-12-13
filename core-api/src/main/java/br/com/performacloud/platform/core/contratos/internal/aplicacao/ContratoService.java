@@ -37,6 +37,7 @@ import br.com.performacloud.platform.core.contratos.internal.dominio.ContratoRep
 import br.com.performacloud.platform.core.contratos.internal.dominio.DocumentoDoContrato;
 import br.com.performacloud.platform.core.contratos.internal.dominio.EmpresaNaoEncontradaException;
 import br.com.performacloud.platform.core.contratos.internal.dominio.ModeloRepositorio;
+import br.com.performacloud.platform.core.contratos.internal.dominio.MudancaDeStatus;
 import br.com.performacloud.platform.core.contratos.internal.dominio.PendenciasException;
 import br.com.performacloud.platform.core.contratos.internal.dominio.StatusContrato;
 import br.com.performacloud.platform.core.contratos.internal.dominio.TransicaoInvalidaException;
@@ -387,5 +388,18 @@ public class ContratoService implements Contratos {
             }
         }
         return mapa;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AguardandoAceite> aguardandoAceite() {
+        return contratos.listar(null, StatusContrato.AGUARDANDO_ASSINATURA, 1000).stream()
+                .map(c -> new AguardandoAceite(c.id(), c.empresaId(), c.numero(), c.historico().stream()
+                        .filter(m -> m.para() == StatusContrato.AGUARDANDO_ASSINATURA)
+                        .map(MudancaDeStatus::em)
+                        .max(java.util.Comparator.naturalOrder())
+                        .orElse(c.atualizadoEm())))
+                .sorted(java.util.Comparator.comparing(AguardandoAceite::desde))
+                .toList();
     }
 }

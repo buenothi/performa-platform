@@ -5,4 +5,5 @@
 - [Contrato da API](api/openapi.yaml): OpenAPI 3.1, contract-first. Mude o contrato antes do código.
 - [Contratos e modelos](contratos.md): como o módulo funciona hoje e o que ficou para depois.
 - [Configurações](configuracoes.md): usuários do time, convite por link e dados da Performa.
+- [Alertas e lembretes](notificacoes.md): avisos do time por Slack, Teams e WhatsApp, e como configurar cada canal.
 - [API de usuários do time](api/usuarios-auth-server.yaml): servida pelo Auth Server, via BFF.

@@ -39,6 +39,10 @@ tags:
     description: Contratos gerados a partir de um modelo, do rascunho à ativação.
   - name: Catálogo
     description: Serviços que a Performa oferece, com preços (time Performa).
+  - name: Notificações
+    description: |
+      Alertas do time (Slack, Teams, WhatsApp oficial e Evolution), lembretes agendados e o histórico dos
+      envios. As credenciais de cada canal ficam em Configurações > Integrações.
   - name: Configurações
     description: |
       Ajustes centralizados do Service Manager (só PERFORMA_ADMIN). Os usuários do time ficam no
@@ -1146,7 +1150,7 @@ paths:
     get:
       tags: [Configurações]
       operationId: listarIntegracoes
-      summary: Asaas, Clicksign, WhatsApp oficial e Evolution
+      summary: Asaas, Clicksign, WhatsApp oficial, Evolution, Slack e Teams
       description: |
         Exige `configuracoes:ler`. Segredos nunca voltam: cada campo secreto diz só se está preenchido e
         os 4 últimos caracteres. `cofreDisponivel=false` quando falta `PERFORMA_CHAVE_SEGREDOS` no servidor.
@@ -1164,7 +1168,7 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
   /api/v1/configuracoes/integracoes/{tipo}:
     parameters:
-      - { name: tipo, in: path, required: true, schema: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION] } }
+      - { name: tipo, in: path, required: true, schema: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION, SLACK, TEAMS] } }
     put:
       tags: [Configurações]
       operationId: salvarIntegracao
@@ -1204,6 +1208,201 @@ paths:
               schema: { $ref: '#/components/schemas/Problema' }
         '412':
           description: Outra pessoa salvou depois da sua leitura
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/notificacoes/canais:
+    get:
+      tags: [Notificações]
+      operationId: listarCanais
+      summary: Canais de alerta e se a integração de cada um está ligada
+      description: Exige `lembretes:usar` (todo o time).
+      responses:
+        '200':
+          description: Os quatro canais
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CanalDeAlerta' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/notificacoes/alertas:
+    get:
+      tags: [Notificações]
+      operationId: listarAlertas
+      summary: Regras de alerta (Configurações > Alertas)
+      description: Exige `configuracoes:ler`. Traz todos os tipos, configurados ou não.
+      responses:
+        '200':
+          description: Canais e regras
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  canais: { type: array, items: { $ref: '#/components/schemas/CanalDeAlerta' } }
+                  regras: { type: array, items: { $ref: '#/components/schemas/RegraDeAlerta' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/notificacoes/alertas/{tipo}:
+    parameters:
+      - name: tipo
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [CONTRATO_ENVIADO, CONTRATO_ACEITO, AJUSTES_PEDIDOS, CONTRATO_ATIVADO, EMPRESA_SUSPENSA_OU_ENCERRADA,
+                 ACEITE_ATRASADO, EMPRESA_PARADA, RESUMO_DIARIO]
+    put:
+      tags: [Notificações]
+      operationId: salvarAlerta
+      summary: Liga ou desliga um alerta e escolhe os destinos
+      description: |
+        Exige `configuracoes:editar`. Ligado exige pelo menos um destino (no máximo 10). `dias` (1 a 90) só vale
+        para ACEITE_ATRASADO e EMPRESA_PARADA. Número de WhatsApp com DDI e DDD; na Evolution também um grupo (`...@g.us`).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ativa: { type: boolean }
+                dias: { type: [integer, 'null'], minimum: 1, maximum: 90 }
+                destinos: { type: array, items: { $ref: '#/components/schemas/DestinoDeAlerta' } }
+      responses:
+        '200':
+          description: Salva
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegraDeAlerta' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+  /api/v1/notificacoes/teste:
+    post:
+      tags: [Notificações]
+      operationId: testarCanal
+      summary: Manda uma mensagem de teste na hora, sem fila
+      description: Exige `configuracoes:editar`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DestinoDeAlerta' }
+      responses:
+        '204': { description: O canal aceitou a mensagem }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '502':
+          description: O canal recusou ou não respondeu (integração desligada, credencial errada, 4xx/5xx do canal)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/notificacoes/envios:
+    get:
+      tags: [Notificações]
+      operationId: listarEnvios
+      summary: Histórico dos envios (90 dias), do mais novo para o mais antigo
+      description: Exige `configuracoes:ler`. O número de WhatsApp volta mascarado em `destino`.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [PENDENTE, ENVIADO, FALHOU] } }
+        - { name: limite, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: Envios
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/EnvioDeAlerta' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/notificacoes/envios/{id}/reenviar:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Notificações]
+      operationId: reenviarEnvio
+      summary: Põe de volta na fila um envio que falhou
+      description: Exige `configuracoes:editar`.
+      responses:
+        '200':
+          description: De volta à fila
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvioDeAlerta' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409':
+          description: O envio não falhou
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/notificacoes/lembretes:
+    get:
+      tags: [Notificações]
+      operationId: listarLembretes
+      summary: Lembretes, agendados primeiro
+      description: Exige `lembretes:usar`.
+      parameters:
+        - { name: empresaId, in: query, schema: { type: string, format: uuid } }
+        - { name: agendados, in: query, description: Só os ainda agendados, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Lembretes
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Lembrete' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Notificações]
+      operationId: criarLembrete
+      summary: Agenda um lembrete (até um ano à frente)
+      description: Exige `lembretes:usar`. Na hora marcada vira um envio na fila (a fila roda a cada 30 s).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texto, quando, canal]
+              properties:
+                empresaId: { type: [string, 'null'], format: uuid }
+                texto: { type: string, maxLength: 1000 }
+                quando: { type: string, format: date-time }
+                canal: { type: string, enum: [SLACK, TEAMS, WHATSAPP_OFICIAL, EVOLUTION] }
+                para: { type: string, description: Número ou grupo do WhatsApp }
+      responses:
+        '201':
+          description: Agendado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lembrete' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/notificacoes/lembretes/{id}/cancelar:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Notificações]
+      operationId: cancelarLembrete
+      summary: Cancela um lembrete ainda agendado
+      description: Exige `lembretes:usar`.
+      responses:
+        '200':
+          description: Cancelado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lembrete' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409':
+          description: Já enviado ou cancelado
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problema' }
@@ -1281,6 +1480,61 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemaComPendencias' }
   schemas:
+    CanalDeAlerta:
+      type: object
+      properties:
+        canal: { type: string, enum: [SLACK, TEAMS, WHATSAPP_OFICIAL, EVOLUTION] }
+        nome: { type: string }
+        exigeDestinatario: { type: boolean, description: WhatsApp precisa do número; Slack e Teams vão para o canal do webhook }
+        integracaoAtiva: { type: boolean }
+    DestinoDeAlerta:
+      type: object
+      required: [canal]
+      properties:
+        canal: { type: string, enum: [SLACK, TEAMS, WHATSAPP_OFICIAL, EVOLUTION] }
+        para: { type: string, description: 'Só dígitos com DDI e DDD (ex.: 5511987654321) ou grupo da Evolution; vazio no Slack e no Teams' }
+        descricao: { type: string, readOnly: true, description: Canal e número com o meio escondido }
+    RegraDeAlerta:
+      type: object
+      properties:
+        tipo: { type: string }
+        nome: { type: string }
+        descricao: { type: string }
+        diario: { type: boolean, description: Sai na verificação das 8h (America/Sao_Paulo) }
+        usaDias: { type: boolean }
+        ativa: { type: boolean }
+        dias: { type: [integer, 'null'] }
+        destinos: { type: array, items: { $ref: '#/components/schemas/DestinoDeAlerta' } }
+        atualizadoEm: { type: [string, 'null'], format: date-time }
+        versao: { type: integer }
+    EnvioDeAlerta:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        origem: { type: string, description: Tipo de alerta, LEMBRETE ou TESTE }
+        canal: { type: string, enum: [SLACK, TEAMS, WHATSAPP_OFICIAL, EVOLUTION] }
+        destino: { type: string }
+        titulo: { type: string }
+        texto: { type: string }
+        link: { type: [string, 'null'] }
+        status: { type: string, enum: [PENDENTE, ENVIADO, FALHOU] }
+        tentativas: { type: integer }
+        proximaTentativa: { type: [string, 'null'], format: date-time }
+        ultimoErro: { type: [string, 'null'] }
+        criadoEm: { type: string, format: date-time }
+        enviadoEm: { type: [string, 'null'], format: date-time }
+    Lembrete:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        empresaId: { type: [string, 'null'], format: uuid }
+        texto: { type: string }
+        quando: { type: string, format: date-time }
+        destino: { $ref: '#/components/schemas/DestinoDeAlerta' }
+        status: { type: string, enum: [AGENDADO, DISPARADO, CANCELADO] }
+        criadoPorNome: { type: [string, 'null'] }
+        criadoEm: { type: string, format: date-time }
+        disparadoEm: { type: [string, 'null'], format: date-time }
     DadosServico:
       type: object
       required: [codigo, nome, cobranca, valorMensal]

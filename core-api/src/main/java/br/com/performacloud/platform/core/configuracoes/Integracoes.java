@@ -10,7 +10,8 @@ public interface Integracoes {
      * Credenciais de uma integração ativa, com os segredos já decifrados. Vazio se não está configurada ou está
      * desligada.
      *
-     * @param tipo {@code ASAAS}, {@code CLICKSIGN}, {@code WHATSAPP_OFICIAL} ou {@code EVOLUTION}
+     * @param tipo {@code ASAAS}, {@code CLICKSIGN}, {@code WHATSAPP_OFICIAL}, {@code EVOLUTION}, {@code SLACK} ou
+     *             {@code TEAMS}
      */
     Optional<Credenciais> ativa(String tipo);
 

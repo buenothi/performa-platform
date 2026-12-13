@@ -19,12 +19,23 @@ public enum TipoIntegracao {
             Campo.parametro("waba_id", "ID da conta do WhatsApp Business", true, null),
             Campo.segredo("access_token", "Token de acesso permanente", true, "Token de um usuário do sistema da Meta"),
             Campo.segredo("app_secret", "Chave secreta do app", false, "Valida a assinatura dos webhooks"),
-            Campo.segredo("verify_token", "Token de verificação do webhook", false, null))),
+            Campo.segredo("verify_token", "Token de verificação do webhook", false, null),
+            Campo.parametro("modelo_alerta", "Modelo de mensagem dos alertas", false,
+                    "Nome de um modelo da categoria Utilidade aprovado na Meta, com duas variáveis: {{1}} título e {{2}} texto"),
+            Campo.parametro("idioma_modelo", "Idioma do modelo", false, "Padrão: pt_BR"))),
 
     EVOLUTION("Evolution API", "WhatsApp não oficial, para estruturas enxutas", List.of("PRODUCAO"), List.of(
             Campo.parametro("url_base", "Endereço da Evolution API", true, "Ex.: https://evolution.seudominio.com.br"),
             Campo.parametro("instancia_padrao", "Instância padrão", false, null),
-            Campo.segredo("api_key", "API key global", true, "AUTHENTICATION_API_KEY do servidor da Evolution")));
+            Campo.segredo("api_key", "API key global", true, "AUTHENTICATION_API_KEY do servidor da Evolution"))),
+
+    SLACK("Slack", "Alertas e lembretes do time num canal do Slack", List.of("PRODUCAO"), List.of(
+            Campo.segredo("webhook_url", "URL do webhook de entrada", true,
+                    "No Slack: crie um app, ative Incoming Webhooks e adicione um webhook ao canal (https://hooks.slack.com/...)"))),
+
+    TEAMS("Microsoft Teams", "Alertas e lembretes do time num canal do Teams (precisa do Microsoft 365)", List.of("PRODUCAO"), List.of(
+            Campo.segredo("webhook_url", "URL do webhook do fluxo", true,
+                    "No Teams: Workflows > \"Enviar alertas de webhook para um canal\" e copie a URL gerada")));
 
     private final String nome;
     private final String descricao;

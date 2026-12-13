@@ -17,12 +17,13 @@ import br.com.performacloud.platform.core.clientes.Empresas;
 import br.com.performacloud.platform.core.clientes.SituacaoDaEmpresa;
 import br.com.performacloud.platform.core.contatos.Contatos;
 import br.com.performacloud.platform.core.contratos.Contratos;
+import br.com.performacloud.platform.core.painel.PainelDoTime;
 import br.com.performacloud.platform.core.painel.internal.dominio.SituacaoNoCiclo;
 
 /** Monta o painel do time a partir das APIs públicas de Clientes, Contatos e Contratos. */
 @Service
 @Transactional(readOnly = true)
-public class PainelService {
+public class PainelService implements PainelDoTime {
 
     /** Teto de empresas lidas para o painel; acima disso o painel precisa de uma consulta própria. */
     static final int LIMITE = 1000;
@@ -61,6 +62,17 @@ public class PainelService {
         Map<SituacaoNoCiclo.ComQuem, Long> porResponsavel = new EnumMap<>(SituacaoNoCiclo.ComQuem.class);
         noCiclo.forEach(p -> porResponsavel.merge(p.situacao().comQuem(), 1L, Long::sum));
         return new Painel(agora, porEstagio, porResponsavel, noCiclo);
+    }
+
+    @Override
+    public List<EmpresaNoCiclo> empresasNoCiclo() {
+        return montar().empresas().stream()
+                .map(p -> new EmpresaNoCiclo(p.empresa().id(),
+                        p.empresa().nomeFantasia() == null || p.empresa().nomeFantasia().isBlank()
+                                ? p.empresa().razaoSocial() : p.empresa().nomeFantasia(),
+                        p.empresa().estagio(), p.situacao().comQuem().name(), p.situacao().proximoPasso().name(),
+                        p.situacao().diasParada(), p.empresa().atualizadoEm()))
+                .toList();
     }
 
     public record Painel(Instant geradoEm, Map<String, Long> porEstagio,
