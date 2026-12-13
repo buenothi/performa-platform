@@ -1511,7 +1511,7 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
-        origem: { type: string, description: Tipo de alerta, LEMBRETE ou TESTE }
+        origem: { type: string, description: 'Tipo de alerta, LEMBRETE ou TESTE' }
         canal: { type: string, enum: [SLACK, TEAMS, WHATSAPP_OFICIAL, EVOLUTION] }
         destino: { type: string }
         titulo: { type: string }
