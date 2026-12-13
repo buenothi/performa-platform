@@ -20,6 +20,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.performacloud.platform.core.arquivos.Arquivos;
 import br.com.performacloud.platform.core.clientes.Empresas;
 import br.com.performacloud.platform.core.clientes.FichaDaEmpresa;
 import br.com.performacloud.platform.core.configuracoes.ConfiguracoesDaPerforma;
@@ -66,14 +67,14 @@ public class ContratoService implements Contratos {
     private final Contatos contatos;
     private final MotorDeModelos motor;
     private final GeradorDePdf pdf;
-    private final ArquivoDeDocumentos arquivos;
+    private final Arquivos arquivos;
     private final ProvedorAssinatura assinatura;
     private final ConfiguracoesDaPerforma configuracoes;
     private final ApplicationEventPublisher eventos;
     private final Clock clock;
 
     ContratoService(ContratoRepositorio contratos, ModeloRepositorio modelos, Empresas empresas, Contatos contatos,
-                    MotorDeModelos motor, GeradorDePdf pdf, ArquivoDeDocumentos arquivos,
+                    MotorDeModelos motor, GeradorDePdf pdf, Arquivos arquivos,
                     ProvedorAssinatura assinatura, ConfiguracoesDaPerforma configuracoes, ApplicationEventPublisher eventos,
                     Clock clock) {
         this.contratos = contratos;
@@ -167,7 +168,7 @@ public class ContratoService implements Contratos {
         byte[] conteudo = pdf.gerar(motor.renderizar(c.numero(), m.versao().corpo(), m.variaveis()));
         UUID documentoId = UUID.randomUUID();
         String chave = "contratos/" + empresaId + "/" + contratoId + "/" + documentoId + ".pdf";
-        arquivos.guardar(empresaId, chave, "application/pdf", conteudo);
+        arquivos.guardar(empresaId, chave, caminhoLegivel(c, documentoId), "application/pdf", conteudo);
         String hash = sha256(conteudo);
         assinatura.enviar(contratoId, chave, hash);
         StatusContrato antes = c.status();
@@ -228,6 +229,13 @@ public class ContratoService implements Contratos {
         Contrato salvo = contratos.salvar(c);
         publicarStatus(salvo, antes, agora);
         return salvo;
+    }
+
+    /** Pasta por empresa no Drive/Dropbox: Contratos/Empresa X/CT-2026-0001 - 1a2b3c4d.pdf */
+    private String caminhoLegivel(Contrato c, UUID documentoId) {
+        String empresa = empresas.razoesSociais(Set.of(c.empresaId())).getOrDefault(c.empresaId(), c.empresaId().toString());
+        return "Contratos/" + empresa.replace('/', '-') + "/" + c.numero() + " - " + documentoId.toString().substring(0, 8)
+                + ".pdf";
     }
 
     @Transactional(readOnly = true)

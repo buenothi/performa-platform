@@ -108,6 +108,11 @@ export const routes: Routes = [
         loadComponent: () => import('./configuracoes/integracoes').then((m) => m.Integracoes),
       },
       {
+        path: 'armazenamento',
+        title: 'Armazenamento · Configurações · Performa Service Manager',
+        loadComponent: () => import('./configuracoes/armazenamento').then((m) => m.ArmazenamentoDeArquivos),
+      },
+      {
         path: 'dados-da-performa',
         title: 'Dados da Performa · Configurações · Performa Service Manager',
         loadComponent: () => import('./configuracoes/dados-da-performa').then((m) => m.DadosDaPerforma),
