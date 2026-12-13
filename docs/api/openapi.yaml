@@ -1221,7 +1221,7 @@ paths:
         - { name: estagio, in: query, schema: { $ref: '#/components/schemas/EstagioDoLead' } }
         - { name: canal, in: query, schema: { $ref: '#/components/schemas/Canal' } }
         - { name: responsavel, in: query, description: 'Id da pessoa do time, ou `eu` para o usuário logado', schema: { type: string } }
-        - { name: busca, in: query, description: Procura no nome, empresa, e-mail e campanha, schema: { type: string, maxLength: 100 } }
+        - { name: busca, in: query, description: 'Procura no nome, empresa, e-mail e campanha', schema: { type: string, maxLength: 100 } }
       responses:
         '200':
           description: Até 500 leads, os alterados mais recentemente primeiro
@@ -1400,6 +1400,7 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/TarefaDeVenda' } }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
     post:
       tags: [Vendas]
       operationId: criarTarefaDeVenda
@@ -1430,6 +1431,8 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/TarefaDeVenda' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
   /api/v1/vendas/tarefas/{tarefaId}:
     parameters:
       - $ref: '#/components/parameters/TarefaId'
@@ -1491,6 +1494,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TarefaDeVenda' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
 components:
   securitySchemes:
     bearer:
@@ -1593,7 +1597,7 @@ components:
       properties:
         nome: { type: string, maxLength: 200, description: Nome da pessoa }
         empresa: { type: [string, 'null'], maxLength: 200 }
-        documento: { type: [string, 'null'], description: CNPJ ou CPF (14 ou 11 dígitos), opcional }
+        documento: { type: [string, 'null'], description: 'CNPJ ou CPF (14 ou 11 dígitos), opcional' }
         cargo: { type: [string, 'null'], maxLength: 100 }
         email: { type: [string, 'null'], format: email }
         telefone: { type: [string, 'null'], description: DDD e número }
@@ -1624,7 +1628,7 @@ components:
         motivoPerda: { type: [string, 'null'] }
         responsavel: { oneOf: [{ $ref: '#/components/schemas/PessoaDoTime' }, { type: 'null' }] }
         empresaId: { type: [string, 'null'], format: uuid, description: Empresa em que o lead virou cliente }
-        capturado: { type: boolean, description: Chegou pela captura automática (anúncio, formulário) }
+        capturado: { type: boolean, description: 'Chegou pela captura automática (anúncio, formulário)' }
         criadoEm: { type: string, format: date-time }
         atualizadoEm: { type: string, format: date-time }
         versao: { type: integer }
