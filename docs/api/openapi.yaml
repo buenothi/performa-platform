@@ -1405,7 +1405,7 @@ components:
         fim: { type: string, format: date-time, description: Exclusivo. Dia inteiro vai de meia-noite a meia-noite no fuso da Performa }
         diaInteiro: { type: boolean }
         local: { type: [string, 'null'] }
-        linkDaReuniao: { type: [string, 'null'], description: Meet, Teams ou outro }
+        linkDaReuniao: { type: [string, 'null'], description: 'Meet, Teams ou outro' }
         link: { type: [string, 'null'], description: O evento no Google Agenda ou no Outlook }
     DadosServico:
       type: object
