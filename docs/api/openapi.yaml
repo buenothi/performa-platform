@@ -1407,7 +1407,7 @@ components:
         usuarioId: { type: string }
         numero: { type: string }
         usuarioSip: { type: string }
-        nomeExibicao: { type: string, nullable: true }
+        nomeExibicao: { type: [string, 'null'] }
         ativo: { type: boolean }
         temSenha: { type: boolean }
         atualizadoEm: { type: string, format: date-time }
@@ -1417,7 +1417,7 @@ components:
       properties:
         servidorWss: { type: string, example: 'wss://pabx.exemplo.com.br:8089/ws' }
         dominioSip: { type: string }
-        prefixoExterno: { type: string, nullable: true, description: Dígitos antes de um número de fora (ex. 0) }
+        prefixoExterno: { type: [string, 'null'], description: Dígitos antes de um número de fora (ex. 0) }
         servidoresIce:
           type: array
           description: No formato RTCIceServer do navegador
@@ -1425,11 +1425,11 @@ components:
             type: object
             properties:
               urls: { type: string }
-              username: { type: string, nullable: true }
-              credential: { type: string, nullable: true }
+              username: { type: [string, 'null'] }
+              credential: { type: [string, 'null'] }
         ramal: { type: string }
         usuarioSip: { type: string }
-        nomeExibicao: { type: string, nullable: true }
+        nomeExibicao: { type: [string, 'null'] }
         senha: { type: string, format: password }
     Integracao:
       type: object
