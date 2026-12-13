@@ -24,7 +24,22 @@ public enum TipoIntegracao {
     EVOLUTION("Evolution API", "WhatsApp não oficial, para estruturas enxutas", List.of("PRODUCAO"), List.of(
             Campo.parametro("url_base", "Endereço da Evolution API", true, "Ex.: https://evolution.seudominio.com.br"),
             Campo.parametro("instancia_padrao", "Instância padrão", false, null),
-            Campo.segredo("api_key", "API key global", true, "AUTHENTICATION_API_KEY do servidor da Evolution")));
+            Campo.segredo("api_key", "API key global", true, "AUTHENTICATION_API_KEY do servidor da Evolution"))),
+
+    /** App OAuth da Performa no Google Cloud: cada pessoa do time conecta a própria agenda em Agenda. */
+    GOOGLE_AGENDA("Google Agenda", "Cada pessoa do time conecta a própria agenda do Google (OAuth)", List.of("PRODUCAO"), List.of(
+            Campo.parametro("client_id", "ID do cliente OAuth", true,
+                    "Google Cloud > APIs e serviços > Credenciais. Endereço de retorno: <Service Manager>/api/v1/agenda/retorno/google"),
+            Campo.segredo("client_secret", "Chave secreta do cliente", true, null))),
+
+    /** App no Microsoft Entra (registro de aplicativo) que aceita contas pessoais e corporativas. */
+    MICROSOFT_AGENDA("Outlook (Microsoft)", "Cada pessoa do time conecta a agenda do Outlook.com ou do Microsoft 365 (OAuth)",
+            List.of("PRODUCAO"), List.of(
+            Campo.parametro("client_id", "ID do aplicativo (cliente)", true,
+                    "Entra > Registros de aplicativo. Endereço de retorno: <Service Manager>/api/v1/agenda/retorno/microsoft"),
+            Campo.segredo("client_secret", "Segredo do cliente", true, "Em Certificados e segredos. Anote quando vence"),
+            Campo.parametro("tenant", "Locatário", false,
+                    "Vazio = common (contas pessoais e de qualquer empresa). Use o ID do locatário para aceitar só o seu M365")));
 
     private final String nome;
     private final String descricao;

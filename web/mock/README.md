@@ -60,3 +60,9 @@ Isto é só para desenvolvimento de tela: não vai para o build nem para as imag
 O `dev:*` usa o Sass em JavaScript (`NG_BUILD_SASS_EMBEDDED=0`), porque o binário do `sass-embedded` só roda
 a partir do macOS 14. Para `npm run build` ou `start:*` num macOS mais antigo, use a mesma variável:
 `NG_BUILD_SASS_EMBEDDED=0 npm run build`.
+
+## Agenda
+
+O Google Agenda vem ligado em Configurações > Integrações e o Outlook, desligado (ligue para testar). **Conectar**
+não sai do `ng serve`: a API simulada faz o papel do Google/Microsoft, volta para `/agenda?conexao=ok` e devolve
+compromissos de exemplo em toda semana. As conexões ficam em memória, por pessoa.

@@ -18,6 +18,7 @@ editado: se a decisão mudar, escreva um novo ADR que o substitui e marque o ant
 | [0010](0010-provisionamento-consumidor-de-contrato.md) | Provisionamento como módulo consumidor de ContratoAtivado | aceito |
 | [0011](0011-login-federado-broker.md) | Login federado com o Auth Server como broker | aceito |
 | [0012](0012-hexagonal-dentro-dos-modulos.md) | Arquitetura hexagonal dentro de cada módulo da Core API | aceito |
+| [0013](0013-agenda-oauth-por-pessoa.md) | Agenda conectada por pessoa, com OAuth na Core API e provedor atrás de uma porta | proposto |
 
 ## Modelo
 

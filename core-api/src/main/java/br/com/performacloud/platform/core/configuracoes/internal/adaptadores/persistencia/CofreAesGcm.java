@@ -13,6 +13,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import br.com.performacloud.platform.core.configuracoes.Segredos;
 import br.com.performacloud.platform.core.configuracoes.internal.dominio.Cofre;
 
 /**
@@ -21,7 +22,7 @@ import br.com.performacloud.platform.core.configuracoes.internal.dominio.Cofre;
  * Perder a chave = perder os segredos: guarde-a junto com o backup do banco, mas fora dele.
  */
 @Component
-class CofreAesGcm implements Cofre {
+class CofreAesGcm implements Cofre, Segredos {
 
     private static final String PREFIXO = "v1:";
     private static final SecureRandom ALEATORIO = new SecureRandom();
