@@ -5,9 +5,10 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { contratosEmAndamento, rotasDeContratos } from './contratos-simulados.mjs';
 import { rotasDeConfiguracoes } from './configuracoes-simuladas.mjs';
+import { atorDaRequisicao, rotasDeSessao } from './sessoes-simuladas.mjs';
 
 const PORTA_TIME = 3901; // Service Manager (usuário do time Performa)
-const PORTA_CLIENTE = 3902; // Smart Cloud (usuário administrador do cliente)
+const PORTA_CLIENTE = 3902; // Smart Cloud (usuário de cliente)
 const ATRASO_MS = Number(process.env.MOCK_ATRASO_MS ?? 250); // para ver os esqueletos de carregamento
 
 const agora = () => new Date().toISOString();
@@ -53,9 +54,9 @@ const contato = (empresaId, nome, cargo, papeis, o = {}) => {
 
 const contatos = [
   contato('e1', 'Carla Moraes', 'Sócia administradora', ['FOCAL', 'DECISOR'], { usuario: true }),
-  contato('e1', 'Roberto Lima', 'Gerente financeiro', ['FINANCEIRO'], { whatsapp: null }),
-  contato('e1', 'Ana Paula Ribeiro de Albuquerque Nogueira', 'Analista de TI', ['TECNICO'], { telefone: null }),
-  contato('e2', 'Dra. Juliana Costa', 'Diretora clínica', ['FOCAL', 'SIGNATARIO', 'DECISOR'], { cpf: '52998224725' }),
+  contato('e1', 'Roberto Lima', 'Gerente financeiro', ['FINANCEIRO'], { whatsapp: null, usuario: true }),
+  contato('e1', 'Ana Paula Ribeiro de Albuquerque Nogueira', 'Analista de TI', ['TECNICO'], { telefone: null, email: 'ana@exemplo.com.br', usuario: true }),
+  contato('e2', 'Dra. Juliana Costa', 'Diretora clínica', ['FOCAL', 'SIGNATARIO', 'DECISOR'], { cpf: '52998224725', usuario: true }),
   contato('e3', 'Marcos Andrade', 'Sócio', ['FOCAL', 'SIGNATARIO'], { cpf: '11144477735' }),
   contato('e3', 'Patrícia Alves', 'Financeiro', ['FINANCEIRO']),
   contato('e4', 'Fernando Beta', 'Sócio-diretor', ['FOCAL', 'SIGNATARIO', 'DECISOR', 'FINANCEIRO']),
@@ -70,15 +71,6 @@ const historico = {
     { acao: 'ESTAGIO_ALTERADO', recurso: 'empresa', recursoId: 'e1', atorId: 'u-time', atorTipo: 'OPERADOR', detalhes: { de: 'LEAD', para: 'DIAGNOSTICO' }, em: diasAtras(20) },
     { acao: 'EMPRESA_ATUALIZADA', recurso: 'empresa', recursoId: 'e1', atorId: 'u-cliente', atorTipo: 'CLIENTE', detalhes: { campos: ['nomeFantasia'] }, em: diasAtras(2) },
   ],
-};
-
-const usuarios = {
-  time: { usuarioId: 'u-time', nome: 'Thiago Bueno', email: 'thiago@performacloud.com.br', tenantId: 't-performa', tenantType: 'OPERADOR', papeis: ['PERFORMA_ADMIN'],
-    permissoes: ['clientes:ler', 'clientes:criar', 'clientes:editar', 'contatos:ler', 'contatos:editar', 'auditoria:ler',
-      'contratos:ler', 'contratos:editar', 'contratos:ativar', 'modelos:ler', 'modelos:editar',
-      'configuracoes:ler', 'configuracoes:editar', 'usuarios:gerenciar', 'catalogo:ler', 'catalogo:editar'] },
-  cliente: { usuarioId: 'u-cliente', nome: 'Carla Moraes', email: 'carla@exemplo.com.br', tenantId: 't-e1', tenantType: 'CLIENTE', papeis: ['CLIENTE_ADMIN'],
-    permissoes: ['minha-empresa:ler', 'minha-empresa:editar', 'contratos:ler', 'contratos:aceitar'] },
 };
 
 // Consultas de CNPJ e CEP: qualquer número válido devolve um cadastro de exemplo.
@@ -174,24 +166,62 @@ function painel() {
   return { geradoEm: agora(), porEstagio, porResponsavel, empresas: linhas };
 }
 
+/**
+ * Permissão que cada rota exige, como os @PreAuthorize da Core API (e o PERFORMA_ADMIN do Auth Server para
+ * /usuarios). A primeira regra que casar vale; rota sem regra só exige estar logado.
+ */
+const LER = ['GET'];
+const REGRAS = [
+  ['OPERADOR', LER, /^\/api\/v1\/painel$/, 'clientes:ler'],
+  ['OPERADOR', LER, /^\/api\/v1\/empresas\/[^/]+\/contatos/, 'contatos:ler'],
+  ['OPERADOR', null, /^\/api\/v1\/empresas\/[^/]+\/contatos/, 'contatos:editar'],
+  ['OPERADOR', null, /^\/api\/v1\/empresas\/[^/]+\/contratos\/[^/]+\/acoes\/ativar$/, 'contratos:ativar'],
+  ['OPERADOR', LER, /^\/api\/v1\/(empresas\/[^/]+\/)?contratos/, 'contratos:ler'],
+  ['OPERADOR', null, /^\/api\/v1\/(empresas\/[^/]+\/)?contratos/, 'contratos:editar'],
+  ['OPERADOR', LER, /^\/api\/v1\/empresas/, 'clientes:ler'],
+  ['OPERADOR', ['POST'], /^\/api\/v1\/empresas$/, 'clientes:criar'],
+  ['OPERADOR', null, /^\/api\/v1\/empresas/, 'clientes:editar'],
+  ['OPERADOR', ['GET', 'POST'], /^\/api\/v1\/modelos(\/variaveis|\/pre-visualizacao|\/[^/]+)?$/, 'modelos:ler', (m, p) => m === 'GET' || p.endsWith('/pre-visualizacao')],
+  ['OPERADOR', null, /^\/api\/v1\/modelos/, 'modelos:editar'],
+  ['OPERADOR', LER, /^\/api\/v1\/catalogo/, 'catalogo:ler'],
+  ['OPERADOR', null, /^\/api\/v1\/catalogo/, 'catalogo:editar'],
+  ['OPERADOR', LER, /^\/api\/v1\/configuracoes/, 'configuracoes:ler'],
+  ['OPERADOR', null, /^\/api\/v1\/configuracoes/, 'configuracoes:editar'],
+  ['OPERADOR', null, /^\/api\/v1\/usuarios/, 'usuarios:gerenciar'],
+  ['CLIENTE', ['POST'], /^\/api\/v1\/minha-empresa\/contratos\/[^/]+\/acoes\//, 'contratos:aceitar'],
+  ['CLIENTE', LER, /^\/api\/v1\/minha-empresa/, 'minha-empresa:ler'],
+  ['CLIENTE', null, /^\/api\/v1\/minha-empresa/, 'minha-empresa:editar'],
+];
+
+function permissaoExigida(ator, metodo, p) {
+  for (const [tipo, metodos, rota, permissao, casa] of REGRAS) {
+    if (tipo !== ator.tenantType || (metodos && !metodos.includes(metodo)) || !rota.test(p)) continue;
+    if (casa && !casa(metodo, p)) continue;
+    return permissao;
+  }
+  return null;
+}
+
 async function api(req, res, ator) {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   const corpo = ['POST', 'PUT'].includes(req.method) ? await lerCorpo(req) : null;
   let m;
 
-  if (p === '/logout') return json(res, undefined, 200, { location: '/' });
   if (p === '/api/v1/me') return json(res, ator);
+  const exigida = permissaoExigida(ator, req.method, p);
+  if (exigida && !ator.permissoes.includes(exigida)) return problema(res, 403, `Sem permissão (${exigida}).`);
   if ((m = p.match(/^\/api\/v1\/consultas\/cep\/(\d{8})$/))) return json(res, consultaCep(m[1]));
   if ((m = p.match(/^\/api\/v1\/consultas\/cnpj\/(\d{14})$/))) return json(res, consultaCnpj(m[1]));
   if (rotasDeContratos({ req, res, corpo, ator, url, json, problema, registrar, empresas, contatos })) return;
   if (rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problema })) return;
 
   if (ator.tenantType === 'CLIENTE') {
-    const minha = empresas.find((e) => e.id === 'e1');
+    const minha = empresas.find((e) => e.id === ator.tenantId);
+    if (!minha) return problema(res, 404, 'Empresa não encontrada.');
     if (p === '/api/v1/minha-empresa' && req.method === 'GET') return json(res, minha);
     if (p === '/api/v1/minha-empresa' && req.method === 'PUT') return json(res, atualizarEmpresa(minha, corpo, ator));
-    if ((m = p.match(/^\/api\/v1\/minha-empresa\/contatos\/?(.*)$/))) return rotasDeContatos(req, res, 'e1', m[1], corpo, ator);
+    if ((m = p.match(/^\/api\/v1\/minha-empresa\/contatos\/?(.*)$/))) return rotasDeContatos(req, res, minha.id, m[1], corpo, ator);
     return problema(res, 403, 'Não permitido para usuário de cliente.');
   }
 
@@ -233,9 +263,18 @@ async function api(req, res, ator) {
   return problema(res, 404, `Rota não simulada: ${req.method} ${p}`);
 }
 
-function subir(porta, ator, nome) {
+async function atender(req, res, face) {
+  if (await rotasDeSessao(req, res, face, empresas)) return;
+  if (!req.url.startsWith('/api/')) return problema(res, 404, `Rota não simulada: ${req.method} ${req.url}`);
+  const ator = atorDaRequisicao(req, face);
+  // Como o BFF: API sem sessão responde 401, e o SPA leva ao login (/oauth2/authorization/performa).
+  if (!ator) return problema(res, 401, 'Sessão expirada ou inexistente.');
+  return api(req, res, ator);
+}
+
+function subir(porta, face, nome) {
   createServer((req, res) =>
-    setTimeout(() => api(req, res, ator).catch((erro) => problema(res, 500, String(erro))), ATRASO_MS),
+    setTimeout(() => atender(req, res, face).catch((erro) => problema(res, 500, String(erro))), ATRASO_MS),
   )
     .on('error', (erro) => {
       // As duas faces sobem a mesma API; se já está no ar (outro terminal), segue com a que existe.
@@ -245,5 +284,5 @@ function subir(porta, ator, nome) {
     .listen(porta, () => console.log(`API simulada (${nome}) em http://localhost:${porta}`));
 }
 
-subir(PORTA_TIME, usuarios.time, 'Service Manager, usuário do time');
-subir(PORTA_CLIENTE, usuarios.cliente, 'Smart Cloud, administrador do cliente');
+subir(PORTA_TIME, 'time', 'Service Manager, usuários do time');
+subir(PORTA_CLIENTE, 'cliente', 'Smart Cloud, usuários de cliente');

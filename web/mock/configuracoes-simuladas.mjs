@@ -14,8 +14,8 @@ const PAPEIS = [
 ];
 const ordem = (papeis) => PAPEIS.map((p) => p.codigo).filter((c) => papeis.includes(c));
 
-// u-time é o usuário logado no Service Manager simulado.
-const usuarios = [
+// Também são as pessoas que aparecem no login simulado do Service Manager (sessoes-simuladas.mjs).
+export const usuarios = [
   { id: 'u-time', nome: 'Thiago Bueno', email: 'thiago@performacloud.com.br', papeis: ['PERFORMA_ADMIN'], situacao: 'ATIVO',
     ultimoAcessoEm: diasAtras(0), criadoEm: diasAtras(40), conviteExpiraEm: null },
   { id: randomUUID(), nome: 'Mariana Costa', email: 'mariana@performacloud.com.br', papeis: ['PERFORMA_COMERCIAL'], situacao: 'ATIVO',
@@ -109,7 +109,18 @@ function rotasExtras({ req, res, corpo, ator, p, json, problema }) {
   return false;
 }
 
-const convite = () => ({ url: `http://localhost:9000/convite/${randomUUID().replaceAll('-', '')}`, expiraEm: emHoras(regras.validadeConviteHoras) });
+/** Quem já criou a senha (no Auth Server, é ter senha_hash). */
+export const comSenha = new Set(usuarios.filter((u) => u.situacao !== 'CONVITE_PENDENTE').map((u) => u.id));
+
+/** Convites em aberto: token → { usuarioId, expiraEm }. O link abre no próprio ng serve (/convite/...), que manda para a API simulada. */
+export const convites = new Map();
+const convite = (req, u) => {
+  for (const [t, c] of convites) if (c.usuarioId === u.id) convites.delete(t); // link novo invalida o anterior
+  const token = randomUUID().replaceAll('-', '');
+  const expiraEm = emHoras(regras.validadeConviteHoras);
+  convites.set(token, { usuarioId: u.id, expiraEm });
+  return { url: `http://${req.headers.host ?? 'localhost:4200'}/convite/${token}`, expiraEm };
+};
 
 /** Devolve true se tratou a rota. */
 export function rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problema }) {
@@ -140,9 +151,10 @@ export function rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problem
       return problema(res, 400, `O e-mail precisa ser de um domínio liberado em Configurações > Acesso: ${regras.dominiosLiberados.join(', ')}`), true;
     }
     if (usuarios.some((u) => u.email === email)) return problema(res, 409, `Já existe um usuário com o e-mail ${email}`), true;
-    const c = convite();
     const u = { id: randomUUID(), nome: corpo.nome, email, papeis: ordem(corpo.papeis), situacao: 'CONVITE_PENDENTE',
-      ultimoAcessoEm: null, criadoEm: agora(), conviteExpiraEm: c.expiraEm };
+      ultimoAcessoEm: null, criadoEm: agora(), conviteExpiraEm: null };
+    const c = convite(req, u);
+    u.conviteExpiraEm = c.expiraEm;
     usuarios.push(u);
     return json(res, { usuario: u, convite: c }, 201), true;
   }
@@ -161,16 +173,17 @@ export function rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problem
     if (acao === '/acoes/desativar') {
       if (u.id === ator.usuarioId) return problema(res, 400, 'Você não pode desativar o seu próprio usuário'), true;
       Object.assign(u, { situacao: 'DESATIVADO', conviteExpiraEm: null });
+      for (const [t, c] of convites) if (c.usuarioId === u.id) convites.delete(t);
       return json(res, u), true;
     }
     if (acao === '/acoes/reativar') {
-      // Simplificação: no sistema real, quem nunca criou a senha volta como convite pendente.
-      u.situacao = 'ATIVO';
+      // Como no Auth Server: quem nunca entrou (nunca criou a senha) volta como convite pendente.
+      u.situacao = comSenha.has(u.id) ? 'ATIVO' : 'CONVITE_PENDENTE';
       return json(res, u), true;
     }
     if (acao === '/acoes/gerar-convite') {
       if (u.situacao === 'DESATIVADO') return problema(res, 400, 'Reative o usuário antes de gerar um link de acesso'), true;
-      const c = convite();
+      const c = convite(req, u);
       if (u.situacao === 'CONVITE_PENDENTE') u.conviteExpiraEm = c.expiraEm;
       return json(res, { usuario: u, convite: c }), true;
     }

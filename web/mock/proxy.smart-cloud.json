@@ -1,4 +1,8 @@
 {
   "/api": { "target": "http://localhost:3902", "secure": false },
-  "/logout": { "target": "http://localhost:3902", "secure": false }
+  "/logout": { "target": "http://localhost:3902", "secure": false },
+  "/oauth2": { "target": "http://localhost:3902", "secure": false },
+  "/login": { "target": "http://localhost:3902", "secure": false },
+  "/convite": { "target": "http://localhost:3902", "secure": false },
+  "/mock": { "target": "http://localhost:3902", "secure": false }
 }

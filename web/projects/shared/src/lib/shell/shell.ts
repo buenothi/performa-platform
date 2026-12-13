@@ -16,6 +16,7 @@ import { Sessao } from '../sessao';
 const ROTULO_PAPEL: Record<string, string> = {
   ...ROTULO_PAPEL_TIME,
   CLIENTE_ADMIN: 'Administrador da empresa',
+  CLIENTE_FINANCEIRO: 'Financeiro',
   CLIENTE_LEITOR: 'Consulta',
 };
 

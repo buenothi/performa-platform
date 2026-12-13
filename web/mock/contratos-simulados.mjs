@@ -286,7 +286,7 @@ export function rotasDeContratos(ctx) {
 
   if (ator.tenantType === 'CLIENTE') {
     if (!(m = p.match(/^\/api\/v1\/minha-empresa\/contratos\/?([^/]*)(\/.*)?$/))) return false;
-    const meus = contratos.filter((c) => c.empresaId === 'e1' && c.status !== 'RASCUNHO');
+    const meus = contratos.filter((c) => c.empresaId === ator.tenantId && c.status !== 'RASCUNHO');
     if (!m[1]) return json(res, meus.map((c) => resumo(c, ctx))), true;
     const c = meus.find((x) => x.id === m[1]);
     if (!c) return problema(res, 404, 'Contrato não encontrado.'), true;
