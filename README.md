@@ -41,6 +41,10 @@ cp .env.example .env        # troque as senhas
 docker compose up --build
 ```
 
+Depois de mexer no código, refaça só o que mudou: `docker compose up -d --build core-api` (ou `auth-server`,
+`bff-service-manager`, `web-smart-cloud`...). O build guarda as dependências do Maven e do npm entre uma
+execução e outra, então só o primeiro é demorado.
+
 - Service Manager: http://localhost:8081 (entre com `PERFORMA_ADMIN_EMAIL` e `PERFORMA_ADMIN_PASSWORD` do `.env`)
 - Smart Cloud: http://localhost:8082
 - Auth Server: http://localhost:9000
