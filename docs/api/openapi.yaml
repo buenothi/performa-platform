@@ -1388,21 +1388,21 @@ components:
       description: Última migração desde que a Core API subiu (todos nulos/zero se nenhuma).
       properties:
         emAndamento: { type: boolean }
-        destino: { type: string, nullable: true, enum: [BANCO, S3, GOOGLE_DRIVE, DROPBOX] }
+        destino: { type: [string, 'null'], enum: [BANCO, S3, GOOGLE_DRIVE, DROPBOX, null] }
         total: { type: integer }
         movidos: { type: integer }
         falhas: { type: integer }
-        ultimaFalha: { type: string, nullable: true }
-        iniciadaEm: { type: string, format: date-time, nullable: true }
-        terminadaEm: { type: string, format: date-time, nullable: true }
-        iniciadaPor: { type: string, nullable: true }
+        ultimaFalha: { type: [string, 'null'] }
+        iniciadaEm: { type: [string, 'null'], format: date-time }
+        terminadaEm: { type: [string, 'null'], format: date-time }
+        iniciadaPor: { type: [string, 'null'] }
     Armazenamento:
       type: object
       properties:
         destino: { type: string, enum: [BANCO, S3, GOOGLE_DRIVE, DROPBOX] }
         versao: { type: integer, format: int64 }
-        atualizadoEm: { type: string, format: date-time, nullable: true }
-        atualizadoPor: { type: string, nullable: true }
+        atualizadoEm: { type: [string, 'null'], format: date-time }
+        atualizadoPor: { type: [string, 'null'] }
         destinos:
           type: array
           items:
@@ -1410,7 +1410,7 @@ components:
             properties:
               destino: { type: string, enum: [BANCO, S3, GOOGLE_DRIVE, DROPBOX] }
               nome: { type: string }
-              integracao: { type: string, nullable: true, description: Tipo da integração com as credenciais }
+              integracao: { type: [string, 'null'], description: Tipo da integração com as credenciais }
               disponivel: { type: boolean }
               arquivos: { type: integer, format: int64 }
         foraDoDestino: { type: integer, format: int64, description: Arquivos em outro destino }
