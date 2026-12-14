@@ -62,6 +62,15 @@ public final class Integracao {
                     if (nome.startsWith("url") && !v.matches("https?://\\S+")) {
                         throw new IllegalArgumentException(c.rotulo() + " precisa começar com http:// ou https://");
                     }
+                    if (nome.endsWith("_wss") && !v.matches("wss://\\S+")) {
+                        throw new IllegalArgumentException(c.rotulo() + " precisa começar com wss://");
+                    }
+                    if (nome.startsWith("prefixo") && !v.matches("[0-9*#]{1,5}")) {
+                        throw new IllegalArgumentException(c.rotulo() + ": use até 5 dígitos, * ou #");
+                    }
+                    if (nome.equals("servidores_ice")) {
+                        v = servidoresIce(v, c.rotulo());
+                    }
                     novosParametros.put(nome, nome.startsWith("url") ? v.replaceAll("/+$", "") : v);
                 }
             });
@@ -105,6 +114,17 @@ public final class Integracao {
         this.segredos.putAll(novosSegredos);
         this.atualizadoEm = agora;
         this.atualizadoPor = usuario;
+    }
+
+    /** Lista de URLs STUN/TURN separadas por vírgula, espaço ou quebra de linha; devolve normalizada com ", ". */
+    private static String servidoresIce(String valor, String rotulo) {
+        java.util.List<String> itens = java.util.Arrays.stream(valor.split("[,;\\s]+")).filter(x -> !x.isBlank()).toList();
+        for (String item : itens) {
+            if (!item.matches("(stun|stuns|turn|turns):[^\\s]+")) {
+                throw new IllegalArgumentException(rotulo + ": \"" + item + "\" precisa começar com stun:, stuns:, turn: ou turns:");
+            }
+        }
+        return String.join(", ", itens);
     }
 
     public String contexto(String campo) {

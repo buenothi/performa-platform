@@ -57,6 +57,15 @@ performa:
     razao-social: ${PERFORMA_RAZAO_SOCIAL:Performa Cloud}
     documento: ${PERFORMA_CNPJ:}
     endereco: ${PERFORMA_ENDERECO:}
+  # Busca de CNPJ (dados da Receita) e CEP no cadastro: provedores públicos e gratuitos, em ordem de preferência.
+  # Se um não responde, vai para o próximo e deixa esse de lado por "pausa-apos-falha". Para tirar um provedor ou
+  # mudar a ordem, basta a variável (ex.: PERFORMA_CONSULTAS_CNPJ=cnpja,brasilapi).
+  consultas:
+    cnpj: ${PERFORMA_CONSULTAS_CNPJ:brasilapi,cnpja,receitaws}
+    cep: ${PERFORMA_CONSULTAS_CEP:viacep,awesomeapi,brasilapi}
+    pausa-apos-falha: 1m
+    validade-cnpj: 1d
+    validade-cep: 30d
 
 management:
   endpoints:

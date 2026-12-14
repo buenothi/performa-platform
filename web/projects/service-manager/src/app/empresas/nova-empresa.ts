@@ -6,8 +6,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
 import {
+  ConsultasApi,
   DadosCadastrais,
   EmpresasApi,
+  alertaDeSituacao,
+  aplicarDadosDaReceita,
   ErroDeCampo,
   FormularioEmpresa,
   documentoValido,
@@ -78,6 +81,7 @@ import {
 })
 export class NovaEmpresa {
   private readonly api = inject(EmpresasApi);
+  private readonly consultas = inject(ConsultasApi);
   protected readonly router = inject(Router);
 
   protected readonly documento = new FormControl('', {
@@ -120,37 +124,12 @@ export class NovaEmpresa {
   private buscar(): void {
     this.buscando.set(true);
     this.aviso.set(null);
-    this.api.consultarCnpj(this.documento.value).subscribe({
+    this.consultas.cnpj(this.documento.value).subscribe({
       next: (d) => {
         this.buscando.set(false);
-        const e = d.endereco;
-        this.sugestao.set({
-          razaoSocial: d.razaoSocial ?? '',
-          nomeFantasia: d.nomeFantasia,
-          inscricaoEstadual: null,
-          inscricaoMunicipal: null,
-          segmento: null,
-          porte: d.porte,
-          qtdUsuarios: null,
-          origem: null,
-          enderecos: e?.cep
-            ? [
-                {
-                  tipo: 'SEDE',
-                  cep: e.cep,
-                  logradouro: e.logradouro ?? '',
-                  numero: e.numero ?? '',
-                  complemento: e.complemento,
-                  bairro: e.bairro,
-                  municipio: e.municipio ?? '',
-                  codigoIbge: e.codigoIbge,
-                  uf: e.uf ?? '',
-                },
-              ]
-            : [],
-        });
-        const situacao = d.situacaoCadastral && d.situacaoCadastral !== 'ATIVA' ? ` Atenção: situação ${d.situacaoCadastral} na Receita.` : '';
-        this.aviso.set(`Dados preenchidos com o cadastro da Receita. Confira e complete.${situacao}`);
+        this.sugestao.set(aplicarDadosDaReceita(d, null).dados);
+        const fonte = d.fonte ? ` (via ${d.fonte})` : '';
+        this.aviso.set(`Dados preenchidos com o cadastro da Receita${fonte}. Confira e complete. ${alertaDeSituacao(d)}`.trim());
         this.abrirFormulario();
       },
       error: (e) => {

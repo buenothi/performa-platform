@@ -62,6 +62,11 @@ Os módulos que forem falar com esses serviços pegam as credenciais pela API p�
 (ex.: os tokens de agenda de cada pessoa) usa `configuracoes.Segredos`, com a mesma chave. Ainda não há "testar conexão":
 entra junto com o primeiro módulo que usar cada integração.
 
+## Telefonia
+
+Central em nuvem (PABX) e o ramal de cada pessoa do time, para o softphone do Service Manager. Ver
+[telefonia.md](telefonia.md).
+
 ## Dados da Performa
 
 A Performa como contratada nos contratos: razão social, nome fantasia, CNPJ, endereço em uma linha,

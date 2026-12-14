@@ -189,7 +189,8 @@ export class Integracoes {
     this.api.listar().subscribe({
       next: (r) => {
         this.cofreDisponivel.set(r.cofreDisponivel);
-        this.integracoes.set(r.integracoes);
+        // A central de telefonia (PABX) tem seção própria: Configurações > Telefonia.
+        this.integracoes.set(r.integracoes.filter((i) => i.tipo !== 'PABX'));
         this.estado.set('ok');
       },
       error: () => this.estado.set('erro'),
