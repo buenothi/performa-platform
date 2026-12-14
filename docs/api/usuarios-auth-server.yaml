@@ -23,28 +23,6 @@ tags:
   - name: Usuários do time
     description: Pessoas do time Performa que entram no Service Manager.
 paths:
-  /api/v1/usuarios/time:
-    get:
-      tags: [Usuários do time]
-      operationId: pessoasDoTime
-      summary: Lista enxuta do time (id, nome, ativo), para mostrar e escolher o responsável de uma empresa
-      description: Aberto a qualquer usuário do tenant operador, não só ao administrador. Inclui desativados (ativo = false).
-      responses:
-        '401': { $ref: '#/components/responses/NaoAutenticado' }
-        '403': { $ref: '#/components/responses/SemPermissao' }
-        '200':
-          description: Pessoas do time, em ordem de nome
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: object
-                  required: [id, nome, ativo]
-                  properties:
-                    id: { type: string, format: uuid }
-                    nome: { type: string }
-                    ativo: { type: boolean }
   /api/v1/usuarios:
     get:
       tags: [Usuários do time]

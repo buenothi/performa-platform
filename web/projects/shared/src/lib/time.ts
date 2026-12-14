@@ -1,16 +1,18 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-/** Pessoa do time Performa, no formato enxuto que todo o time pode ler (Auth Server, /api/v1/usuarios/time). */
+/**
+ * Pessoa do time Performa, no formato enxuto que todo o time pode ler (Auth Server, GET /api/v1/usuarios/time, que
+ * vem com o módulo Vendas). A lista traz só quem está ativo ou com convite pendente.
+ */
 export interface PessoaDoTime {
   id: string;
   nome: string;
-  ativo: boolean;
 }
 
 /**
  * Nomes das pessoas do time, para mostrar e escolher o responsável de uma empresa. Carrega uma vez por sessão; se a
- * lista não vier (Auth Server fora do ar), as telas mostram "Responsável definido" em vez do nome.
+ * lista não vier (Auth Server fora do ar), as telas mostram "Pessoa fora do time" em vez do nome.
  */
 @Injectable({ providedIn: 'root' })
 export class TimeApi {
@@ -18,20 +20,19 @@ export class TimeApi {
   private readonly pessoasCarregadas = signal<PessoaDoTime[] | null>(null);
   private pedido = false;
 
-  /** Todas as pessoas (inclusive desativadas, para ainda dar nome a quem cuidava de uma empresa). */
-  readonly pessoas = computed(() => {
+  /** Quem pode cuidar de uma empresa. */
+  readonly ativas = computed(() => {
     this.carregar();
     return this.pessoasCarregadas() ?? [];
   });
-
-  /** Só quem pode receber uma empresa nova. */
-  readonly ativas = computed(() => this.pessoas().filter((p) => p.ativo));
+  private readonly pessoas = this.ativas;
 
   private readonly porId = computed(() => new Map(this.pessoas().map((p) => [p.id, p.nome])));
 
   nome(id: string | null | undefined): string | null {
     if (!id) return null;
-    return this.porId().get(id) ?? 'Responsável definido';
+    // Quem saiu do time (desativado) não vem na lista.
+    return this.porId().get(id) ?? 'Pessoa fora do time';
   }
 
   private carregar(): void {

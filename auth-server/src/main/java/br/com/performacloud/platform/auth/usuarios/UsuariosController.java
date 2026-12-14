@@ -58,17 +58,6 @@ class UsuariosController {
         return gestao.listar();
     }
 
-    /**
-     * Pessoas do time, só id, nome e se está ativo: o que o Service Manager precisa para mostrar e escolher o
-     * responsável de uma empresa. Aberto a todo o time (não só ao administrador), ver {@code SecurityConfig}.
-     */
-    @GetMapping("/time")
-    List<PessoaDoTime> time() {
-        return gestao.listar().stream()
-                .map(u -> new PessoaDoTime(u.id(), u.nome(), u.situacao() != GestaoDeUsuarios.Situacao.DESATIVADO))
-                .toList();
-    }
-
     /** Papéis que a tela oferece, com a descrição de cada um. */
     @GetMapping("/papeis")
     List<Papel> papeis() {
@@ -104,9 +93,6 @@ class UsuariosController {
     @PostMapping("/{id}/acoes/gerar-convite")
     UsuarioComConvite gerarConvite(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         return gestao.gerarConvite(id, quem(jwt));
-    }
-
-    record PessoaDoTime(UUID id, String nome, boolean ativo) {
     }
 
     @ExceptionHandler(RegraDeUsuario.class)

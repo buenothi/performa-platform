@@ -1,4 +1,4 @@
--- Fase 1 do painel principal: responsável Performa por empresa e a projeção das mudanças de estágio.
+-- Fase 1 do painel principal (V16: vem depois de V12-V15 dos PRs 24 a 27): responsável Performa por empresa e a projeção das mudanças de estágio.
 
 -- Pessoa do time que cuida da empresa (sub do token, usuário do Auth Server). Opcional: empresa sem responsável
 -- aparece no painel como "sem responsável".

@@ -291,7 +291,7 @@ async function api(req, res, ator) {
   if ((m = p.match(/^\/api\/v1\/consultas\/cnpj\/(\d{14})$/))) return json(res, consultaCnpj(m[1]));
   if (rotasDeContratos({ req, res, corpo, ator, url, json, problema, registrar, empresas, contatos })) return;
   if (p === '/api/v1/usuarios/time' && ator.tenantType === 'OPERADOR') {
-    return json(res, usuariosDoTime.map((u) => ({ id: u.id, nome: u.nome, ativo: u.situacao !== 'DESATIVADO' })));
+    return json(res, usuariosDoTime.filter((u) => u.situacao !== 'DESATIVADO').map((u) => ({ id: u.id, nome: u.nome })));
   }
   if (rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problema })) return;
 
