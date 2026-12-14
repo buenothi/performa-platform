@@ -9,6 +9,7 @@ export * from './lib/api';
 export * from './lib/pendencias';
 export * from './lib/painel';
 export * from './lib/time';
+export * from './lib/agenda';
 export * from './lib/contratos';
 export * from './lib/configuracoes';
 export * from './lib/notificacoes';

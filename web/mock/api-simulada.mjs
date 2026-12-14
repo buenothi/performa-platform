@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { contratosEmAndamento, resumosParaOPainel, rotasDeContratos } from './contratos-simulados.mjs';
 import { rotasDeConfiguracoes, usuarios as usuariosDoTime } from './configuracoes-simuladas.mjs';
+import { rotasDeAgenda } from './agenda-simulada.mjs';
 import { alertar, rotasDeNotificacoes } from './notificacoes-simuladas.mjs';
 import { atorDaRequisicao, rotasDeSessao } from './sessoes-simuladas.mjs';
 
@@ -260,6 +261,8 @@ const REGRAS = [
   ['OPERADOR', null, /^\/api\/v1\/configuracoes/, 'configuracoes:editar'],
   ['OPERADOR', LER, /^\/api\/v1\/usuarios\/time$/, null],
   ['OPERADOR', null, /^\/api\/v1\/usuarios/, 'usuarios:gerenciar'],
+  ['OPERADOR', null, /^\/api\/v1\/agenda/, 'agenda:usar'],
+  ['CLIENTE', null, /^\/api\/v1\/agenda/, 'agenda:usar'],
   ['OPERADOR', null, /^\/api\/v1\/notificacoes\/(canais|lembretes)/, 'lembretes:usar'],
   ['OPERADOR', LER, /^\/api\/v1\/notificacoes/, 'configuracoes:ler'],
   ['OPERADOR', null, /^\/api\/v1\/notificacoes/, 'configuracoes:editar'],
@@ -298,6 +301,7 @@ async function api(req, res, ator) {
     return json(res, usuariosDoTime.filter((u) => u.situacao !== 'DESATIVADO').map((u) => ({ id: u.id, nome: u.nome })));
   }
   if (rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problema })) return;
+  if (rotasDeAgenda({ req, res, ator, url, json, problema })) return;
   if (rotasDeNotificacoes({ req, res, corpo, ator, url, json, problema, empresas })) return;
 
   if (ator.tenantType === 'CLIENTE') {

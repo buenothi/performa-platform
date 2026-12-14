@@ -42,5 +42,9 @@ public final class BancoDeTeste {
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "3");
         registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> "http://auth.test");
+        // Cada combinação de propriedades vira um contexto do Spring guardado em cache, com o próprio pool. Com o pool
+        // padrão (10) e uma dúzia de contextos, o Postgres de teste passa das 100 conexões e recusa as novas.
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "3");
+        registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
     }
 }

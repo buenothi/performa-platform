@@ -46,6 +46,12 @@ performa:
   # Gere com: openssl rand -base64 32. Sem ela, a tela de integrações não aceita segredos.
   segredos:
     chave: ${PERFORMA_CHAVE_SEGREDOS:}
+  # Agenda (Google e Outlook por OAuth). O endereço público do Service Manager forma o endereço de retorno do OAuth
+  # (<url>/api/v1/agenda/retorno/google|microsoft), que precisa estar cadastrado igualzinho no app do provedor.
+  agenda:
+    url-do-service-manager: ${SERVICE_MANAGER_URL:http://localhost:8081}
+    # Fuso dos eventos de dia inteiro.
+    fuso: ${PERFORMA_FUSO:America/Sao_Paulo}
   # A Performa como parte nos contratos ({{performa.*}} nos modelos).
   contratada:
     razao-social: ${PERFORMA_RAZAO_SOCIAL:Performa Cloud}
