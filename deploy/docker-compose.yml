@@ -100,8 +100,8 @@ services:
       PERFORMA_CNPJ: ${PERFORMA_CNPJ:-}
       PERFORMA_ENDERECO: ${PERFORMA_ENDERECO:-}
       PERFORMA_CHAVE_SEGREDOS: ${PERFORMA_CHAVE_SEGREDOS:-}
-      # Endereço público do Service Manager: forma o endereço de retorno do OAuth da Agenda (docs/agenda.md).
-      SERVICE_MANAGER_URL: ${SERVICE_MANAGER_URL:-http://localhost:8081}
+      # Endereço público do Service Manager: links dos alertas e retorno do OAuth da Agenda (docs/agenda.md).
+      SERVICE_MANAGER_URL: ${SERVICE_MANAGER_PUBLIC_URL:-http://localhost:8081}
     depends_on:
       postgres: { condition: service_healthy }
       auth-server: { condition: service_healthy }

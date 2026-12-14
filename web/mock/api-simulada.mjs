@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { contratosEmAndamento, rotasDeContratos } from './contratos-simulados.mjs';
 import { rotasDeConfiguracoes } from './configuracoes-simuladas.mjs';
 import { rotasDeAgenda } from './agenda-simulada.mjs';
+import { alertar, rotasDeNotificacoes } from './notificacoes-simuladas.mjs';
 import { atorDaRequisicao, rotasDeSessao } from './sessoes-simuladas.mjs';
 
 const PORTA_TIME = 3901; // Service Manager (usuário do time Performa)
@@ -206,6 +207,9 @@ const REGRAS = [
   ['OPERADOR', null, /^\/api\/v1\/usuarios/, 'usuarios:gerenciar'],
   ['OPERADOR', null, /^\/api\/v1\/agenda/, 'agenda:usar'],
   ['CLIENTE', null, /^\/api\/v1\/agenda/, 'agenda:usar'],
+  ['OPERADOR', null, /^\/api\/v1\/notificacoes\/(canais|lembretes)/, 'lembretes:usar'],
+  ['OPERADOR', LER, /^\/api\/v1\/notificacoes/, 'configuracoes:ler'],
+  ['OPERADOR', null, /^\/api\/v1\/notificacoes/, 'configuracoes:editar'],
   ['OPERADOR', LER, /^\/api\/v1\/telefonia\/minha-linha$/, 'telefonia:usar'],
   ['OPERADOR', LER, /^\/api\/v1\/telefonia/, 'configuracoes:ler'],
   ['OPERADOR', null, /^\/api\/v1\/telefonia/, 'configuracoes:editar'],
@@ -239,6 +243,7 @@ async function api(req, res, ator) {
   if (rotasDeContratos({ req, res, corpo, ator, url, json, problema, registrar, empresas, contatos })) return;
   if (rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problema })) return;
   if (rotasDeAgenda({ req, res, ator, url, json, problema })) return;
+  if (rotasDeNotificacoes({ req, res, corpo, ator, url, json, problema, empresas })) return;
 
   if (ator.tenantType === 'CLIENTE') {
     const minha = empresas.find((e) => e.id === ator.tenantId);
@@ -278,6 +283,10 @@ async function api(req, res, ator) {
       const de = e.estagio;
       Object.assign(e, { estagio: corpo.estagio, atualizadoEm: agora(), versao: e.versao + 1 });
       registrar(e.id, 'ESTAGIO_ALTERADO', 'empresa', e.id, ator, { de, para: corpo.estagio, ...(corpo.motivo ? { motivo: corpo.motivo } : {}) });
+      if (corpo.estagio === 'SUSPENSO' || corpo.estagio === 'ENCERRADO') {
+        alertar('EMPRESA_SUSPENSA_OU_ENCERRADA', `${e.razaoSocial} foi ${corpo.estagio === 'SUSPENSO' ? 'suspensa' : 'encerrada'}`,
+          corpo.motivo ? `Motivo: ${corpo.motivo}` : 'Sem motivo informado.');
+      }
       return json(res, e);
     }
     if (resto === '/historico') return json(res, [...(historico[e.id] ?? [])].reverse());

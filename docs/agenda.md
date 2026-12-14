@@ -25,7 +25,7 @@ vendas entrarem na agenda depois sem pedir a conexão de novo. Hoje nada é escr
 
 `<SERVICE_MANAGER_URL>/api/v1/agenda/retorno/google` e `.../retorno/microsoft`. Em produção:
 `https://manager.performacloud.com.br/api/v1/agenda/retorno/google`. Localmente: `http://localhost:8081/...`.
-A Core API lê `SERVICE_MANAGER_URL` (padrão `http://localhost:8081`). A tela de Agenda mostra o endereço exato ao
+A Core API lê `SERVICE_MANAGER_URL` (no Compose, vem de `SERVICE_MANAGER_PUBLIC_URL` do `.env`; padrão `http://localhost:8081`). A tela de Agenda mostra o endereço exato ao
 administrador enquanto a integração estiver desligada.
 
 ## Criar o app no Google
