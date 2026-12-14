@@ -61,6 +61,11 @@ Os módulos que forem falar com esses serviços pegam as credenciais pela API p�
 `configuracoes.Integracoes#ativa(tipo)`, que só devolve integração ligada. O "Enviar teste" dos canais de alerta
 fica em [Alertas](notificacoes.md); o das outras integrações entra com o primeiro módulo que usar cada uma.
 
+## Telefonia
+
+Central em nuvem (PABX) e o ramal de cada pessoa do time, para o softphone do Service Manager. Ver
+[telefonia.md](telefonia.md).
+
 ## Dados da Performa
 
 A Performa como contratada nos contratos: razão social, nome fantasia, CNPJ, endereço em uma linha,

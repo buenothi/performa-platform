@@ -35,7 +35,20 @@ public enum TipoIntegracao {
 
     TEAMS("Microsoft Teams", "Alertas e lembretes do time num canal do Teams (precisa do Microsoft 365)", List.of("PRODUCAO"), List.of(
             Campo.segredo("webhook_url", "URL do webhook do fluxo", true,
-                    "No Teams: Workflows > \"Enviar alertas de webhook para um canal\" e copie a URL gerada")));
+                    "No Teams: Workflows > \"Enviar alertas de webhook para um canal\" e copie a URL gerada"))),
+
+    /** Lida pelo módulo Telefonia: o softphone do Service Manager registra os ramais do time nesta central. */
+    PABX("Telefonia (PABX em nuvem)", "Central que o softphone do Service Manager usa para ligar e atender", List.of("PRODUCAO"), List.of(
+            Campo.parametro("servidor_wss", "Endereço WebSocket seguro (WSS) da central", true,
+                    "Ex.: wss://pabx.seudominio.com.br:8089/ws. A central precisa aceitar ramais WebRTC"),
+            Campo.parametro("dominio_sip", "Domínio SIP", true,
+                    "Domínio ou IP em que os ramais se registram (ex.: pabx.seudominio.com.br)"),
+            Campo.parametro("prefixo_externo", "Prefixo para ligação externa", false,
+                    "Dígitos que a central pede antes de um número de fora (ex.: 0). Usado no Ligar dos contatos"),
+            Campo.parametro("servidores_ice", "Servidores STUN/TURN", false,
+                    "Separados por vírgula. Ex.: stun:stun.l.google.com:19302, turn:turn.seudominio.com.br:3478"),
+            Campo.parametro("turn_usuario", "Usuário do TURN", false, null),
+            Campo.segredo("turn_senha", "Senha do TURN", false, null)));
 
     private final String nome;
     private final String descricao;

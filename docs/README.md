@@ -6,4 +6,5 @@
 - [Contratos e modelos](contratos.md): como o módulo funciona hoje e o que ficou para depois.
 - [Configurações](configuracoes.md): usuários do time, convite por link e dados da Performa.
 - [Alertas e lembretes](notificacoes.md): avisos do time por Slack, Teams e WhatsApp, e como configurar cada canal.
+- [Telefonia](telefonia.md): softphone do Service Manager (WebRTC), ramais do time e o que a central precisa aceitar.
 - [API de usuários do time](api/usuarios-auth-server.yaml): servida pelo Auth Server, via BFF.

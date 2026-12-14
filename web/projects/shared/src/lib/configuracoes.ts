@@ -193,7 +193,7 @@ export interface CampoDeIntegracao {
 }
 
 export interface Integracao {
-  tipo: 'ASAAS' | 'CLICKSIGN' | 'WHATSAPP_OFICIAL' | 'EVOLUTION';
+  tipo: 'ASAAS' | 'CLICKSIGN' | 'WHATSAPP_OFICIAL' | 'EVOLUTION' | 'PABX';
   nome: string;
   descricao: string;
   ativa: boolean;

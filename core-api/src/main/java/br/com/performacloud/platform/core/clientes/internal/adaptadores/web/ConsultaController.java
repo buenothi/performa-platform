@@ -21,8 +21,9 @@ class ConsultaController {
         this.consulta = consulta;
     }
 
+    /** Time Performa: Nova empresa, Editar cadastro (clientes:editar) e Dados da Performa (configuracoes:editar). */
     @GetMapping("/cnpj/{cnpj}")
-    @PreAuthorize("hasAuthority('clientes:criar')")
+    @PreAuthorize("hasAnyAuthority('clientes:criar', 'clientes:editar', 'configuracoes:editar')")
     DadosCnpj cnpj(@PathVariable String cnpj) {
         return consulta.consultarCnpj(cnpj);
     }
