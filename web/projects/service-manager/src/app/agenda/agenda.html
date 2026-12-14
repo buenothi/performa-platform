@@ -1,0 +1,136 @@
+<div class="cabecalho">
+  <h1><pf-icone nome="agenda" />Agenda</h1>
+  @if (conectadas().length) {
+    <div class="navegacao" role="group" aria-label="Trocar de semana">
+      <button mat-stroked-button type="button" (click)="irPara(-1)" aria-label="Semana anterior">‹</button>
+      <button mat-stroked-button type="button" (click)="irPara(null)" [disabled]="ehEstaSemana()">Esta semana</button>
+      <button mat-stroked-button type="button" (click)="irPara(1)" aria-label="Próxima semana">›</button>
+    </div>
+  }
+</div>
+<p class="pergunta">
+  @if (conectadas().length) {
+    {{ semana() | date: "d 'de' MMMM" }} a {{ fimDaSemana() | date: "d 'de' MMMM 'de' y" }}
+    @if (estado() === 'ok') { · {{ total() === 0 ? 'nenhum compromisso' : total() + (total() === 1 ? ' compromisso' : ' compromissos') }} }
+  } @else {
+    Seus compromissos do Google Agenda e do Outlook num lugar só.
+  }
+</p>
+
+@if (retorno(); as r) {
+  <p [class]="r.ok ? 'retorno ok' : 'retorno alerta'" role="status">
+    <span>{{ r.texto }}</span>
+    <button mat-button type="button" (click)="fecharRetorno()">Fechar</button>
+  </p>
+}
+
+<div class="grade">
+  <section class="semana" aria-label="Compromissos da semana">
+    @switch (estado()) {
+      @case ('carregando') {
+        <div class="esqueleto" aria-busy="true" aria-label="Carregando a agenda"></div>
+      }
+      @case ('erro') {
+        <p class="alerta" role="alert">
+          Não foi possível carregar a agenda.
+          <button mat-button type="button" (click)="carregarConexoes()">Tentar de novo</button>
+        </p>
+      }
+      @default {
+        @for (a of consulta()?.avisos ?? []; track a.provedor) {
+          <p class="alerta" role="alert">{{ a.mensagem }}@if (a.conta) { ({{ a.conta }})}</p>
+        }
+        @if (!conectadas().length) {
+          <div class="cartao vazio-inicial">
+            <h2>Conecte sua agenda</h2>
+            <p>
+              Cada pessoa do time conecta a própria conta. O Service Manager só lê os compromissos para mostrar aqui;
+              a senha fica no Google ou na Microsoft.
+            </p>
+          </div>
+        } @else {
+          <ol class="dias">
+            @for (d of dias(); track d.data.getTime()) {
+              <li class="dia" [class.hoje]="ehHoje(d.data)">
+                <h2>
+                  <span class="nome-dia">{{ d.data | date: 'EEEE, d/MM' }}</span>
+                  @if (ehHoje(d.data)) { <span class="badge ok">Hoje</span> }
+                </h2>
+                @if (d.eventos.length === 0) {
+                  <p class="livre">Sem compromissos</p>
+                } @else {
+                  <ul class="eventos">
+                    @for (e of d.eventos; track e.provedor + e.id) {
+                      <li class="evento" [class.dia-inteiro]="e.diaInteiro">
+                        <span class="hora">
+                          @if (e.diaInteiro) { Dia inteiro } @else {
+                            {{ e.inicio | date: 'HH:mm' }}<span class="ate">–{{ e.fim | date: 'HH:mm' }}</span>
+                          }
+                        </span>
+                        <span class="corpo">
+                          <span class="titulo">{{ e.titulo }}</span>
+                          <span class="detalhe">
+                            <span [class]="'origem ' + e.provedor.toLowerCase()">{{ nomeCurto[e.provedor] }}</span>
+                            @if (e.local) { · {{ e.local }} }
+                          </span>
+                        </span>
+                        <span class="acoes">
+                          @if (e.linkDaReuniao) {
+                            <a mat-stroked-button [href]="e.linkDaReuniao" target="_blank" rel="noopener">Entrar na reunião</a>
+                          }
+                          @if (e.link) {
+                            <a mat-button [href]="e.link" target="_blank" rel="noopener"
+                               [attr.aria-label]="'Abrir ' + e.titulo + ' no ' + nomeCurto[e.provedor]">Abrir</a>
+                          }
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </li>
+            }
+          </ol>
+        }
+      }
+    }
+  </section>
+
+  <aside class="cartao contas" aria-labelledby="t-contas">
+    <h2 id="t-contas">Contas conectadas</h2>
+    @for (p of provedores() ?? []; track p.provedor) {
+      <div class="conta">
+        <div class="quem">
+          <span class="nome">{{ p.nome }}</span>
+          @if (p.conexao; as c) {
+            @if (c.situacao === 'RECONECTAR') {
+              <span class="detalhe atencao">Acesso expirado{{ c.conta ? ' · ' + c.conta : '' }}</span>
+            } @else {
+              <span class="detalhe">{{ c.conta ?? 'Conectada' }} · desde {{ c.conectadaEm | date: 'dd/MM/yyyy' }}</span>
+            }
+          } @else if (!p.disponivel) {
+            <span class="detalhe">Aguardando o administrador ligar esta integração</span>
+          }
+        </div>
+        <div class="botoes">
+          @if (p.conexao?.situacao === 'RECONECTAR') {
+            <button mat-flat-button type="button" (click)="conectar(p)" [disabled]="ocupado() !== null">Conectar de novo</button>
+          } @else if (!p.conexao && p.disponivel) {
+            <button mat-flat-button type="button" (click)="conectar(p)" [disabled]="ocupado() !== null">Conectar</button>
+          }
+          @if (p.conexao) {
+            <button mat-button type="button" (click)="desconectar(p)" [disabled]="ocupado() !== null">Desconectar</button>
+          }
+        </div>
+        @if (!p.disponivel && sessao.pode('configuracoes:editar')) {
+          <p class="admin">
+            Crie o app OAuth com o endereço de retorno <code>{{ p.enderecoDeRetorno }}</code> e ligue em
+            <a routerLink="/configuracoes/integracoes">Configurações › Integrações</a>.
+          </p>
+        }
+      </div>
+    }
+    <p class="rodape">
+      O acesso fica guardado cifrado e só você vê os seus compromissos. Para tirar o acesso, use Desconectar.
+    </p>
+  </aside>
+</div>

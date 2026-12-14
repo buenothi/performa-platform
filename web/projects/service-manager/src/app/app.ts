@@ -25,6 +25,7 @@ export class App {
     if (this.sessao.pode('vendas:ler')) itens.push({ rotulo: 'Vendas', rota: '/vendas', icone: 'vendas' });
     itens.push({ rotulo: 'Empresas', rota: '/empresas', icone: 'empresa' });
     if (this.sessao.pode('contratos:ler')) itens.push({ rotulo: 'Contratos', rota: '/contratos', icone: 'contratos' });
+    if (this.sessao.pode('agenda:usar')) itens.push({ rotulo: 'Agenda', rota: '/agenda', icone: 'agenda' });
     // Sempre por último: usuários do time e ajustes centralizados, só para o administrador.
     if (this.sessao.pode('configuracoes:ler')) itens.push({ rotulo: 'Configurações', rota: '/configuracoes', icone: 'configuracoes' });
     return itens;

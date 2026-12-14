@@ -108,6 +108,11 @@ export const routes: Routes = [
     loadComponent: () => import('./contratos/contrato').then((m) => m.ContratoPage),
   },
   {
+    path: 'agenda',
+    title: 'Agenda · Performa Service Manager',
+    loadComponent: () => import('./agenda/agenda').then((m) => m.Agenda),
+  },
+  {
     path: 'configuracoes',
     loadComponent: () => import('./configuracoes/modulo-configuracoes').then((m) => m.ModuloConfiguracoes),
     canActivate: [podeConfigurar],

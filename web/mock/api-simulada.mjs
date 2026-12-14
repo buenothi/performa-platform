@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { contratosEmAndamento, rotasDeContratos } from './contratos-simulados.mjs';
 import { rotasDeConfiguracoes } from './configuracoes-simuladas.mjs';
 import { rotasDeVendas } from './vendas-simuladas.mjs';
+import { rotasDeAgenda } from './agenda-simulada.mjs';
 import { alertar, rotasDeNotificacoes } from './notificacoes-simuladas.mjs';
 import { atorDaRequisicao, rotasDeSessao } from './sessoes-simuladas.mjs';
 
@@ -209,6 +210,8 @@ const REGRAS = [
   ['OPERADOR', ['POST'], /^\/api\/v1\/vendas\/leads\/[^/]+\/acoes\/converter$/, 'clientes:criar', (m, p, a) => a.permissoes.includes('vendas:editar')],
   ['OPERADOR', LER, /^\/api\/v1\/vendas/, 'vendas:ler'],
   ['OPERADOR', null, /^\/api\/v1\/vendas/, 'vendas:editar'],
+  ['OPERADOR', null, /^\/api\/v1\/agenda/, 'agenda:usar'],
+  ['CLIENTE', null, /^\/api\/v1\/agenda/, 'agenda:usar'],
   ['OPERADOR', null, /^\/api\/v1\/notificacoes\/(canais|lembretes)/, 'lembretes:usar'],
   ['OPERADOR', LER, /^\/api\/v1\/notificacoes/, 'configuracoes:ler'],
   ['OPERADOR', null, /^\/api\/v1\/notificacoes/, 'configuracoes:editar'],
@@ -245,6 +248,7 @@ async function api(req, res, ator) {
   if (rotasDeContratos({ req, res, corpo, ator, url, json, problema, registrar, empresas, contatos })) return;
   if (ator.tenantType === 'OPERADOR' && rotasDeVendas({ req, res, corpo, ator, url, json, problema, empresas })) return;
   if (rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problema })) return;
+  if (rotasDeAgenda({ req, res, ator, url, json, problema })) return;
   if (rotasDeNotificacoes({ req, res, corpo, ator, url, json, problema, empresas })) return;
 
   if (ator.tenantType === 'CLIENTE') {

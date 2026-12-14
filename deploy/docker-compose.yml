@@ -100,7 +100,7 @@ services:
       PERFORMA_CNPJ: ${PERFORMA_CNPJ:-}
       PERFORMA_ENDERECO: ${PERFORMA_ENDERECO:-}
       PERFORMA_CHAVE_SEGREDOS: ${PERFORMA_CHAVE_SEGREDOS:-}
-      # Endereço do Service Manager usado nos links dos alertas (Slack, Teams, WhatsApp).
+      # Endereço público do Service Manager: links dos alertas e retorno do OAuth da Agenda (docs/agenda.md).
       SERVICE_MANAGER_URL: ${SERVICE_MANAGER_PUBLIC_URL:-http://localhost:8081}
     depends_on:
       postgres: { condition: service_healthy }
