@@ -14,16 +14,19 @@ import {
   mensagemDeErro,
   Icone,
   Trilha,
+  TopoFixo,
 } from '@performa/shared';
 
 @Component({
   selector: 'app-editar-empresa',
-  imports: [Trilha, Icone, MatButtonModule, FormularioEmpresa],
+  imports: [TopoFixo, Trilha, Icone, MatButtonModule, FormularioEmpresa],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (empresa(); as e) {
-      <pf-trilha [itens]="[{ rotulo: 'Empresas', rota: '/empresas' }, { rotulo: e.razaoSocial, rota: ['/empresas', e.id] }, { rotulo: 'Editar cadastro' }]" />
-      <h1><pf-icone nome="empresa" />Editar cadastro</h1>
+      <div pfTopoFixo>
+        <pf-trilha [itens]="[{ rotulo: 'Empresas', rota: '/empresas' }, { rotulo: e.razaoSocial, rota: ['/empresas', e.id] }, { rotulo: 'Editar cadastro' }]" />
+        <h1><pf-icone nome="empresa" />Editar cadastro</h1>
+      </div>
       <div class="doc">
         <span>{{ e.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF' }} {{ doc(e.documento) }} (não muda depois do cadastro)</span>
         @if (e.tipoPessoa === 'PJ') {

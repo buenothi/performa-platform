@@ -35,7 +35,7 @@
 .origem.microsoft { color: #0f6cbd; }
 .acoes { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 
-.contas { position: sticky; top: 16px; }
+.contas { position: sticky; top: calc(var(--pf-abaixo-do-topo) + 16px); }
 .contas h2 { margin: 0 0 4px; font-size: 1rem; }
 .conta { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .quem .nome { display: block; font-weight: 600; }

@@ -1,3 +1,4 @@
+<div pfTopoFixo>
 <div class="cabecalho">
   <h1><pf-icone nome="agenda" />Agenda</h1>
   @if (conectadas().length) {
@@ -16,6 +17,7 @@
     Seus compromissos do Google Agenda e do Outlook num lugar só.
   }
 </p>
+</div>
 
 @if (retorno(); as r) {
   <p [class]="r.ok ? 'retorno ok' : 'retorno alerta'" role="status">

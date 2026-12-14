@@ -30,6 +30,7 @@ import {
   formatarTelefone,
   mensagemDeErro,
   prazo,
+  TopoFixo,
 } from '@performa/shared';
 
 import { AcoesDeVendas } from './acoes-de-vendas';
@@ -39,6 +40,7 @@ import { ICONE_CONCLUIR } from './tarefas';
 @Component({
   selector: 'app-ficha-lead',
   imports: [
+    TopoFixo,
     DatePipe,
     RouterLink,
     ReactiveFormsModule,
@@ -63,7 +65,7 @@ import { ICONE_CONCLUIR } from './tarefas';
       }
       @default {
         @if (lead(); as l) {
-          <div class="cabecalho">
+          <div class="cabecalho" pfTopoFixo>
             <div>
               <h1>{{ l.nome }}</h1>
               <p class="sub">

@@ -31,6 +31,7 @@ import {
   pendenciasDoErro,
   Icone,
   Trilha,
+  TopoFixo,
 } from '@performa/shared';
 
 /**
@@ -39,7 +40,7 @@ import {
  */
 @Component({
   selector: 'app-editor-modelo',
-  imports: [Trilha, Icone, DatePipe, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatDialogModule],
+  imports: [TopoFixo, Trilha, Icone, DatePipe, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatDialogModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pf-trilha [itens]="[{ rotulo: 'Contratos', rota: '/contratos' }, { rotulo: 'Modelos de contrato', rota: '/contratos/modelos' }, { rotulo: modelo()?.nome ?? 'Novo modelo' }]" />
@@ -49,7 +50,7 @@ import {
     } @else if (id() && !modelo()) {
       <div class="esqueleto" aria-busy="true" aria-label="Carregando modelo"></div>
     } @else {
-      <div class="cabecalho">
+      <div class="cabecalho" pfTopoFixo>
         <h1><pf-icone nome="modelos" />{{ modelo()?.nome ?? 'Novo modelo' }}</h1>
         <div class="situacao">
           @if (ultimaVersao(); as v) {
@@ -184,7 +185,7 @@ import {
     .acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .mudo { color: var(--ink-2); margin: 4px 0 0; }
     .alerta ul { margin: 4px 0 0; padding-left: 20px; }
-    .lateral { padding: 8px 16px 16px; position: sticky; top: 16px; }
+    .lateral { padding: 8px 16px 16px; position: sticky; top: calc(var(--pf-abaixo-do-topo) + 16px); }
     .lateral h2 { margin: 8px 0 0; }
     .dica { font-size: .8125rem; margin: 2px 0 0; }
     .catalogo { max-height: 70vh; overflow-y: auto; padding-top: 8px; }
