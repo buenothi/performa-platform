@@ -75,6 +75,29 @@ paths:
               schema: { $ref: '#/components/schemas/Painel' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/painel/numeros:
+    get:
+      tags: [Painel]
+      operationId: numerosDoPainel
+      summary: Como a operação está indo no período (aba Números)
+      description: >-
+        Exige `clientes:ler`. Funil com o tempo médio em cada estágio (das passagens que terminaram no período, a
+        partir da projeção `painel.mudanca_de_estagio`), entradas por estágio, tempo do lead ao cliente ativo, o que
+        trava o cadastro, contratos e base de clientes. `receita` só vem para quem tem `painel:financeiro`
+        (PERFORMA_ADMIN); para os outros é null.
+      parameters:
+        - name: dias
+          in: query
+          schema: { type: integer, enum: [7, 30, 90, 365], default: 30 }
+      responses:
+        '200':
+          description: Números do período
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NumerosDoPainel' }
+        '400': { description: Período inválido }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
   /api/v1/empresas:
     get:
       tags: [Empresas]
@@ -187,6 +210,39 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/empresas/{id}/responsavel:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [Empresas]
+      operationId: definirResponsavelDaEmpresa
+      summary: Define a pessoa do time Performa que cuida da empresa
+      description: >-
+        Exige `clientes:editar` e usuário do time. `responsavelId` é o id do usuário no Auth Server (a lista vem de
+        `GET /api/v1/usuarios/time`); null tira o responsável. Não muda `atualizadoEm` (atribuir não é avanço no
+        ciclo). Publica `ResponsavelDaEmpresaAlterado`, que vai para o histórico. Quem cadastra uma empresa passa a
+        ser o responsável.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                responsavelId: { type: [string, 'null'], maxLength: 64 }
+      responses:
+        '200':
+          description: Empresa atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Empresa' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
   /api/v1/empresas/{id}/acoes/mudar-estagio:
     parameters:
       - name: id
@@ -1496,11 +1552,19 @@ components:
     Estagio:
       type: string
       enum: [LEAD, DIAGNOSTICO, PROPOSTA, ONBOARDING, ATIVO, SUSPENSO, ENCERRADO]
+    LimitesDoPainel:
+      type: object
+      description: Prazos que fazem algo aparecer como atrasado.
+      required: [diasParada, diasSemAceite]
+      properties:
+        diasParada: { type: integer, description: Dias sem alteração para a empresa contar como parada (14). }
+        diasSemAceite: { type: integer, description: Dias com o contrato enviado sem aceite (7). }
     Painel:
       type: object
-      required: [geradoEm, porEstagio, porResponsavel, empresas]
+      required: [geradoEm, limites, porEstagio, porResponsavel, empresas]
       properties:
         geradoEm: { type: string, format: date-time }
+        limites: { $ref: '#/components/schemas/LimitesDoPainel' }
         porEstagio:
           description: Quantas empresas há em cada estágio (todos os estágios, não só os do ciclo).
           type: object
@@ -1520,6 +1584,20 @@ components:
         razaoSocial: { type: string }
         nomeFantasia: { type: [string, 'null'] }
         estagio: { $ref: '#/components/schemas/Estagio' }
+        responsavelId: { type: [string, 'null'], description: Pessoa do time que cuida da empresa (filtro "Minhas"). }
+        contrato:
+          description: O contrato aguardando aceite ou, se não houver, o assinado que espera a vigência.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, numero, status, desde, diasNoStatus]
+              properties:
+                id: { type: string, format: uuid }
+                numero: { type: string }
+                status: { type: string, enum: [AGUARDANDO_ASSINATURA, ASSINADO] }
+                desde: { type: string, format: date-time, description: Entrada no status atual. }
+                diasNoStatus: { type: integer }
+                vigenciaInicio: { type: [string, 'null'], format: date }
         atualizadoEm: { type: string, format: date-time }
         diasParada: { type: integer, description: Dias inteiros desde a última alteração da empresa. }
         pendencias:
@@ -1529,6 +1607,48 @@ components:
         proximoPasso:
           type: string
           enum: [ACEITE_DO_CONTRATO, INICIO_DA_VIGENCIA, COMPLETAR_CADASTRO, ENVIAR_CONTRATO, CRIAR_CONTRATO, AVANCAR_ESTAGIO]
+    NumerosDoPainel:
+      type: object
+      required: [geradoEm, dias, limites, porEstagio, tempoMedioPorEstagio, entradasPorEstagio, ciclosConcluidos,
+                 pendencias, noCiclo, semResponsavel, paradas, contratos]
+      properties:
+        geradoEm: { type: string, format: date-time }
+        dias: { type: integer }
+        limites: { $ref: '#/components/schemas/LimitesDoPainel' }
+        porEstagio: { type: object, additionalProperties: { type: integer }, description: Empresas em cada estágio hoje. }
+        tempoMedioPorEstagio:
+          type: object
+          additionalProperties: { type: number }
+          description: Dias médios em cada estágio, das passagens que terminaram no período.
+        entradasPorEstagio:
+          type: object
+          additionalProperties: { type: integer }
+          description: Entradas em cada estágio no período (LEAD = empresas novas).
+        cicloMedioDias: { type: [number, 'null'], description: Do Lead à primeira ativação, para as ativadas no período. }
+        ciclosConcluidos: { type: integer, description: Empresas ativadas pela primeira vez no período. }
+        pendencias: { type: object, additionalProperties: { type: integer }, description: Empresas no ciclo com cada pendência. }
+        noCiclo: { type: integer }
+        semResponsavel: { type: integer }
+        paradas: { type: integer }
+        contratos:
+          type: object
+          required: [aguardandoAceite, semAceiteHaMaisDe, aguardandoVigencia, ativos]
+          properties:
+            aguardandoAceite: { type: integer }
+            semAceiteHaMaisDe: { type: integer, description: Enviados há diasSemAceite dias ou mais. }
+            aguardandoVigencia: { type: integer }
+            ativos: { type: integer }
+        receita:
+          description: Só com `painel:financeiro`; null para os outros.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [mensalContratada, mensalNova, implantacao, mensalAAtivar]
+              properties:
+                mensalContratada: { type: number, description: Soma mensal dos contratos ativos. }
+                mensalNova: { type: number, description: Parte que entrou no período. }
+                implantacao: { type: number, description: Implantação dos contratos ativados no período. }
+                mensalAAtivar: { type: number, description: Soma mensal dos assinados que ainda não começaram. }
     Porte:
       type: string
       enum: [MEI, ME, EPP, MEDIO, GRANDE]
@@ -1641,6 +1761,9 @@ components:
             - $ref: '#/components/schemas/Origem'
             - type: 'null'
         estagio: { $ref: '#/components/schemas/Estagio' }
+        responsavelId:
+          type: [string, 'null']
+          description: Pessoa do time Performa que cuida da empresa (id no Auth Server). Sempre nulo para o cliente.
         enderecos:
           type: array
           description: Na ordem SEDE, COBRANCA, ENTREGA.

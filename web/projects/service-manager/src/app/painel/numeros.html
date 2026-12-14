@@ -1,0 +1,130 @@
+<div class="barra">
+  <p class="pergunta">Como a operação está indo.</p>
+  <mat-button-toggle-group [value]="periodo()" (change)="trocarPeriodo($event.value)" aria-label="Período"
+                           hideSingleSelectionIndicator>
+    @for (p of periodos; track p) {
+      <mat-button-toggle [value]="p">{{ rotuloDoPeriodo(p) }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+</div>
+
+@switch (estado()) {
+  @case ('carregando') {
+    <div class="esqueleto" aria-busy="true" aria-label="Carregando os números"></div>
+  }
+  @case ('erro') {
+    <p class="alerta" role="alert">
+      Não foi possível carregar os números.
+      <button mat-button type="button" (click)="carregar()">Tentar de novo</button>
+    </p>
+  }
+  @default {
+    @if (numeros(); as n) {
+      <!-- Indicadores do período. -->
+      <div class="kpis">
+        <div class="kpi">
+          <span class="rotulo">Empresas novas</span>
+          <span class="valor">{{ n.entradasPorEstagio.LEAD ?? 0 }}</span>
+          <span class="nota">entraram como Lead</span>
+        </div>
+        <div class="kpi">
+          <span class="rotulo">Clientes novos</span>
+          <span class="valor">{{ n.ciclosConcluidos }}</span>
+          <span class="nota">ativados pela primeira vez</span>
+        </div>
+        <div class="kpi">
+          <span class="rotulo">Do lead ao cliente ativo</span>
+          <span class="valor">{{ dias(n.cicloMedioDias) }}</span>
+          <span class="nota">em média, dos ativados no período</span>
+        </div>
+        <div class="kpi" [class.atrasado]="n.contratos.semAceiteHaMaisDe > 0">
+          <span class="rotulo">Contratos aguardando aceite</span>
+          <span class="valor">{{ n.contratos.aguardandoAceite }}</span>
+          <span class="nota">{{ n.contratos.semAceiteHaMaisDe }} há {{ n.limites.diasSemAceite }}+ dias</span>
+        </div>
+        @if (n.receita; as r) {
+          <div class="kpi">
+            <span class="rotulo">Receita mensal contratada</span>
+            <span class="valor">{{ moeda(r.mensalContratada) }}</span>
+            <span class="nota">+{{ moeda(r.mensalNova) }} no período</span>
+          </div>
+        }
+      </div>
+
+      <div class="grade">
+        <section class="cartao bloco funil" aria-labelledby="t-funil">
+          <h2 id="t-funil">Funil de onboarding</h2>
+          <p class="sub">Empresas em cada estágio hoje e quanto tempo costumam ficar nele (passagens encerradas no período).</p>
+          <ul>
+            @for (l of linhas(); track l.estagio) {
+              <li>
+                <a class="estagio" routerLink="/empresas" [queryParams]="{ estagio: l.estagio }">{{ estagios[l.estagio] }}</a>
+                <span class="trilho" aria-hidden="true"><span class="barra-cheia" [class.lenta]="l.maisLento" [style.width.%]="l.largura"></span></span>
+                <span class="conta">
+                  <strong>{{ l.empresas }}</strong>
+                  @if (l.tempoMedio !== null) {
+                    · {{ dias(l.tempoMedio) }}
+                    @if (l.maisLento) { <span class="lento">mais lento</span> }
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="cartao bloco" aria-labelledby="t-cadastro">
+          <h2 id="t-cadastro">O que trava o cadastro</h2>
+          <p class="sub">Das {{ n.noCiclo }} empresas no ciclo.</p>
+          <ul class="pendencias">
+            @for (p of pendencias(); track p.id) {
+              <li>
+                <span>{{ p.rotulo }}</span>
+                <span class="trilho" aria-hidden="true"><span class="barra-cheia amarela" [style.width.%]="p.largura"></span></span>
+                <strong>{{ p.total }}</strong>
+              </li>
+            }
+          </ul>
+          <p class="rodape">
+            <a routerLink="/" [queryParams]="{}">{{ n.paradas }} paradas há {{ n.limites.diasParada }}+ dias</a> ·
+            {{ n.semResponsavel }} sem responsável
+          </p>
+        </section>
+      </div>
+
+      <div class="grade tres">
+        <section class="cartao bloco" aria-labelledby="t-contratos">
+          <h2 id="t-contratos">Contratos</h2>
+          <dl>
+            <div><dt>Aguardando aceite</dt><dd>{{ n.contratos.aguardandoAceite }}</dd></div>
+            <div><dt>Assinados, esperando a vigência</dt><dd>{{ n.contratos.aguardandoVigencia }}</dd></div>
+            <div><dt>Em vigor</dt><dd>{{ n.contratos.ativos }}</dd></div>
+          </dl>
+          <a class="mais" routerLink="/contratos">Ver contratos</a>
+        </section>
+
+        <section class="cartao bloco" aria-labelledby="t-base">
+          <h2 id="t-base">Base de clientes</h2>
+          <dl>
+            <div><dt>Ativos</dt><dd>{{ n.porEstagio.ATIVO ?? 0 }}</dd></div>
+            <div><dt>Suspensos agora</dt><dd>{{ n.porEstagio.SUSPENSO ?? 0 }}</dd></div>
+            <div><dt>Suspensões no período</dt><dd>{{ n.entradasPorEstagio.SUSPENSO ?? 0 }}</dd></div>
+            <div><dt>Encerramentos no período</dt><dd [class.perda]="(n.entradasPorEstagio.ENCERRADO ?? 0) > 0">{{ n.entradasPorEstagio.ENCERRADO ?? 0 }}</dd></div>
+          </dl>
+        </section>
+
+        @if (n.receita; as r) {
+          <section class="cartao bloco" aria-labelledby="t-receita">
+            <h2 id="t-receita">Receita contratada</h2>
+            <dl>
+              <div><dt>Mensal em vigor</dt><dd>{{ moeda(r.mensalContratada) }}</dd></div>
+              <div><dt>Mensal nova no período</dt><dd>{{ moeda(r.mensalNova) }}</dd></div>
+              <div><dt>Implantação no período</dt><dd>{{ moeda(r.implantacao) }}</dd></div>
+              <div><dt>Mensal assinada, a começar</dt><dd>{{ moeda(r.mensalAAtivar) }}</dd></div>
+            </dl>
+            <p class="rodape">Só administradores veem este bloco. Faturado entra com o Asaas.</p>
+          </section>
+        }
+      </div>
+    }
+  }
+}

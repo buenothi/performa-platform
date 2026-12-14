@@ -32,6 +32,8 @@ public final class Empresa {
     private Integer qtdUsuarios;
     private Origem origem;
     private Estagio estagio;
+    /** Pessoa do time Performa que cuida da empresa (id do usuário no Auth Server); null quando ninguém. */
+    private String responsavelId;
     private List<Endereco> enderecos = List.of();
     private final Instant criadoEm;
     private final String criadoPor;
@@ -59,10 +61,11 @@ public final class Empresa {
 
     /** Reconstrói uma empresa já guardada, sem revalidar (o que está gravado já passou pelas regras). */
     public static Empresa reconstituir(UUID id, TipoPessoa tipoPessoa, String documento, DadosCadastrais dados,
-                                       Estagio estagio, Instant criadoEm, String criadoPor, Instant atualizadoEm,
-                                       String atualizadoPor, long versao) {
+                                       Estagio estagio, String responsavelId, Instant criadoEm, String criadoPor,
+                                       Instant atualizadoEm, String atualizadoPor, long versao) {
         Empresa e = new Empresa(id, tipoPessoa, documento, estagio, criadoEm, criadoPor, versao);
         e.aplicar(dados);
+        e.responsavelId = responsavelId;
         e.atualizadoEm = atualizadoEm;
         e.atualizadoPor = atualizadoPor;
         return e;
@@ -100,6 +103,24 @@ public final class Empresa {
         this.estagio = novo;
         this.atualizadoEm = agora;
         this.atualizadoPor = usuario;
+    }
+
+    /**
+     * Troca a pessoa do time que cuida da empresa. Não mexe em {@code atualizadoEm}: atribuir alguém não é avanço no
+     * ciclo, e o painel conta "parada há" a partir dessa data.
+     *
+     * @return se mudou
+     */
+    public boolean definirResponsavel(String novo) {
+        String valor = novo == null || novo.isBlank() ? null : novo.strip();
+        if (valor != null && valor.length() > 64) {
+            throw new IllegalArgumentException("Responsável inválido");
+        }
+        if (Objects.equals(valor, responsavelId)) {
+            return false;
+        }
+        this.responsavelId = valor;
+        return true;
     }
 
     public DadosCadastrais dados() {
@@ -156,6 +177,7 @@ public final class Empresa {
     public Integer qtdUsuarios() { return qtdUsuarios; }
     public Origem origem() { return origem; }
     public Estagio estagio() { return estagio; }
+    public String responsavelId() { return responsavelId; }
     /** Endereços na ordem SEDE, COBRANCA, ENTREGA. */
     public List<Endereco> enderecos() { return enderecos; }
     public Instant criadoEm() { return criadoEm; }

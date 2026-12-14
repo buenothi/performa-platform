@@ -1,5 +1,6 @@
 package br.com.performacloud.platform.core.contratos;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -12,4 +13,7 @@ public interface Contratos {
      * Empresas sem contrato em andamento ficam de fora.
      */
     Map<UUID, Set<String>> emAndamentoPorEmpresa();
+
+    /** Contratos aguardando aceite, assinados esperando a vigência e ativos, para o painel do time. */
+    List<ResumoDoContrato> resumosParaOPainel();
 }

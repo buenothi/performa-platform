@@ -33,13 +33,16 @@ public final class Permissoes {
     public static final String CONFIGURACOES_EDITAR = "configuracoes:editar";
     /** Usar o softphone do Service Manager (o ramal de cada um fica em Configurações &gt; Telefonia). */
     public static final String TELEFONIA_USAR = "telefonia:usar";
+    /** Ver a receita no painel (aba Números). */
+    public static final String PAINEL_FINANCEIRO = "painel:financeiro";
     /** Gerenciar os usuários do time Performa. A regra vale no Auth Server (papel PERFORMA_ADMIN); aqui serve à tela. */
     public static final String USUARIOS_GERENCIAR = "usuarios:gerenciar";
 
     private static final Map<String, Set<String>> POR_PAPEL = Map.of(
             "PERFORMA_ADMIN", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
                     AUDITORIA_LER, CONTRATOS_LER, CONTRATOS_EDITAR, CONTRATOS_ATIVAR, MODELOS_LER, MODELOS_EDITAR,
-                    CONFIGURACOES_LER, CONFIGURACOES_EDITAR, USUARIOS_GERENCIAR, CATALOGO_LER, CATALOGO_EDITAR, TELEFONIA_USAR),
+                    CONFIGURACOES_LER, CONFIGURACOES_EDITAR, USUARIOS_GERENCIAR, CATALOGO_LER, CATALOGO_EDITAR, TELEFONIA_USAR,
+                    PAINEL_FINANCEIRO),
             "PERFORMA_COMERCIAL", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
                     CONTRATOS_LER, CONTRATOS_EDITAR, MODELOS_LER, CATALOGO_LER, TELEFONIA_USAR),
             "PERFORMA_FINANCEIRO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, CATALOGO_LER, TELEFONIA_USAR),

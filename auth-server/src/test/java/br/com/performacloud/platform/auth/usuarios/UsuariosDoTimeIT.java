@@ -177,6 +177,21 @@ class UsuariosDoTimeIT {
         mvc.perform(comoAdmin(get(API + "/papeis"))).andExpect(jsonPath("$[0].codigo").value("PERFORMA_ADMIN"));
     }
 
+    @Test
+    void todoOTimeVeAListaEnxutaParaEscolherResponsavel() throws Exception {
+        UUID admin = admin();
+        String comercial = "Bearer " + token(admin, "OPERADOR", List.of("PERFORMA_COMERCIAL"), "http://auth.test");
+        mvc.perform(get(API + "/time").header("Authorization", comercial))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '" + admin + "')].ativo").value(org.hamcrest.Matchers.contains(true)))
+                .andExpect(jsonPath("$[0].email").doesNotExist());
+        mvc.perform(get(API + "/time").header("Authorization",
+                        "Bearer " + token(UUID.randomUUID(), "CLIENTE", List.of("CLIENTE_ADMIN"), "http://auth.test")))
+                .andExpect(status().isForbidden());
+        // O resto da API continua só para o administrador.
+        mvc.perform(get(API).header("Authorization", comercial)).andExpect(status().isForbidden());
+    }
+
     private MockHttpServletRequestBuilder comoAdmin(MockHttpServletRequestBuilder req) {
         return req.header("Authorization", "Bearer " + token(admin(), "OPERADOR", List.of("PERFORMA_ADMIN"), "http://auth.test"));
     }

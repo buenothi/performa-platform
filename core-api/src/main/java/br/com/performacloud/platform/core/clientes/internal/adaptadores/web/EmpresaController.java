@@ -88,6 +88,16 @@ class EmpresaController {
         return ResponseEntity.ok().eTag(etag(empresa)).body(EmpresaResponse.de(empresa));
     }
 
+    /** Pessoa do time que cuida da empresa; {@code responsavelId} null tira o responsável. */
+    @PutMapping("/{id}/responsavel")
+    @PreAuthorize("hasAuthority('clientes:editar')")
+    ResponseEntity<EmpresaResponse> definirResponsavel(@PathVariable UUID id,
+                                                       @RequestHeader("If-Match") String ifMatch,
+                                                       @Valid @RequestBody ResponsavelRequest request) {
+        Empresa empresa = service.definirResponsavel(id, versao(ifMatch), request.responsavelId());
+        return ResponseEntity.ok().eTag(etag(empresa)).body(EmpresaResponse.de(empresa));
+    }
+
     static String etag(Empresa empresa) {
         return "\"" + empresa.versao() + "\"";
     }
@@ -157,6 +167,9 @@ class EmpresaController {
     }
 
     /** Endereço na resposta: o mesmo formato da entrada. */
+    record ResponsavelRequest(@Size(max = 64) String responsavelId) {
+    }
+
     record EnderecoJson(TipoEndereco tipo, String cep, String logradouro, String numero, String complemento,
                         String bairro, String municipio, String codigoIbge, String uf) {
 
@@ -168,22 +181,22 @@ class EmpresaController {
 
     record EmpresaResponse(UUID id, TipoPessoa tipoPessoa, String documento, String razaoSocial, String nomeFantasia,
                            String inscricaoEstadual, String inscricaoMunicipal, Segmento segmento, Porte porte,
-                           Integer qtdUsuarios, Origem origem, Estagio estagio, List<EnderecoJson> enderecos,
-                           Instant criadoEm, Instant atualizadoEm, long versao) {
+                           Integer qtdUsuarios, Origem origem, Estagio estagio, String responsavelId,
+                           List<EnderecoJson> enderecos, Instant criadoEm, Instant atualizadoEm, long versao) {
 
         static EmpresaResponse de(Empresa e) {
             return new EmpresaResponse(e.id(), e.tipoPessoa(), e.documento(), e.razaoSocial(),
                     e.nomeFantasia(), e.inscricaoEstadual(), e.inscricaoMunicipal(), e.segmento(),
-                    e.porte(), e.qtdUsuarios(), e.origem(), e.estagio(), e.enderecos().stream().map(EnderecoJson::de).toList(),
+                    e.porte(), e.qtdUsuarios(), e.origem(), e.estagio(), e.responsavelId(), e.enderecos().stream().map(EnderecoJson::de).toList(),
                     e.criadoEm(), e.atualizadoEm(), e.versao());
         }
 
-        /** O cliente não vê a origem, que é informação comercial interna da Performa. */
+        /** O cliente não vê a origem nem o responsável, que são informação interna da Performa. */
         static EmpresaResponse paraCliente(Empresa e) {
             EmpresaResponse r = de(e);
             return new EmpresaResponse(r.id(), r.tipoPessoa(), r.documento(), r.razaoSocial(), r.nomeFantasia(),
                     r.inscricaoEstadual(), r.inscricaoMunicipal(), r.segmento(), r.porte(), r.qtdUsuarios(), null,
-                    r.estagio(), r.enderecos(), r.criadoEm(), r.atualizadoEm(), r.versao());
+                    r.estagio(), null, r.enderecos(), r.criadoEm(), r.atualizadoEm(), r.versao());
         }
     }
 }

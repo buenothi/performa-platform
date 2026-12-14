@@ -4,6 +4,35 @@
   <header class="topo">
     <div class="titulo">
       <h1><pf-icone nome="empresa" />{{ e.razaoSocial }}</h1>
+      <!-- Quem do time cuida da empresa: é o que alimenta o filtro "Minhas" do painel. -->
+      <span class="responsavel">
+        <span class="mudo">Responsável:</span>
+        @if (sessao.pode('clientes:editar')) {
+          <button mat-button type="button" [matMenuTriggerFor]="menuResponsavel" [disabled]="mudandoResponsavel()"
+                  aria-label="Trocar o responsável pela empresa">
+            {{ time.nome(e.responsavelId) ?? 'ninguém' }}
+          </button>
+          <mat-menu #menuResponsavel="matMenu">
+            @if (sessao.me()?.usuarioId; as eu) {
+              @if (e.responsavelId !== eu) {
+                <button mat-menu-item type="button" (click)="definirResponsavel(eu)">Eu cuido desta empresa</button>
+                <mat-divider />
+              }
+            }
+            @for (p of time.ativas(); track p.id) {
+              <button mat-menu-item type="button" (click)="definirResponsavel(p.id)" [disabled]="p.id === e.responsavelId">
+                {{ p.nome }}@if (p.id === e.responsavelId) { (atual) }
+              </button>
+            }
+            @if (e.responsavelId) {
+              <mat-divider />
+              <button mat-menu-item type="button" (click)="definirResponsavel(null)">Ninguém</button>
+            }
+          </mat-menu>
+        } @else {
+          <strong>{{ time.nome(e.responsavelId) ?? 'ninguém' }}</strong>
+        }
+      </span>
     </div>
     <div class="acoes">
       @if (sessao.pode('clientes:editar')) {

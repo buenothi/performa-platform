@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,7 @@ import br.com.performacloud.platform.core.contatos.Contatos;
 import br.com.performacloud.platform.core.contatos.ResumoDoContato;
 import br.com.performacloud.platform.core.contratos.ContratoAtivado;
 import br.com.performacloud.platform.core.contratos.Contratos;
+import br.com.performacloud.platform.core.contratos.ResumoDoContrato;
 import br.com.performacloud.platform.core.contratos.StatusDoContratoAlterado;
 import br.com.performacloud.platform.core.contratos.internal.dominio.Contrato;
 import br.com.performacloud.platform.core.contratos.internal.dominio.Contrato.Ator;
@@ -37,6 +39,7 @@ import br.com.performacloud.platform.core.contratos.internal.dominio.ContratoRep
 import br.com.performacloud.platform.core.contratos.internal.dominio.DocumentoDoContrato;
 import br.com.performacloud.platform.core.contratos.internal.dominio.EmpresaNaoEncontradaException;
 import br.com.performacloud.platform.core.contratos.internal.dominio.ModeloRepositorio;
+import br.com.performacloud.platform.core.contratos.internal.dominio.MudancaDeStatus;
 import br.com.performacloud.platform.core.contratos.internal.dominio.PendenciasException;
 import br.com.performacloud.platform.core.contratos.internal.dominio.StatusContrato;
 import br.com.performacloud.platform.core.contratos.internal.dominio.TransicaoInvalidaException;
@@ -387,5 +390,25 @@ public class ContratoService implements Contratos {
             }
         }
         return mapa;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ResumoDoContrato> resumosParaOPainel() {
+        List<ResumoDoContrato> resumos = new ArrayList<>();
+        for (StatusContrato status : List.of(StatusContrato.AGUARDANDO_ASSINATURA, StatusContrato.ASSINADO,
+                StatusContrato.ATIVO)) {
+            for (Contrato c : contratos.listar(null, status, 1000)) {
+                // Entrada no status atual: a última mudança para ele na linha do tempo.
+                Instant desde = c.historico().stream()
+                        .filter(m -> m.para() == status)
+                        .map(MudancaDeStatus::em)
+                        .max(Comparator.naturalOrder())
+                        .orElse(c.atualizadoEm());
+                resumos.add(new ResumoDoContrato(c.id(), c.empresaId(), c.numero(), status.name(), desde,
+                        c.condicoes().vigenciaInicio(), c.valorMensalTotal(), c.valorImplantacaoTotal(), c.ativadoEm()));
+            }
+        }
+        return resumos;
     }
 }

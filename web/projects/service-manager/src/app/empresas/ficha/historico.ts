@@ -17,8 +17,11 @@ function papeis(d: Record<string, unknown>): string {
   return lista.length ? ` (${lista.map((p) => PAPEIS[p]?.toLowerCase() ?? p).join(', ')})` : '';
 }
 
-/** Frase do histórico em português, sem dado pessoal (a auditoria não guarda). */
-export function textoDoEvento(e: EventoHistorico): string {
+/**
+ * Frase do histórico em português, sem dado pessoal (a auditoria não guarda). {@code nome} dá o nome de uma pessoa do
+ * time pelo id (troca de responsável).
+ */
+export function textoDoEvento(e: EventoHistorico, nome: (id: string) => string | null = () => null): string {
   const d = e.detalhes ?? {};
   switch (e.acao) {
     case 'EMPRESA_CRIADA':
@@ -31,6 +34,10 @@ export function textoDoEvento(e: EventoHistorico): string {
       return `Estágio mudou de ${ESTAGIOS[d['de'] as Estagio] ?? d['de']} para ${ESTAGIOS[d['para'] as Estagio] ?? d['para']}${
         d['motivo'] ? `. Motivo: ${d['motivo']}` : ''
       }`;
+    case 'RESPONSAVEL_ALTERADO': {
+      const para = d['para'] as string | null | undefined;
+      return para ? `Responsável passou a ser ${nome(para) ?? 'outra pessoa do time'}` : 'Empresa ficou sem responsável';
+    }
     case 'CONTATO_CRIADO':
       return `Contato cadastrado${papeis(d)}`;
     case 'CONTATO_ATUALIZADO':

@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +20,7 @@ import br.com.performacloud.platform.core.clientes.EmpresaCriada;
 import br.com.performacloud.platform.core.clientes.Empresas;
 import br.com.performacloud.platform.core.clientes.EstagioDaEmpresaAlterado;
 import br.com.performacloud.platform.core.clientes.FichaDaEmpresa;
+import br.com.performacloud.platform.core.clientes.ResponsavelDaEmpresaAlterado;
 import br.com.performacloud.platform.core.clientes.SituacaoDaEmpresa;
 import br.com.performacloud.platform.core.clientes.internal.dominio.DadosCadastrais;
 import br.com.performacloud.platform.core.clientes.internal.dominio.Documento;
@@ -60,7 +62,12 @@ public class EmpresaService implements Empresas {
         }
         String usuario = TenantContext.exigir().usuarioId();
         Instant agora = clock.instant();
-        Empresa empresa = repositorio.salvar(Empresa.nova(uuidV7(agora), documento, dados, usuario, agora));
+        Empresa nova = Empresa.nova(uuidV7(agora), documento, dados, usuario, agora);
+        // Quem cadastra passa a cuidar da empresa; dá para trocar depois na ficha.
+        if (TenantContext.exigir().operador()) {
+            nova.definirResponsavel(usuario);
+        }
+        Empresa empresa = repositorio.salvar(nova);
         eventos.publishEvent(new EmpresaCriada(UUID.randomUUID(), empresa.id(), usuario, agora));
         return empresa;
     }
@@ -103,7 +110,7 @@ public class EmpresaService implements Empresas {
                 .map(e -> new SituacaoDaEmpresa(e.id(), e.razaoSocial(), e.nomeFantasia(), e.estagio().name(),
                         e.qtdUsuarios(),
                         e.enderecos().stream().anyMatch(end -> end.tipo() == TipoEndereco.SEDE && end.codigoIbge() != null),
-                        e.atualizadoEm()))
+                        e.responsavelId(), e.criadoEm(), e.atualizadoEm()))
                 .toList();
     }
 
@@ -168,6 +175,23 @@ public class EmpresaService implements Empresas {
         Empresa salva = repositorio.salvar(empresa);
         eventos.publishEvent(new EstagioDaEmpresaAlterado(UUID.randomUUID(), salva.id(), usuario,
                 anterior.name(), novo.name(), motivo == null || motivo.isBlank() ? null : motivo.strip(), agora));
+        return salva;
+    }
+
+    /** Troca a pessoa do time que cuida da empresa. Só o time Performa. */
+    public Empresa definirResponsavel(UUID id, long versaoEsperada, String responsavelId) {
+        TenantContext contexto = TenantContext.exigir();
+        if (!contexto.operador()) {
+            throw new AccessDeniedException("Só o time Performa define o responsável");
+        }
+        Empresa empresa = buscarNaVersao(id, versaoEsperada);
+        String anterior = empresa.responsavelId();
+        if (!empresa.definirResponsavel(responsavelId)) {
+            return empresa;
+        }
+        Empresa salva = repositorio.salvar(empresa);
+        eventos.publishEvent(new ResponsavelDaEmpresaAlterado(UUID.randomUUID(), salva.id(), contexto.usuarioId(),
+                anterior, salva.responsavelId(), clock.instant()));
         return salva;
     }
 
