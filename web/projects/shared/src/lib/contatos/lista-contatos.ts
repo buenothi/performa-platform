@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { formatarTelefone } from '../documento';
 import { Contato, PAPEIS } from '../modelo';
+import { DISCADOR } from '../telefonia';
 
 /** Contatos em cartões: cabe na tela larga do time e no celular do cliente. */
 @Component({
@@ -39,7 +40,8 @@ import { Contato, PAPEIS } from '../modelo';
               }
               @if (c.telefone) {
                 <dt>Telefone</dt>
-                <dd><a [href]="'tel:+55' + c.telefone">{{ tel(c.telefone) }}</a></dd>
+                <!-- No Service Manager, com o softphone pronto, o clique liga pela central; senão é um link tel:. -->
+                <dd><a [href]="'tel:+55' + c.telefone" (click)="ligar($event, c.telefone, c.nome)">{{ tel(c.telefone) }}</a></dd>
               }
               @if (c.whatsapp) {
                 <dt>WhatsApp</dt>
@@ -81,4 +83,11 @@ export class ListaContatos {
   readonly remover = output<Contato>();
   protected readonly rotulos = PAPEIS;
   protected readonly tel = formatarTelefone;
+  private readonly discador = inject(DISCADOR, { optional: true });
+
+  protected ligar(evento: Event, numero: string, nome: string): void {
+    if (!this.discador?.pronto()) return;
+    evento.preventDefault();
+    this.discador.ligar(numero, nome, true);
+  }
 }

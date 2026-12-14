@@ -61,7 +61,68 @@ const integracoes = [
     campos: [campo('url_base', 'Endereço da Evolution API', false, true, 'Ex.: https://evolution.seudominio.com.br'), campo('instancia_padrao', 'Instância padrão', false, false),
       campo('api_key', 'API key global', true, true, 'AUTHENTICATION_API_KEY do servidor da Evolution')],
     configurada: false, atualizadoEm: null, versao: 0 },
+  // Central de telefonia do softphone. Para testar com uma central de verdade (ex.: um Asterisk com WebRTC), suba a
+  // API simulada com MOCK_PABX_WSS=wss://... MOCK_PABX_DOMINIO=... MOCK_RAMAL_SENHA=... (ramal 2001 do Thiago).
+  { tipo: 'PABX', nome: 'Telefonia (PABX em nuvem)', descricao: 'Central que o softphone do Service Manager usa para ligar e atender',
+    ativa: !!process.env.MOCK_PABX_WSS, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
+    campos: [{ ...campo('servidor_wss', 'Endereço WebSocket seguro (WSS) da central', false, true,
+        'Ex.: wss://pabx.seudominio.com.br:8089/ws. A central precisa aceitar ramais WebRTC'), valor: process.env.MOCK_PABX_WSS ?? null, preenchido: !!process.env.MOCK_PABX_WSS },
+      { ...campo('dominio_sip', 'Domínio SIP', false, true, 'Domínio ou IP em que os ramais se registram (ex.: pabx.seudominio.com.br)'),
+        valor: process.env.MOCK_PABX_DOMINIO ?? null, preenchido: !!process.env.MOCK_PABX_DOMINIO },
+      campo('prefixo_externo', 'Prefixo para ligação externa', false, false, 'Dígitos que a central pede antes de um número de fora (ex.: 0). Usado no Ligar dos contatos'),
+      campo('servidores_ice', 'Servidores STUN/TURN', false, false, 'Separados por vírgula. Ex.: stun:stun.l.google.com:19302, turn:turn.seudominio.com.br:3478'),
+      campo('turn_usuario', 'Usuário do TURN', false, false), campo('turn_senha', 'Senha do TURN', true, false)],
+    configurada: !!process.env.MOCK_PABX_WSS, atualizadoEm: process.env.MOCK_PABX_WSS ? diasAtras(1) : null, versao: 0 },
 ];
+
+// Ramais do time (módulo Telefonia). Senha fica só aqui no servidor simulado, como no real (cifrada).
+const ramais = [
+  { usuarioId: 'u-time', numero: '2001', usuarioSip: '2001', nomeExibicao: null, ativo: true, temSenha: true, atualizadoEm: diasAtras(1), versao: 0 },
+];
+const senhasDosRamais = new Map([['u-time', process.env.MOCK_RAMAL_SENHA ?? 'senha-simulada']]);
+const valorDe = (i, nome) => i.campos.find((c) => c.nome === nome)?.valor ?? null;
+
+function rotasDeTelefonia({ req, res, corpo, ator, p, json, problema }) {
+  let m;
+  if (p === '/api/v1/telefonia/ramais' && req.method === 'GET') {
+    const pabx = integracoes.find((i) => i.tipo === 'PABX');
+    return json(res, { centralLigada: pabx.ativa, cofreDisponivel: true, ramais }), true;
+  }
+  if ((m = p.match(/^\/api\/v1\/telefonia\/ramais\/([^/]+)$/))) {
+    const id = decodeURIComponent(m[1]);
+    const atual = ramais.find((r) => r.usuarioId === id);
+    if (req.method === 'DELETE') {
+      if (!atual) return problema(res, 404, 'Esta pessoa ainda não tem ramal'), true;
+      ramais.splice(ramais.indexOf(atual), 1);
+      senhasDosRamais.delete(id);
+      res.writeHead(204).end();
+      return true;
+    }
+    if (req.method === 'PUT') {
+      const numero = String(corpo.numero ?? '').trim();
+      if (!/^\d{2,10}$/.test(numero)) return problema(res, 400, 'Ramal inválido: use de 2 a 10 dígitos (ex.: 2001)'), true;
+      if (ramais.some((r) => r.numero === numero && r.usuarioId !== id)) return problema(res, 409, `O ramal ${numero} já é de outra pessoa do time`), true;
+      if (corpo.senha) senhasDosRamais.set(id, corpo.senha);
+      if (corpo.ativo && !senhasDosRamais.has(id)) return problema(res, 400, 'Informe a senha do ramal para ativá-lo'), true;
+      const r = { usuarioId: id, numero, usuarioSip: corpo.usuarioSip?.trim() || numero, nomeExibicao: corpo.nomeExibicao?.trim() || null,
+        ativo: !!corpo.ativo, temSenha: senhasDosRamais.has(id), atualizadoEm: agora(), versao: atual ? atual.versao + 1 : 0 };
+      if (atual) ramais.splice(ramais.indexOf(atual), 1, r); else ramais.push(r);
+      return json(res, r), true;
+    }
+  }
+  if (p === '/api/v1/telefonia/minha-linha' && req.method === 'GET') {
+    const pabx = integracoes.find((i) => i.tipo === 'PABX');
+    if (!pabx.ativa) return problema(res, 409, 'A telefonia ainda não foi ligada em Configurações > Telefonia'), true;
+    const r = ramais.find((x) => x.usuarioId === ator.usuarioId && x.ativo);
+    if (!r) return problema(res, 409, 'Você ainda não tem um ramal ativo. Peça ao administrador'), true;
+    const ice = (valorDe(pabx, 'servidores_ice') ?? '').split(/[,;\s]+/).filter(Boolean)
+      .map((urls) => ({ urls, username: urls.startsWith('turn') ? valorDe(pabx, 'turn_usuario') : null, credential: null }));
+    return json(res, { servidorWss: valorDe(pabx, 'servidor_wss'), dominioSip: valorDe(pabx, 'dominio_sip'),
+      prefixoExterno: valorDe(pabx, 'prefixo_externo'), servidoresIce: ice, ramal: r.numero, usuarioSip: r.usuarioSip,
+      nomeExibicao: r.nomeExibicao, senha: senhasDosRamais.get(r.usuarioId) }), true;
+  }
+  return false;
+}
 
 function rotasExtras({ req, res, corpo, ator, p, json, problema }) {
   let m;
@@ -125,9 +186,10 @@ const convite = (req, u) => {
 /** Devolve true se tratou a rota. */
 export function rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problema }) {
   const p = url.pathname;
-  if (!p.startsWith('/api/v1/usuarios') && !p.startsWith('/api/v1/configuracoes') && !p.startsWith('/api/v1/catalogo')) return false;
+  if (!['/api/v1/usuarios', '/api/v1/configuracoes', '/api/v1/catalogo', '/api/v1/telefonia'].some((x) => p.startsWith(x))) return false;
   if (ator.tenantType !== 'OPERADOR') return problema(res, 403, 'Só o time Performa.'), true;
   if (rotasExtras({ req, res, corpo, ator, p, json, problema })) return true;
+  if (rotasDeTelefonia({ req, res, corpo, ator, p, json, problema })) return true;
   let m;
 
   if (p === '/api/v1/configuracoes/dados-da-performa') {
