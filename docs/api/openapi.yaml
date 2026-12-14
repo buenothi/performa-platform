@@ -43,6 +43,8 @@ tags:
     description: |
       Ajustes centralizados do Service Manager (só PERFORMA_ADMIN). Os usuários do time ficam no
       Auth Server (ADR-0004): ver `usuarios-auth-server.yaml`.
+  - name: Telefonia
+    description: Softphone do Service Manager (WebRTC) e ramais do time na central em nuvem.
 paths:
   /api/v1/me:
     get:
@@ -1169,7 +1171,7 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
   /api/v1/configuracoes/integracoes/{tipo}:
     parameters:
-      - { name: tipo, in: path, required: true, schema: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION] } }
+      - { name: tipo, in: path, required: true, schema: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION, PABX] } }
     put:
       tags: [Configurações]
       operationId: salvarIntegracao
@@ -1209,6 +1211,103 @@ paths:
               schema: { $ref: '#/components/schemas/Problema' }
         '412':
           description: Outra pessoa salvou depois da sua leitura
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/telefonia/ramais:
+    get:
+      tags: [Telefonia]
+      operationId: listarRamais
+      summary: Ramais do time na central em nuvem
+      description: |
+        Exige `configuracoes:ler`. A senha SIP nunca volta: só `temSenha`. A central em si é a integração `PABX`
+        (`/api/v1/configuracoes/integracoes/PABX`).
+      responses:
+        '200':
+          description: Ramais e situação da central
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  centralLigada: { type: boolean }
+                  cofreDisponivel: { type: boolean }
+                  ramais: { type: array, items: { $ref: '#/components/schemas/Ramal' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/telefonia/ramais/{usuarioId}:
+    parameters:
+      - { name: usuarioId, in: path, required: true, description: Id do usuário do time no Auth Server, schema: { type: string } }
+    put:
+      tags: [Telefonia]
+      operationId: salvarRamal
+      summary: Cria ou altera o ramal de uma pessoa do time
+      description: |
+        Exige `configuracoes:editar`. Sem `If-Match` cria; com ele altera aquela versão. `senha` vazia ou ausente
+        mantém a gravada (AES-GCM). Ativar exige senha. O número é único no time.
+      parameters:
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [numero]
+              properties:
+                numero: { type: string, pattern: '^\d{2,10}$' }
+                usuarioSip: { type: string, description: Vazio usa o número }
+                nomeExibicao: { type: string, maxLength: 60 }
+                ativo: { type: boolean }
+                senha: { type: string, format: password, writeOnly: true }
+      responses:
+        '200':
+          description: Salvo
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ramal' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409':
+          description: Número já é de outra pessoa, ou o servidor está sem PERFORMA_CHAVE_SEGREDOS
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+        '412':
+          description: Outra pessoa salvou depois da sua leitura
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+    delete:
+      tags: [Telefonia]
+      operationId: removerRamal
+      summary: Tira o ramal da pessoa
+      responses:
+        '204': { description: Removido }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/telefonia/minha-linha:
+    get:
+      tags: [Telefonia]
+      operationId: minhaLinha
+      summary: O que o softphone precisa para registrar o ramal de quem está logado
+      description: |
+        Exige `telefonia:usar` (todo o time). Devolve a senha SIP **só do próprio ramal**, com
+        `Cache-Control: no-store`. O navegador abre o WebSocket direto com a central (WebRTC).
+      responses:
+        '200':
+          description: Linha pronta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinhaTelefonica' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409':
+          description: Central desligada ou pessoa sem ramal ativo (o softphone fica desligado)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problema' }
@@ -1307,6 +1406,36 @@ components:
             id: { type: string, format: uuid }
             atualizadoEm: { type: string, format: date-time }
             versao: { type: integer, format: int64 }
+    Ramal:
+      type: object
+      properties:
+        usuarioId: { type: string }
+        numero: { type: string }
+        usuarioSip: { type: string }
+        nomeExibicao: { type: [string, 'null'] }
+        ativo: { type: boolean }
+        temSenha: { type: boolean }
+        atualizadoEm: { type: string, format: date-time }
+        versao: { type: integer, format: int64 }
+    LinhaTelefonica:
+      type: object
+      properties:
+        servidorWss: { type: string, example: 'wss://pabx.exemplo.com.br:8089/ws' }
+        dominioSip: { type: string }
+        prefixoExterno: { type: [string, 'null'], description: Dígitos antes de um número de fora (ex. 0) }
+        servidoresIce:
+          type: array
+          description: No formato RTCIceServer do navegador
+          items:
+            type: object
+            properties:
+              urls: { type: string }
+              username: { type: [string, 'null'] }
+              credential: { type: [string, 'null'] }
+        ramal: { type: string }
+        usuarioSip: { type: string }
+        nomeExibicao: { type: [string, 'null'] }
+        senha: { type: string, format: password }
     Integracao:
       type: object
       properties:

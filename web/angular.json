@@ -31,6 +31,12 @@
             ],
             "styles": [
               "projects/service-manager/src/styles.scss"
+            ],
+            "allowedCommonJsDependencies": [
+              "jssip",
+              "debug",
+              "events",
+              "sdp-transform"
             ]
           },
           "configurations": {
