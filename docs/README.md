@@ -7,4 +7,5 @@
 - [Configurações](configuracoes.md): usuários do time, convite por link e dados da Performa.
 - [Vendas](vendas.md): funil de leads por canal, tarefas de follow-up e conversão em empresa.
 - [Telefonia](telefonia.md): softphone do Service Manager (WebRTC), ramais do time e o que a central precisa aceitar.
+- [Arquivos](arquivos.md): onde ficam os contratos (banco, S3/MinIO, Google Drive, Dropbox), migração e passo a passo das credenciais.
 - [API de usuários do time](api/usuarios-auth-server.yaml): servida pelo Auth Server, via BFF.

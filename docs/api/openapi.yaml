@@ -1158,7 +1158,7 @@ paths:
     get:
       tags: [Configurações]
       operationId: listarIntegracoes
-      summary: Asaas, Clicksign, WhatsApp oficial e Evolution
+      summary: Asaas, Clicksign, WhatsApp, Evolution, PABX e destinos de arquivos
       description: |
         Exige `configuracoes:ler`. Segredos nunca voltam: cada campo secreto diz só se está preenchido e
         os 4 últimos caracteres. `cofreDisponivel=false` quando falta `PERFORMA_CHAVE_SEGREDOS` no servidor.
@@ -1176,7 +1176,7 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
   /api/v1/configuracoes/integracoes/{tipo}:
     parameters:
-      - { name: tipo, in: path, required: true, schema: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION, PABX] } }
+      - { name: tipo, in: path, required: true, schema: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION, PABX, ARMAZENAMENTO_S3, GOOGLE_DRIVE, DROPBOX] } }
     put:
       tags: [Configurações]
       operationId: salvarIntegracao
@@ -1313,6 +1313,103 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
         '409':
           description: Central desligada ou pessoa sem ramal ativo (o softphone fica desligado)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/configuracoes/armazenamento:
+    get:
+      tags: [Configurações]
+      operationId: buscarArmazenamento
+      summary: Destino dos arquivos novos, arquivos por destino e migração
+      description: Exige `configuracoes:ler`. Um destino está `disponivel` quando a integração dele está ligada.
+      responses:
+        '200':
+          description: Situação do armazenamento
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Armazenamento' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    put:
+      tags: [Configurações]
+      operationId: alterarArmazenamento
+      summary: Troca o destino dos arquivos novos
+      description: |
+        Exige `configuracoes:editar`. Antes de trocar para S3, Google Drive ou Dropbox, grava, lê e apaga um
+        arquivo de teste; se falhar, responde 422 com o motivo. Arquivos antigos ficam onde estão até a migração.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DestinoDeArquivosRequest' }
+      responses:
+        '200':
+          description: Trocado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Armazenamento' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409':
+          description: Há uma migração em andamento
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+        '412':
+          description: Outra pessoa mudou o armazenamento depois da sua leitura
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+        '422':
+          description: O destino não pôde ser usado (integração desligada, credencial recusada, bucket inexistente)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/configuracoes/armazenamento/testar:
+    post:
+      tags: [Configurações]
+      operationId: testarArmazenamento
+      summary: Grava, lê e apaga um arquivo de teste no destino
+      description: Exige `configuracoes:editar`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DestinoDeArquivosRequest' }
+      responses:
+        '204': { description: Funcionou }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422':
+          description: Falhou, com o motivo em `detail`
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/configuracoes/armazenamento/migracao:
+    post:
+      tags: [Configurações]
+      operationId: migrarArquivos
+      summary: Move para o destino atual os arquivos que estão em outro
+      description: |
+        Exige `configuracoes:editar`. Roda em segundo plano: para cada arquivo, copia, lê de volta, confere o
+        SHA-256, aponta o índice para a cópia e só então apaga a original. Acompanhe por `GET` (campo `migracao`).
+      responses:
+        '202':
+          description: Começou
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MigracaoDeArquivos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409':
+          description: Já há uma migração em andamento
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problema' }
@@ -1779,6 +1876,43 @@ components:
                 nome: { type: string }
                 empresa: { type: [string, 'null'] }
                 estagio: { $ref: '#/components/schemas/EstagioDoLead' }
+    DestinoDeArquivosRequest:
+      type: object
+      required: [destino]
+      properties:
+        destino: { type: string, enum: [BANCO, S3, GOOGLE_DRIVE, DROPBOX] }
+    MigracaoDeArquivos:
+      type: object
+      description: Última migração desde que a Core API subiu (todos nulos/zero se nenhuma).
+      properties:
+        emAndamento: { type: boolean }
+        destino: { type: [string, 'null'], enum: [BANCO, S3, GOOGLE_DRIVE, DROPBOX, null] }
+        total: { type: integer }
+        movidos: { type: integer }
+        falhas: { type: integer }
+        ultimaFalha: { type: [string, 'null'] }
+        iniciadaEm: { type: [string, 'null'], format: date-time }
+        terminadaEm: { type: [string, 'null'], format: date-time }
+        iniciadaPor: { type: [string, 'null'] }
+    Armazenamento:
+      type: object
+      properties:
+        destino: { type: string, enum: [BANCO, S3, GOOGLE_DRIVE, DROPBOX] }
+        versao: { type: integer, format: int64 }
+        atualizadoEm: { type: [string, 'null'], format: date-time }
+        atualizadoPor: { type: [string, 'null'] }
+        destinos:
+          type: array
+          items:
+            type: object
+            properties:
+              destino: { type: string, enum: [BANCO, S3, GOOGLE_DRIVE, DROPBOX] }
+              nome: { type: string }
+              integracao: { type: [string, 'null'], description: Tipo da integração com as credenciais }
+              disponivel: { type: boolean }
+              arquivos: { type: integer, format: int64 }
+        foraDoDestino: { type: integer, format: int64, description: Arquivos em outro destino }
+        migracao: { $ref: '#/components/schemas/MigracaoDeArquivos' }
     DadosServico:
       type: object
       required: [codigo, nome, cobranca, valorMensal]

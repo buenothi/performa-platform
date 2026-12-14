@@ -41,6 +41,9 @@ compartilhada: um contato criado no Service Manager aparece no Smart Cloud. Ctrl
 - Vendas: 10 leads em todos os estágios do funil (LinkedIn, Instagram, WhatsApp, indicação...), com tarefas
   atrasadas, de hoje e próximas, e linha do tempo. Thiago e Mariana são os responsáveis. Converter um lead
   (ficha do lead › Converter em empresa) cria a empresa e o contato. Código em `vendas-simuladas.mjs`.
+- Armazenamento (Configurações > Armazenamento): começa no banco com os PDFs dos contratos; a integração
+  S3 / MinIO já vem ligada, então dá para trocar o destino e ver a migração andar (um arquivo a cada 400 ms).
+  Drive e Dropbox aparecem indisponíveis até você ligar a integração. Bucket `erro` simula o teste falhando.
 - Histórico, consulta de CNPJ e de CEP (qualquer número válido devolve um cadastro de exemplo).
 - Tudo que você cadastra, edita ou remove vale até parar o processo; ao subir de novo, os dados voltam ao
   original.
