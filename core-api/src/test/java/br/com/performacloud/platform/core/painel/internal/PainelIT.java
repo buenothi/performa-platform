@@ -3,8 +3,11 @@ package br.com.performacloud.platform.core.painel.internal;
 import static br.com.performacloud.platform.core.TokensDeTeste.operador;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -23,6 +26,8 @@ import com.jayway.jsonpath.JsonPath;
 
 import br.com.performacloud.platform.core.BancoDeTeste;
 import br.com.performacloud.platform.core.DocumentosDeTeste;
+import br.com.performacloud.platform.core.TokensDeTeste;
+import br.com.performacloud.platform.core.shared.TipoTenant;
 
 /** Painel do time: pendências por empresa a partir de Clientes e Contatos. */
 @SpringBootTest
@@ -66,6 +71,57 @@ class PainelIT {
     void clienteNaoVeOPainel() throws Exception {
         mvc.perform(get("/api/v1/painel").with(br.com.performacloud.platform.core.TokensDeTeste.cliente(UUID.randomUUID(), "CLIENTE_ADMIN")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void quemCadastraViraResponsavelEDaParaTrocar() throws Exception {
+        String ana = UUID.randomUUID().toString();
+        String body = mvc.perform(post("/api/v1/empresas")
+                        .with(TokensDeTeste.token(TokensDeTeste.TENANT_PERFORMA, TipoTenant.OPERADOR, "PERFORMA_COMERCIAL", ana))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"documento\":\"" + DocumentosDeTeste.cnpj() + "\",\"razaoSocial\":\"Painel Responsável Ltda\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.responsavelId").value(ana))
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(body, "$.id"));
+        int versao = JsonPath.read(body, "$.versao");
+
+        String bruno = UUID.randomUUID().toString();
+        mvc.perform(put("/api/v1/empresas/" + id + "/responsavel").with(operador("PERFORMA_COMERCIAL"))
+                        .header("If-Match", "\"" + versao + "\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"responsavelId\":\"" + bruno + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.responsavelId").value(bruno));
+
+        mvc.perform(get("/api/v1/painel").with(operador("PERFORMA_TECNICO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.limites.diasParada").value(14))
+                .andExpect(jsonPath("$.empresas[?(@.id == '" + id + "')].responsavelId", contains(bruno)));
+
+        mvc.perform(get("/api/v1/empresas/" + id + "/historico").with(operador("PERFORMA_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.acao == 'RESPONSAVEL_ALTERADO')]").isNotEmpty());
+    }
+
+    @Test
+    void numerosDoPeriodoEReceitaSoParaQuemPode() throws Exception {
+        criar("Painel Números Ltda", "[]", null);
+
+        mvc.perform(get("/api/v1/painel/numeros?dias=30").with(operador("PERFORMA_TECNICO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dias").value(30))
+                .andExpect(jsonPath("$.entradasPorEstagio.LEAD", greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.pendencias.sede", greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.contratos.ativos").isNumber())
+                .andExpect(jsonPath("$.receita", nullValue()));
+
+        mvc.perform(get("/api/v1/painel/numeros?dias=90").with(operador("PERFORMA_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.receita.mensalContratada").isNumber());
+
+        mvc.perform(get("/api/v1/painel/numeros?dias=5").with(operador("PERFORMA_ADMIN")))
+                .andExpect(status().isBadRequest());
     }
 
     private UUID criar(String razaoSocial, String enderecos, Integer qtdUsuarios) throws Exception {

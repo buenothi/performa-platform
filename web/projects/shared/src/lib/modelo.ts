@@ -37,6 +37,8 @@ export interface Empresa extends DadosCadastrais {
   tipoPessoa: TipoPessoa;
   documento: string;
   estagio: Estagio;
+  /** Pessoa do time que cuida da empresa (id do usuário); null quando ninguém. O cliente sempre recebe null. */
+  responsavelId?: string | null;
   criadoEm: string;
   atualizadoEm: string;
   versao: number;
@@ -100,6 +102,7 @@ export type AcaoHistorico =
   | 'EMPRESA_CRIADA'
   | 'EMPRESA_ATUALIZADA'
   | 'ESTAGIO_ALTERADO'
+  | 'RESPONSAVEL_ALTERADO'
   | 'CONTATO_CRIADO'
   | 'CONTATO_ATUALIZADO'
   | 'CONTATO_REMOVIDO'

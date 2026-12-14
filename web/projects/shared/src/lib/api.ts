@@ -46,6 +46,10 @@ export class EmpresasApi {
     return this.http.post<Empresa>(`/api/v1/empresas/${id}/acoes/mudar-estagio`, { estagio, motivo: motivo ?? null }, versao(v));
   }
 
+  definirResponsavel(id: string, v: number, responsavelId: string | null): Observable<Empresa> {
+    return this.http.put<Empresa>(`/api/v1/empresas/${id}/responsavel`, { responsavelId }, versao(v));
+  }
+
   historico(id: string): Observable<EventoHistorico[]> {
     return this.http.get<EventoHistorico[]>(`/api/v1/empresas/${id}/historico`);
   }

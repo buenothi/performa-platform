@@ -1,0 +1,153 @@
+@switch (estado()) {
+  @case ('carregando') {
+    <div class="esqueleto" aria-busy="true" aria-label="Carregando o painel"></div>
+  }
+  @case ('erro') {
+    <p class="alerta" role="alert">
+      Não foi possível carregar o painel.
+      <button mat-button type="button" (click)="carregar()">Tentar de novo</button>
+    </p>
+  }
+  @default {
+    <div class="barra">
+      <p class="pergunta">O que precisa de alguém agora.</p>
+      <mat-button-toggle-group [value]="escopo()" (change)="trocarEscopo($event.value)" aria-label="De quem são as empresas"
+                               hideSingleSelectionIndicator>
+        <mat-button-toggle value="MINHAS">Minhas ({{ minhas().length }})</mat-button-toggle>
+        <mat-button-toggle value="TIME">Time</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+
+    <!-- O que está atrasado: cada contador filtra a lista; clicar de novo volta para todas. -->
+    <div class="contadores" role="group" aria-label="Filtrar pelo que está atrasado">
+      <button type="button" class="contador vermelho" [class.ligado]="filtro() === 'SEM_ACEITE'"
+              [attr.aria-pressed]="filtro() === 'SEM_ACEITE'" (click)="alternar('SEM_ACEITE')">
+        <span class="numero">{{ contagem().SEM_ACEITE }}</span>
+        <span class="rotulo">Contratos sem aceite há {{ limites().diasSemAceite }}+ dias</span>
+      </button>
+      <button type="button" class="contador amarelo" [class.ligado]="filtro() === 'PARADAS'"
+              [attr.aria-pressed]="filtro() === 'PARADAS'" (click)="alternar('PARADAS')">
+        <span class="numero">{{ contagem().PARADAS }}</span>
+        <span class="rotulo">Empresas paradas há {{ limites().diasParada }}+ dias</span>
+      </button>
+      <button type="button" class="contador" [class.ligado]="filtro() === 'TIME'"
+              [attr.aria-pressed]="filtro() === 'TIME'" (click)="alternar('TIME')">
+        <span class="numero">{{ contagem().TIME }}</span>
+        <span class="rotulo">Próximo passo com o time</span>
+      </button>
+      <button type="button" class="contador" [class.ligado]="filtro() === 'CLIENTE'"
+              [attr.aria-pressed]="filtro() === 'CLIENTE'" (click)="alternar('CLIENTE')">
+        <span class="numero">{{ contagem().CLIENTE }}</span>
+        <span class="rotulo">Esperando o cliente</span>
+      </button>
+      <button type="button" class="contador" [class.ligado]="filtro() === 'SEM_RESPONSAVEL'"
+              [attr.aria-pressed]="filtro() === 'SEM_RESPONSAVEL'" (click)="alternar('SEM_RESPONSAVEL')">
+        <span class="numero">{{ contagem().SEM_RESPONSAVEL }}</span>
+        <span class="rotulo">Sem responsável no time</span>
+      </button>
+    </div>
+
+    <section class="cartao lista" aria-labelledby="t-fila">
+      <div class="topo-lista">
+        <h2 id="t-fila">{{ escopo() === 'MINHAS' ? 'Minhas empresas no ciclo' : 'Empresas no ciclo' }} ({{ visiveis().length }})</h2>
+        @if (filtro() !== 'TODAS') {
+          <button mat-button type="button" (click)="alternar(filtro())">Mostrar todas</button>
+        }
+      </div>
+
+      @if (visiveis().length === 0) {
+        <p class="vazio">
+          @if (doEscopo().length === 0 && escopo() === 'MINHAS') {
+            Nenhuma empresa sua no ciclo. Na ficha da empresa, em "Responsável", você assume uma.
+            <button mat-button type="button" (click)="trocarEscopo('TIME')">Ver as do time</button>
+          } @else if (doEscopo().length === 0) {
+            Nenhuma empresa no ciclo agora. As novas entram aqui a partir de Lead.
+          } @else {
+            Nada com esse filtro. Bom sinal.
+          }
+        </p>
+      } @else if (estreito()) {
+        <ul class="cartoes">
+          @for (e of visiveis(); track e.id) {
+            <li>
+              <a class="item" [routerLink]="['/empresas', e.id]">
+                <span class="linha-1">
+                  <span class="nome">{{ e.razaoSocial }}</span>
+                  <span class="badge">{{ estagios[e.estagio] }}</span>
+                </span>
+                <span class="passo">{{ passos[e.proximoPasso] }} · {{ comQuem[e.comQuem].toLowerCase() }}</span>
+                <span class="detalhe">
+                  @if (e.contrato?.status === 'AGUARDANDO_ASSINATURA') {
+                    <span [class.parada]="e.contrato!.diasNoStatus >= limites().diasSemAceite">contrato enviado há {{ dias(e.contrato!.diasNoStatus) }}</span>
+                  } @else {
+                    @if (e.pendencias.length) { Faltam {{ e.pendencias.length }}: {{ pendenciasPorExtenso(e) }} · }
+                    <span [class.parada]="e.diasParada >= limites().diasParada">parada há {{ dias(e.diasParada) }}</span>
+                  }
+                  @if (escopo() === 'TIME') { · {{ time.nome(e.responsavelId) ?? 'sem responsável' }} }
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <table>
+          <caption class="sr">Empresas no ciclo, da parada há mais tempo para a mais recente</caption>
+          <thead>
+            <tr>
+              <th scope="col">Empresa</th>
+              <th scope="col">Estágio</th>
+              <th scope="col">Próximo passo</th>
+              <th scope="col">Cadastro</th>
+              @if (escopo() === 'TIME') { <th scope="col">Responsável</th> }
+              <th scope="col" class="num">Parada há</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of visiveis(); track e.id) {
+              <tr>
+                <td>
+                  <a class="nome" [routerLink]="['/empresas', e.id]">{{ e.razaoSocial }}</a>
+                  @if (e.nomeFantasia) { <span class="detalhe">{{ e.nomeFantasia }}</span> }
+                </td>
+                <td><span class="badge">{{ estagios[e.estagio] }}</span></td>
+                <td>
+                  {{ passos[e.proximoPasso] }}
+                  @if (e.contrato; as c) {
+                    @if (c.status === 'AGUARDANDO_ASSINATURA') {
+                      <span class="detalhe" [class.parada]="c.diasNoStatus >= limites().diasSemAceite">
+                        <a [routerLink]="['/contratos', c.id]" [queryParams]="{ empresaId: e.id }">{{ c.numero }}</a>
+                        enviado há {{ dias(c.diasNoStatus) }}
+                      </span>
+                    } @else {
+                      <span class="detalhe">
+                        <a [routerLink]="['/contratos', c.id]" [queryParams]="{ empresaId: e.id }">{{ c.numero }}</a>
+                        @if (c.vigenciaInicio) { começa em {{ c.vigenciaInicio | date: 'dd/MM' : 'UTC' }} }
+                      </span>
+                    }
+                  } @else {
+                    <span class="detalhe" [class.cliente]="e.comQuem === 'CLIENTE'">{{ comQuem[e.comQuem] }}</span>
+                  }
+                </td>
+                <td>
+                  @if (e.pendencias.length) {
+                    <span class="badge alerta-leve">Faltam {{ e.pendencias.length }}</span>
+                    <span class="detalhe">{{ pendenciasPorExtenso(e) }}</span>
+                  } @else {
+                    <span class="badge ok">Completo</span>
+                  }
+                </td>
+                @if (escopo() === 'TIME') {
+                  <td [class.sem-responsavel]="!e.responsavelId">{{ time.nome(e.responsavelId) ?? 'Sem responsável' }}</td>
+                }
+                <td class="num" [class.parada]="e.diasParada >= limites().diasParada">
+                  {{ dias(e.diasParada) }}
+                  <span class="detalhe">desde {{ e.atualizadoEm | date: 'dd/MM' }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+}

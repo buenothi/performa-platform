@@ -79,6 +79,9 @@ class EmpresaEntity {
     @Column(nullable = false)
     private Estagio estagio;
 
+    @Column(name = "responsavel_id")
+    private String responsavelId;
+
     // A versão já sobe porque atualizado_em muda em toda alteração; a coleção não precisa incrementar de novo.
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Fetch(FetchMode.SUBSELECT)
@@ -128,6 +131,7 @@ class EmpresaEntity {
         this.qtdUsuarios = empresa.qtdUsuarios();
         this.origem = empresa.origem();
         this.estagio = empresa.estagio();
+        this.responsavelId = empresa.responsavelId();
         this.atualizadoEm = empresa.atualizadoEm();
         this.atualizadoPor = empresa.atualizadoPor();
         sincronizarEnderecos(empresa.enderecos());
@@ -147,7 +151,7 @@ class EmpresaEntity {
     Empresa paraDominio() {
         DadosCadastrais dados = new DadosCadastrais(razaoSocial, nomeFantasia, inscricaoEstadual, inscricaoMunicipal,
                 segmento, porte, qtdUsuarios, origem, enderecos.stream().map(EnderecoEntity::paraDominio).toList());
-        return Empresa.reconstituir(id, tipoPessoa, documento, dados, estagio, criadoEm, criadoPor, atualizadoEm,
+        return Empresa.reconstituir(id, tipoPessoa, documento, dados, estagio, responsavelId, criadoEm, criadoPor, atualizadoEm,
                 atualizadoPor, versao);
     }
 

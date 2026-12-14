@@ -1,6 +1,7 @@
 .topo { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
 .titulo { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .titulo h1 { margin: 0; }
+.responsavel { display: inline-flex; align-items: center; gap: 2px; }
 .acoes { display: flex; gap: 12px; align-items: center; }
 .acoes .mat-mdc-button-base { white-space: nowrap; }
 .ciclo-texto { display: none; margin: 0; }

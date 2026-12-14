@@ -15,6 +15,9 @@ public interface Contratos {
      */
     Map<UUID, Set<String>> emAndamentoPorEmpresa();
 
+    /** Contratos aguardando aceite, assinados esperando a vigência e ativos, para o painel do time. */
+    List<ResumoDoContrato> resumosParaOPainel();
+
     /** Contratos enviados ao cliente que ainda esperam o aceite, do que espera há mais tempo para o mais novo. */
     List<AguardandoAceite> aguardandoAceite();
 

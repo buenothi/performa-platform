@@ -47,7 +47,7 @@ export interface ItemMenu {
                 <!-- O destaque vem direto do RouterLinkActive (classe do MDC), não de [activated]: com OnPush
                      o binding não era reavaliado ao trocar de módulo e o item anterior ficava aceso. -->
                 <a mat-list-item [routerLink]="item.rota" routerLinkActive="mdc-list-item--activated"
-                   [routerLinkActiveOptions]="{ exact: item.rota === '/' }" ariaCurrentWhenActive="page"
+                   [routerLinkActiveOptions]="item.rota === '/' ? soOInicio : { exact: false }" ariaCurrentWhenActive="page"
                    (click)="largo() || lateral.close()">
                   @if (item.icone) { <pf-icone matListItemIcon [nome]="item.icone" /> }
                   <span matListItemTitle>{{ item.rotulo }}</span>
@@ -75,7 +75,7 @@ export interface ItemMenu {
         <nav aria-label="Principal">
           @for (item of menu(); track item.rota) {
             <a mat-button [routerLink]="item.rota" routerLinkActive="ativo" ariaCurrentWhenActive="page"
-               [routerLinkActiveOptions]="{ exact: item.rota === '/' }">
+               [routerLinkActiveOptions]="item.rota === '/' ? soOInicio : { exact: false }">
               @if (item.icone) { <pf-icone matButtonIcon [nome]="item.icone" /> }
               {{ item.rotulo }}
             </a>
@@ -201,6 +201,8 @@ export interface ItemMenu {
   host: { '[attr.data-layout]': 'layout()' },
 })
 export class Shell {
+  /** Início acende só na raiz, mas com qualquer aba na URL (?aba=numeros). */
+  protected readonly soOInicio = { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' } as const;
   readonly produto = input.required<string>();
   /** Uma linha sob o nome do app, dizendo para quem ele é (ex.: "Área do time Performa"). */
   readonly descricao = input<string>('');

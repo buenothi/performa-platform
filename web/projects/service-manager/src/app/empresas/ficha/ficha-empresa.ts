@@ -27,6 +27,7 @@ import {
   STATUS_CONTRATO,
   PedirMotivo,
   Sessao,
+  NomesDoTime,
   classeDoStatus,
   formatarCep,
   formatarDocumento,
@@ -81,7 +82,9 @@ export class FichaEmpresa implements OnInit {
   protected readonly papeis = PAPEIS;
   protected readonly doc = formatarDocumento;
   protected readonly cep = formatarCep;
-  protected readonly texto = textoDoEvento;
+  protected readonly time = inject(NomesDoTime);
+  protected readonly texto = (ev: EventoHistorico) => textoDoEvento(ev, (id) => this.time.nome(id));
+  protected readonly mudandoResponsavel = signal(false);
   protected readonly autor = autorDoEvento;
   protected readonly statusContrato = STATUS_CONTRATO;
   protected readonly classeContrato = classeDoStatus;
@@ -154,6 +157,24 @@ export class FichaEmpresa implements OnInit {
       return;
     }
     this.enviarEstagio(e, novo);
+  }
+
+  protected definirResponsavel(responsavelId: string | null): void {
+    const e = this.empresa();
+    if (!e || (e.responsavelId ?? null) === responsavelId) return;
+    this.mudandoResponsavel.set(true);
+    this.api.definirResponsavel(e.id, e.versao, responsavelId).subscribe({
+      next: (atualizada) => {
+        this.mudandoResponsavel.set(false);
+        this.empresa.set(atualizada);
+        this.historico.set(null);
+        this.aviso.open(responsavelId ? `Responsável: ${this.time.nome(responsavelId)}.` : 'Empresa sem responsável.', 'Ok');
+      },
+      error: (err) => {
+        this.mudandoResponsavel.set(false);
+        this.aviso.open(mensagemDeErro(err, 'Não foi possível trocar o responsável.'), 'Ok');
+      },
+    });
   }
 
   private enviarEstagio(e: Empresa, novo: Estagio, motivo?: string): void {

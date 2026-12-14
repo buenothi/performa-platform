@@ -3,8 +3,8 @@
 // Os dados ficam em memória: o que você cadastra vale até parar o processo.
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { contratosEmAndamento, rotasDeContratos } from './contratos-simulados.mjs';
-import { rotasDeConfiguracoes } from './configuracoes-simuladas.mjs';
+import { contratosEmAndamento, resumosParaOPainel, rotasDeContratos } from './contratos-simulados.mjs';
+import { rotasDeConfiguracoes, usuarios as usuariosDoTime } from './configuracoes-simuladas.mjs';
 import { rotasDeVendas } from './vendas-simuladas.mjs';
 import { rotasDeAgenda } from './agenda-simulada.mjs';
 import { alertar, rotasDeNotificacoes } from './notificacoes-simuladas.mjs';
@@ -45,6 +45,11 @@ const empresas = [
   empresa('e9', 'Zeta Fisioterapia e Pilates Ltda', 'Zeta Fisio', '89012345000178', 'DIAGNOSTICO', 'CLINICA', { qtdUsuarios: 8 }),
   empresa('e10', 'Ômega Serviços Administrativos Ltda', null, '90123456000189', 'ENCERRADO', 'OUTRO', { qtdUsuarios: 5 }),
 ];
+
+// Responsável Performa de cada empresa: Thiago (u-time, o usuário do login simulado), Mariana ou ninguém.
+const MARIANA = usuariosDoTime[1].id;
+const RESPONSAVEIS = { e1: 'u-time', e2: MARIANA, e3: 'u-time', e4: MARIANA, e7: 'u-time', e8: 'u-time', e9: MARIANA };
+for (const e of empresas) e.responsavelId = RESPONSAVEIS[e.id] ?? null;
 
 const contato = (empresaId, nome, cargo, papeis, o = {}) => {
   const usuario = nome.split(' ')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -147,12 +152,14 @@ function atualizarEmpresa(e, dados, ator) {
   return e;
 }
 
+const LIMITES = { diasParada: 14, diasSemAceite: 7 };
+const diasDesde = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86400000));
+
 /** Mesma regra do PainelService / SituacaoNoCiclo da Core API. */
-function painel() {
+function empresasNoCiclo() {
   const emAndamento = contratosEmAndamento();
-  const porEstagio = {};
-  for (const e of empresas) porEstagio[e.estagio] = (porEstagio[e.estagio] ?? 0) + 1;
-  const linhas = empresas
+  const resumos = resumosParaOPainel();
+  return empresas
     .filter((e) => ['LEAD', 'DIAGNOSTICO', 'PROPOSTA', 'ONBOARDING'].includes(e.estagio))
     .map((e) => {
       const papeis = new Set(contatos.filter((c) => c.empresaId === e.id && !c.removido).flatMap((c) => c.papeis));
@@ -167,16 +174,64 @@ function painel() {
         : pendencias.length ? 'COMPLETAR_CADASTRO'
         : contratos.has('RASCUNHO') ? 'ENVIAR_CONTRATO'
         : ['PROPOSTA', 'ONBOARDING'].includes(e.estagio) ? 'CRIAR_CONTRATO' : 'AVANCAR_ESTAGIO';
+      const c = resumos.find((r) => r.empresaId === e.id && r.status === 'AGUARDANDO_ASSINATURA')
+        ?? resumos.find((r) => r.empresaId === e.id && r.status === 'ASSINADO');
       return {
-        id: e.id, razaoSocial: e.razaoSocial, nomeFantasia: e.nomeFantasia, estagio: e.estagio, atualizadoEm: e.atualizadoEm,
-        diasParada: Math.max(0, Math.floor((Date.now() - Date.parse(e.atualizadoEm)) / 86400000)), pendencias,
+        id: e.id, razaoSocial: e.razaoSocial, nomeFantasia: e.nomeFantasia, estagio: e.estagio, responsavelId: e.responsavelId ?? null,
+        atualizadoEm: e.atualizadoEm, diasParada: diasDesde(e.atualizadoEm), pendencias,
         comQuem: ['ACEITE_DO_CONTRATO', 'COMPLETAR_CADASTRO'].includes(proximoPasso) ? 'CLIENTE' : 'TIME', proximoPasso,
+        contrato: c ? { id: c.id, numero: c.numero, status: c.status, desde: c.desde, diasNoStatus: diasDesde(c.desde), vigenciaInicio: c.vigenciaInicio } : null,
       };
     })
     .sort((a, b) => b.diasParada - a.diasParada || b.pendencias.length - a.pendencias.length);
+}
+
+function porEstagio() {
+  const contagem = {};
+  for (const e of empresas) contagem[e.estagio] = (contagem[e.estagio] ?? 0) + 1;
+  return contagem;
+}
+
+function painel() {
+  const linhas = empresasNoCiclo();
   const porResponsavel = {};
   for (const l of linhas) porResponsavel[l.comQuem] = (porResponsavel[l.comQuem] ?? 0) + 1;
-  return { geradoEm: agora(), porEstagio, porResponsavel, empresas: linhas };
+  return { geradoEm: agora(), limites: LIMITES, porEstagio: porEstagio(), porResponsavel, empresas: linhas };
+}
+
+/**
+ * Aba Números. Sem histórico de estágios na simulação: tempos médios e entradas são exemplos proporcionais ao
+ * período; o resto sai dos dados simulados, com a mesma regra da Core API.
+ */
+function numeros(dias, comFinanceiro) {
+  const noCiclo = empresasNoCiclo();
+  const pendencias = {};
+  for (const l of noCiclo) for (const p of l.pendencias) pendencias[p] = (pendencias[p] ?? 0) + 1;
+  const escala = (n) => Math.max(0, Math.round((n * dias) / 30));
+  const resumos = resumosParaOPainel();
+  const inicio = Date.now() - dias * 86_400_000;
+  const soma = (lista, campo) => Math.round(lista.reduce((t, c) => t + c[campo], 0) * 100) / 100;
+  const ativos = resumos.filter((c) => c.status === 'ATIVO');
+  const novos = ativos.filter((c) => c.ativadoEm && Date.parse(c.ativadoEm) >= inicio);
+  return {
+    geradoEm: agora(), dias, limites: LIMITES, porEstagio: porEstagio(),
+    tempoMedioPorEstagio: { LEAD: 4.2, DIAGNOSTICO: 6.5, PROPOSTA: 11.3, ONBOARDING: 2.1 },
+    entradasPorEstagio: { LEAD: escala(6), DIAGNOSTICO: escala(4), PROPOSTA: escala(3), ONBOARDING: escala(2), ATIVO: novos.length,
+      SUSPENSO: dias >= 90 ? 1 : 0, ENCERRADO: dias >= 365 ? 1 : 0 },
+    cicloMedioDias: novos.length ? 23.5 : null, ciclosConcluidos: novos.length,
+    pendencias, noCiclo: noCiclo.length, semResponsavel: noCiclo.filter((l) => !l.responsavelId).length,
+    paradas: noCiclo.filter((l) => l.diasParada >= LIMITES.diasParada).length,
+    contratos: {
+      aguardandoAceite: resumos.filter((c) => c.status === 'AGUARDANDO_ASSINATURA').length,
+      semAceiteHaMaisDe: resumos.filter((c) => c.status === 'AGUARDANDO_ASSINATURA' && diasDesde(c.desde) >= LIMITES.diasSemAceite).length,
+      aguardandoVigencia: resumos.filter((c) => c.status === 'ASSINADO').length,
+      ativos: ativos.length,
+    },
+    receita: comFinanceiro ? {
+      mensalContratada: soma(ativos, 'valorMensal'), mensalNova: soma(novos, 'valorMensal'),
+      implantacao: soma(novos, 'valorImplantacao'), mensalAAtivar: soma(resumos.filter((c) => c.status === 'ASSINADO'), 'valorMensal'),
+    } : null,
+  };
 }
 
 /**
@@ -190,7 +245,7 @@ const REGRAS = [
   ['OPERADOR', LER, /^\/api\/v1\/consultas\/cep\//, 'clientes:editar'],
   ['CLIENTE', LER, /^\/api\/v1\/consultas\/cnpj\//, 'clientes:criar'],
   ['CLIENTE', LER, /^\/api\/v1\/consultas\/cep\//, 'minha-empresa:editar'],
-  ['OPERADOR', LER, /^\/api\/v1\/painel$/, 'clientes:ler'],
+  ['OPERADOR', LER, /^\/api\/v1\/painel(\/numeros)?$/, 'clientes:ler'],
   ['OPERADOR', LER, /^\/api\/v1\/empresas\/[^/]+\/contatos/, 'contatos:ler'],
   ['OPERADOR', null, /^\/api\/v1\/empresas\/[^/]+\/contatos/, 'contatos:editar'],
   ['OPERADOR', null, /^\/api\/v1\/empresas\/[^/]+\/contratos\/[^/]+\/acoes\/ativar$/, 'contratos:ativar'],
@@ -254,13 +309,18 @@ async function api(req, res, ator) {
   if (ator.tenantType === 'CLIENTE') {
     const minha = empresas.find((e) => e.id === ator.tenantId);
     if (!minha) return problema(res, 404, 'Empresa não encontrada.');
-    if (p === '/api/v1/minha-empresa' && req.method === 'GET') return json(res, minha);
+    if (p === '/api/v1/minha-empresa' && req.method === 'GET') return json(res, { ...minha, responsavelId: null });
     if (p === '/api/v1/minha-empresa' && req.method === 'PUT') return json(res, atualizarEmpresa(minha, corpo, ator));
     if ((m = p.match(/^\/api\/v1\/minha-empresa\/contatos\/?(.*)$/))) return rotasDeContatos(req, res, minha.id, m[1], corpo, ator);
     return problema(res, 403, 'Não permitido para usuário de cliente.');
   }
 
   if (p === '/api/v1/painel' && req.method === 'GET') return json(res, painel());
+  if (p === '/api/v1/painel/numeros' && req.method === 'GET') {
+    const dias = Number(url.searchParams.get('dias') ?? 30);
+    if (![7, 30, 90, 365].includes(dias)) return problema(res, 400, 'Período inválido: use 7, 30, 90 ou 365 dias');
+    return json(res, numeros(dias, ator.permissoes.includes('painel:financeiro')));
+  }
   if (p === '/api/v1/empresas' && req.method === 'GET') {
     const busca = (url.searchParams.get('busca') ?? '').toLowerCase();
     const numeros = busca.replace(/\D/g, '');
@@ -274,6 +334,7 @@ async function api(req, res, ator) {
     const documento = corpo.documento.replace(/\D/g, '');
     if (empresas.some((e) => e.documento === documento)) return problema(res, 409, 'Já existe uma empresa com este documento.');
     const e = { ...corpo, documento, id: randomUUID(), tipoPessoa: documento.length === 14 ? 'PJ' : 'PF', estagio: 'LEAD',
+      responsavelId: ator.usuarioId,
       criadoEm: agora(), atualizadoEm: agora(), versao: 1 };
     empresas.unshift(e);
     registrar(e.id, 'EMPRESA_CRIADA', 'empresa', e.id, ator);
@@ -292,6 +353,15 @@ async function api(req, res, ator) {
       if (corpo.estagio === 'SUSPENSO' || corpo.estagio === 'ENCERRADO') {
         alertar('EMPRESA_SUSPENSA_OU_ENCERRADA', `${e.razaoSocial} foi ${corpo.estagio === 'SUSPENSO' ? 'suspensa' : 'encerrada'}`,
           corpo.motivo ? `Motivo: ${corpo.motivo}` : 'Sem motivo informado.');
+      }
+      return json(res, e);
+    }
+    if (resto === '/responsavel' && req.method === 'PUT') {
+      const de = e.responsavelId ?? null;
+      const para = corpo.responsavelId || null;
+      if (de !== para) {
+        Object.assign(e, { responsavelId: para, versao: e.versao + 1 });
+        registrar(e.id, 'RESPONSAVEL_ALTERADO', 'empresa', e.id, ator, { de, para });
       }
       return json(res, e);
     }

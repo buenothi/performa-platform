@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import br.com.performacloud.platform.core.clientes.EmpresaAtualizada;
 import br.com.performacloud.platform.core.clientes.EmpresaCriada;
 import br.com.performacloud.platform.core.clientes.EstagioDaEmpresaAlterado;
+import br.com.performacloud.platform.core.clientes.ResponsavelDaEmpresaAlterado;
 import br.com.performacloud.platform.core.contatos.ContatoAlterado;
 import br.com.performacloud.platform.core.contratos.StatusDoContratoAlterado;
 import br.com.performacloud.platform.core.shared.TipoTenant;
@@ -53,6 +54,15 @@ class AuditoriaListener {
                         ? Map.of("de", evento.de(), "para", evento.para())
                         : Map.of("de", evento.de(), "para", evento.para(), "motivo", evento.motivo()),
                 evento.ocorridoEm());
+    }
+
+    @ApplicationModuleListener
+    void on(ResponsavelDaEmpresaAlterado evento) {
+        Map<String, Object> depois = new LinkedHashMap<>();
+        depois.put("de", evento.de());
+        depois.put("para", evento.para());
+        registrar(evento.eventId(), evento.empresaId(), evento.ator(), TipoTenant.OPERADOR, "RESPONSAVEL_ALTERADO",
+                "empresa", evento.empresaId(), depois, evento.ocorridoEm());
     }
 
     @ApplicationModuleListener

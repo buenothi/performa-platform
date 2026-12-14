@@ -157,6 +157,8 @@ const docModelo = (m) => ({
   versoes: m.versoes.map(({ corpo, ...x }) => x).reverse(), atualizadoEm: m.atualizadoEm, versao: m.versao,
 });
 
+const diasAtras = (d) => new Date(Date.now() - d * 86_400_000).toISOString();
+
 let seqNumero = 1;
 const contratos = [];
 
@@ -180,7 +182,30 @@ function exemplosIniciais() {
   contratos.push(novoContrato('e2', { modeloId: 'm1', vigenciaInicio: '2027-01-01', itens, variaveisManuais: { prazo_implantacao: '15 dias' } }));
   const aguardando = novoContrato('e1', { modeloId: 'm1', vigenciaInicio: '2027-01-01', itens, variaveisManuais: { prazo_implantacao: '10 dias' } });
   enviar(aguardando);
+  // Enviado há 11 dias, para aparecer como atrasado no painel.
+  aguardando.historico.at(-1).em = diasAtras(11);
   contratos.push(aguardando);
+  // Clientes ativos (Beta e Delta), para a receita na aba Números do painel.
+  for (const [empresaId, usuarios, dias] of [['e4', 12, 20], ['e7', 40, 75]]) {
+    const ativo = novoContrato(empresaId, { modeloId: 'm1', vigenciaInicio: diasAtras(dias).slice(0, 10), variaveisManuais: { prazo_implantacao: '10 dias' },
+      itens: [{ descricao: 'Plano Essencial (por usuário)', quantidade: usuarios, valorUnitario: 89.9, valorImplantacao: 450 }] });
+    ativo.status = 'ATIVO';
+    ativo.ativadoEm = diasAtras(dias);
+    ativo.historico.push({ de: 'RASCUNHO', para: 'ATIVO', motivo: null, atorTipo: 'SISTEMA', em: diasAtras(dias) });
+    contratos.push(ativo);
+  }
+}
+
+/** Mesma forma de Contratos.resumosParaOPainel da Core API. */
+export function resumosParaOPainel() {
+  return contratos
+    .filter((c) => ['AGUARDANDO_ASSINATURA', 'ASSINADO', 'ATIVO'].includes(c.status))
+    .map((c) => {
+      const t = totais(c);
+      const desde = c.historico.filter((h) => h.para === c.status).at(-1)?.em ?? c.atualizadoEm;
+      return { id: c.id, empresaId: c.empresaId, numero: c.numero, status: c.status, desde, vigenciaInicio: c.vigenciaInicio,
+        valorMensal: t.valorMensalTotal, valorImplantacao: t.valorImplantacaoTotal, ativadoEm: c.ativadoEm };
+    });
 }
 
 // ---- regras simuladas ------------------------------------------------------------------------------------------

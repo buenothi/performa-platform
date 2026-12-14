@@ -39,6 +39,8 @@ public final class Permissoes {
     public static final String LEMBRETES_USAR = "lembretes:usar";
     /** Usar o softphone do Service Manager (o ramal de cada um fica em Configurações &gt; Telefonia). */
     public static final String TELEFONIA_USAR = "telefonia:usar";
+    /** Ver a receita no painel (aba Números). */
+    public static final String PAINEL_FINANCEIRO = "painel:financeiro";
     /** Gerenciar os usuários do time Performa. A regra vale no Auth Server (papel PERFORMA_ADMIN); aqui serve à tela. */
     public static final String USUARIOS_GERENCIAR = "usuarios:gerenciar";
 
@@ -46,7 +48,7 @@ public final class Permissoes {
             "PERFORMA_ADMIN", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
                     AUDITORIA_LER, CONTRATOS_LER, CONTRATOS_EDITAR, CONTRATOS_ATIVAR, MODELOS_LER, MODELOS_EDITAR,
                     CONFIGURACOES_LER, CONFIGURACOES_EDITAR, USUARIOS_GERENCIAR, CATALOGO_LER, CATALOGO_EDITAR, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR,
-                    VENDAS_LER, VENDAS_EDITAR),
+                    VENDAS_LER, VENDAS_EDITAR, PAINEL_FINANCEIRO),
             "PERFORMA_COMERCIAL", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
                     CONTRATOS_LER, CONTRATOS_EDITAR, MODELOS_LER, CATALOGO_LER, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR,
                     VENDAS_LER, VENDAS_EDITAR),
