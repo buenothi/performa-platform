@@ -39,6 +39,11 @@ tags:
     description: Contratos gerados a partir de um modelo, do rascunho à ativação.
   - name: Catálogo
     description: Serviços que a Performa oferece, com preços (time Performa).
+  - name: Vendas
+    description: |
+      Funil de leads do time Performa (Facebook, Instagram, LinkedIn, WhatsApp, indicação...), com tarefas
+      de prospecção e follow-up e a linha do tempo de cada lead. O lead ganho vira empresa. Exige `vendas:ler`
+      ou `vendas:editar` (PERFORMA_ADMIN e PERFORMA_COMERCIAL). Ver docs/vendas.md.
   - name: Agenda
     description: Agenda de cada pessoa do time (Google e Outlook por OAuth). Ver docs/agenda.md.
   - name: Notificações
@@ -1764,6 +1769,289 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/vendas/leads:
+    get:
+      tags: [Vendas]
+      operationId: listarLeads
+      summary: Leads do funil, com o resumo das tarefas em aberto
+      parameters:
+        - { name: estagio, in: query, schema: { $ref: '#/components/schemas/EstagioDoLead' } }
+        - { name: canal, in: query, schema: { $ref: '#/components/schemas/Canal' } }
+        - { name: responsavel, in: query, description: 'Id da pessoa do time, ou `eu` para o usuário logado', schema: { type: string } }
+        - { name: busca, in: query, description: 'Procura no nome, empresa, e-mail e campanha', schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: Até 500 leads, os alterados mais recentemente primeiro
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Lead' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Vendas]
+      operationId: criarLead
+      summary: Cadastra um lead no estágio Novo
+      description: Sem responsável informado, o lead fica com quem cadastrou.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosLead' }
+      responses:
+        '201':
+          description: Criado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/vendas/leads/{leadId}:
+    parameters:
+      - $ref: '#/components/parameters/LeadId'
+    get:
+      tags: [Vendas]
+      operationId: buscarLead
+      summary: Um lead
+      responses:
+        '200':
+          description: O lead (o resumo de tarefas vem zerado; use /tarefas)
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Vendas]
+      operationId: atualizarLead
+      summary: Edita os dados e o responsável
+      description: Estágio e conversão têm ações próprias. Trocar o responsável anota na linha do tempo.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosLead' }
+      responses:
+        '200':
+          description: Atualizado
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+  /api/v1/vendas/leads/{leadId}/acoes/mover:
+    post:
+      tags: [Vendas]
+      operationId: moverLead
+      summary: Muda o estágio (arrastar o cartão no funil)
+      description: PERDIDO exige `motivo`. Lead já convertido em empresa fica em GANHO (409).
+      parameters:
+        - $ref: '#/components/parameters/LeadId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estagio]
+              properties:
+                estagio: { $ref: '#/components/schemas/EstagioDoLead' }
+                motivo: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '200':
+          description: Movido (ou já estava nesse estágio)
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+  /api/v1/vendas/leads/{leadId}/acoes/converter:
+    post:
+      tags: [Vendas]
+      operationId: converterLead
+      summary: Liga o lead à empresa cadastrada a partir dele e o marca como Ganho
+      description: |
+        Fim do fluxo "Converter em empresa": a tela Nova empresa cria a empresa (módulo Clientes) e chama
+        esta ação. Exige `vendas:editar` e `clientes:criar`. Publica o evento `LeadConvertido`.
+      parameters:
+        - $ref: '#/components/parameters/LeadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [empresaId]
+              properties:
+                empresaId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Convertido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+        '422':
+          description: A empresa não existe
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/vendas/leads/{leadId}/interacoes:
+    parameters:
+      - $ref: '#/components/parameters/LeadId'
+    get:
+      tags: [Vendas]
+      operationId: listarInteracoes
+      summary: Linha do tempo do lead, da mais nova para a mais antiga
+      responses:
+        '200':
+          description: Interações
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Interacao' } }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    post:
+      tags: [Vendas]
+      operationId: registrarInteracao
+      summary: Registra nota, ligação, mensagem ou reunião
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo, descricao]
+              properties:
+                tipo: { type: string, enum: [NOTA, LIGACAO, WHATSAPP, EMAIL, REUNIAO, MENSAGEM_REDE] }
+                descricao: { type: string, maxLength: 4000 }
+      responses:
+        '201':
+          description: Registrada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Interacao' }
+        '400': { $ref: '#/components/responses/Invalido' }
+  /api/v1/vendas/leads/{leadId}/tarefas:
+    parameters:
+      - $ref: '#/components/parameters/LeadId'
+    get:
+      tags: [Vendas]
+      operationId: listarTarefasDoLead
+      summary: Tarefas do lead, em aberto primeiro
+      responses:
+        '200':
+          description: Tarefas
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TarefaDeVenda' } }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    post:
+      tags: [Vendas]
+      operationId: criarTarefaDeVenda
+      summary: Agenda uma tarefa de prospecção ou follow-up
+      description: Sem responsável informado, fica com o responsável do lead (ou com quem criou).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosTarefaDeVenda' }
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TarefaDeVenda' }
+        '400': { $ref: '#/components/responses/Invalido' }
+  /api/v1/vendas/tarefas:
+    get:
+      tags: [Vendas]
+      operationId: listarTarefasAbertas
+      summary: Tarefas em aberto de todos os leads, da mais atrasada à mais distante
+      parameters:
+        - { name: responsavel, in: query, description: 'Id da pessoa do time, ou `eu`', schema: { type: string } }
+      responses:
+        '200':
+          description: Tarefas, com o lead de cada uma
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TarefaDeVenda' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/vendas/tarefas/{tarefaId}:
+    parameters:
+      - $ref: '#/components/parameters/TarefaId'
+    put:
+      tags: [Vendas]
+      operationId: atualizarTarefaDeVenda
+      summary: Edita uma tarefa em aberto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosTarefaDeVenda' }
+      responses:
+        '200':
+          description: Atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TarefaDeVenda' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+    delete:
+      tags: [Vendas]
+      operationId: excluirTarefaDeVenda
+      summary: Exclui a tarefa
+      responses:
+        '204': { description: Excluída }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/vendas/tarefas/{tarefaId}/acoes/concluir:
+    post:
+      tags: [Vendas]
+      operationId: concluirTarefaDeVenda
+      summary: Conclui e registra na linha do tempo do lead
+      description: Vira uma interação do mesmo tipo da tarefa (OUTRO vira NOTA), com a nota de como foi.
+      parameters:
+        - $ref: '#/components/parameters/TarefaId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nota: { type: [string, 'null'], maxLength: 3000 }
+      responses:
+        '200':
+          description: Concluída
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TarefaDeVenda' }
+        '409': { $ref: '#/components/responses/TransicaoInvalida' }
+  /api/v1/vendas/tarefas/{tarefaId}/acoes/reabrir:
+    post:
+      tags: [Vendas]
+      operationId: reabrirTarefaDeVenda
+      summary: Reabre uma tarefa concluída
+      parameters:
+        - $ref: '#/components/parameters/TarefaId'
+      responses:
+        '200':
+          description: Reaberta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TarefaDeVenda' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
 components:
   securitySchemes:
     bearer:
@@ -1790,6 +2078,16 @@ components:
       schema: { type: string, format: uuid }
     ContratoId:
       name: contratoId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    LeadId:
+      name: leadId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TarefaId:
+      name: tarefaId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -1838,6 +2136,102 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemaComPendencias' }
   schemas:
+    Canal:
+      type: string
+      enum: [FACEBOOK, INSTAGRAM, LINKEDIN, WHATSAPP, GOOGLE, SITE, INDICACAO, EVENTO, PROSPECCAO, OUTRO]
+    EstagioDoLead:
+      type: string
+      enum: [NOVO, EM_CONTATO, QUALIFICADO, PROPOSTA, NEGOCIACAO, GANHO, PERDIDO]
+    PessoaDoTime:
+      type: object
+      description: Alguém do time; o nome é o do momento em que foi gravado.
+      properties:
+        id: { type: string }
+        nome: { type: [string, 'null'] }
+    DadosLead:
+      type: object
+      required: [nome, canal]
+      properties:
+        nome: { type: string, maxLength: 200, description: Nome da pessoa }
+        empresa: { type: [string, 'null'], maxLength: 200 }
+        documento: { type: [string, 'null'], description: 'CNPJ ou CPF (14 ou 11 dígitos), opcional' }
+        cargo: { type: [string, 'null'], maxLength: 100 }
+        email: { type: [string, 'null'], format: email }
+        telefone: { type: [string, 'null'], description: DDD e número }
+        whatsapp: { type: [string, 'null'], description: DDD e número }
+        canal: { $ref: '#/components/schemas/Canal' }
+        campanha: { type: [string, 'null'], maxLength: 150 }
+        valorEstimado: { type: [number, 'null'], minimum: 0, description: Valor mensal estimado (R$) }
+        observacoes: { type: [string, 'null'], maxLength: 2000 }
+        responsavelId: { type: [string, 'null'] }
+        responsavelNome: { type: [string, 'null'] }
+    Lead:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        empresa: { type: [string, 'null'] }
+        documento: { type: [string, 'null'] }
+        cargo: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        telefone: { type: [string, 'null'] }
+        whatsapp: { type: [string, 'null'] }
+        canal: { $ref: '#/components/schemas/Canal' }
+        campanha: { type: [string, 'null'] }
+        valorEstimado: { type: [number, 'null'] }
+        observacoes: { type: [string, 'null'] }
+        estagio: { $ref: '#/components/schemas/EstagioDoLead' }
+        estagioDesde: { type: string, format: date-time }
+        motivoPerda: { type: [string, 'null'] }
+        responsavel: { oneOf: [{ $ref: '#/components/schemas/PessoaDoTime' }, { type: 'null' }] }
+        empresaId: { type: [string, 'null'], format: uuid, description: Empresa em que o lead virou cliente }
+        capturado: { type: boolean, description: 'Chegou pela captura automática (anúncio, formulário)' }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+        versao: { type: integer }
+        proximaTarefaEm: { type: [string, 'null'], format: date-time, description: Só na lista }
+        tarefasAbertas: { type: integer, description: Só na lista }
+        tarefasAtrasadas: { type: integer, description: Só na lista }
+    Interacao:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tipo:
+          type: string
+          enum: [NOTA, LIGACAO, WHATSAPP, EMAIL, REUNIAO, MENSAGEM_REDE, ESTAGIO, TAREFA_CONCLUIDA, CONVERSAO, CRIACAO]
+        descricao: { type: string }
+        autor: { $ref: '#/components/schemas/PessoaDoTime' }
+        em: { type: string, format: date-time }
+    DadosTarefaDeVenda:
+      type: object
+      required: [tipo, titulo, venceEm]
+      properties:
+        tipo: { type: string, enum: [LIGACAO, WHATSAPP, EMAIL, REUNIAO, MENSAGEM_REDE, OUTRO] }
+        titulo: { type: string, maxLength: 200 }
+        venceEm: { type: string, format: date-time }
+        responsavelId: { type: [string, 'null'] }
+        responsavelNome: { type: [string, 'null'] }
+    TarefaDeVenda:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        leadId: { type: string, format: uuid }
+        tipo: { type: string, enum: [LIGACAO, WHATSAPP, EMAIL, REUNIAO, MENSAGEM_REDE, OUTRO] }
+        titulo: { type: string }
+        venceEm: { type: string, format: date-time }
+        responsavel: { oneOf: [{ $ref: '#/components/schemas/PessoaDoTime' }, { type: 'null' }] }
+        concluidaEm: { type: [string, 'null'], format: date-time }
+        criadoEm: { type: string, format: date-time }
+        lead:
+          description: Só na lista de tarefas do time
+          oneOf:
+            - type: 'null'
+            - type: object
+              properties:
+                id: { type: string, format: uuid }
+                nome: { type: string }
+                empresa: { type: [string, 'null'] }
+                estagio: { $ref: '#/components/schemas/EstagioDoLead' }
     ProvedorDeAgenda:
       type: object
       properties:

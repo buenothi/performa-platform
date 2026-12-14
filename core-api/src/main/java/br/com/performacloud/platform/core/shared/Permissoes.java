@@ -29,6 +29,8 @@ public final class Permissoes {
     public static final String MODELOS_EDITAR = "modelos:editar";
     public static final String CATALOGO_LER = "catalogo:ler";
     public static final String CATALOGO_EDITAR = "catalogo:editar";
+    public static final String VENDAS_LER = "vendas:ler";
+    public static final String VENDAS_EDITAR = "vendas:editar";
     public static final String CONFIGURACOES_LER = "configuracoes:ler";
     public static final String CONFIGURACOES_EDITAR = "configuracoes:editar";
     /** Conectar a própria agenda (Google, Outlook) e ver os eventos no Service Manager. Todo o time. */
@@ -46,9 +48,10 @@ public final class Permissoes {
             "PERFORMA_ADMIN", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
                     AUDITORIA_LER, CONTRATOS_LER, CONTRATOS_EDITAR, CONTRATOS_ATIVAR, MODELOS_LER, MODELOS_EDITAR,
                     CONFIGURACOES_LER, CONFIGURACOES_EDITAR, USUARIOS_GERENCIAR, CATALOGO_LER, CATALOGO_EDITAR, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR,
-                    PAINEL_FINANCEIRO),
+                    VENDAS_LER, VENDAS_EDITAR, PAINEL_FINANCEIRO),
             "PERFORMA_COMERCIAL", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
-                    CONTRATOS_LER, CONTRATOS_EDITAR, MODELOS_LER, CATALOGO_LER, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR),
+                    CONTRATOS_LER, CONTRATOS_EDITAR, MODELOS_LER, CATALOGO_LER, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR,
+                    VENDAS_LER, VENDAS_EDITAR),
             "PERFORMA_FINANCEIRO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, CATALOGO_LER, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR),
             "PERFORMA_JURIDICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, MODELOS_LER, MODELOS_EDITAR, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR),
             "PERFORMA_TECNICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, CATALOGO_LER, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR),

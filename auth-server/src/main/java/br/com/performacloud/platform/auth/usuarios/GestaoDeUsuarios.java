@@ -66,6 +66,10 @@ public class GestaoDeUsuarios {
     public record UsuarioComConvite(Usuario usuario, Convite convite) {
     }
 
+    /** Só o que outra tela precisa para mostrar e escolher uma pessoa do time. */
+    public record PessoaDoTime(UUID id, String nome) {
+    }
+
     // ---------------------------------------------------------------- consultas
 
     @Transactional(readOnly = true)
@@ -74,6 +78,12 @@ public class GestaoDeUsuarios {
                 .param("operador", operador())
                 .query((rs, i) -> linha(rs))
                 .list();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PessoaDoTime> time() {
+        return listar().stream().filter(u -> u.situacao() != Situacao.DESATIVADO)
+                .map(u -> new PessoaDoTime(u.id(), u.nome())).toList();
     }
 
     @Transactional(readOnly = true)

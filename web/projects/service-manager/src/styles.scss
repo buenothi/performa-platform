@@ -4,3 +4,6 @@
 // Service Manager: desktop-first e denso, para o time operar muitos clientes.
 @include material.tema(-1);
 @include material.texto-compacto;
+
+// Cartão do funil sendo arrastado (Vendas): a prévia vai para o <body>, fora do estilo do componente.
+app-cartao-lead.cdk-drag-preview { box-shadow: 0 8px 24px rgba(0, 0, 0, .18); border-radius: 10px; }

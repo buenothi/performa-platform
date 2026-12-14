@@ -16,7 +16,7 @@ import {
   Painel,
   PainelApi,
   Sessao,
-  TimeApi,
+  NomesDoTime,
   passaNoFiltro as passa,
 } from '@performa/shared';
 
@@ -38,7 +38,7 @@ const CHAVE_ESCOPO = 'pf.painel.escopo';
 })
 export class HojeNoPainel {
   protected readonly sessao = inject(Sessao);
-  protected readonly time = inject(TimeApi);
+  protected readonly time = inject(NomesDoTime);
   private readonly api = inject(PainelApi);
   protected readonly painel = signal<Painel | null>(null);
   protected readonly estado = signal<'carregando' | 'ok' | 'erro'>('carregando');

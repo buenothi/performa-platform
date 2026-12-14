@@ -1,0 +1,60 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { MatTabsModule } from '@angular/material/tabs';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Icone } from '@performa/shared';
+
+/** Módulo Vendas: título e abas do funil e das tarefas. Cada aba é uma rota (/vendas e /vendas/tarefas). */
+@Component({
+  selector: 'app-modulo-vendas',
+  imports: [Icone, RouterLink, RouterLinkActive, RouterOutlet, MatTabsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <h1><pf-icone nome="vendas" />Vendas</h1>
+    <nav
+      mat-tab-nav-bar
+      mat-stretch-tabs="false"
+      mat-align-tabs="start"
+      [tabPanel]="painel"
+      aria-label="Seções de vendas"
+      class="abas"
+    >
+      <a
+        mat-tab-link
+        routerLink="/vendas"
+        routerLinkActive
+        #funil="routerLinkActive"
+        [routerLinkActiveOptions]="soOCaminho"
+        [active]="funil.isActive"
+        >Funil</a
+      >
+      <a
+        mat-tab-link
+        routerLink="/vendas/tarefas"
+        routerLinkActive
+        #tarefas="routerLinkActive"
+        [routerLinkActiveOptions]="soOCaminho"
+        [active]="tarefas.isActive"
+        >Tarefas</a
+      >
+    </nav>
+    <mat-tab-nav-panel #painel><router-outlet /></mat-tab-nav-panel>
+  `,
+  styles: `
+    h1 {
+      margin-bottom: 8px;
+    }
+    .abas {
+      margin-bottom: 20px;
+      background: transparent;
+    }
+  `,
+})
+export class ModuloVendas {
+  /** As abas ficam ativas também com os filtros na URL. */
+  protected readonly soOCaminho = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    matrixParams: 'ignored',
+    fragment: 'ignored',
+  } as const;
+}

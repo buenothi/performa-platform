@@ -27,7 +27,7 @@ import {
   STATUS_CONTRATO,
   PedirMotivo,
   Sessao,
-  TimeApi,
+  NomesDoTime,
   classeDoStatus,
   formatarCep,
   formatarDocumento,
@@ -82,7 +82,7 @@ export class FichaEmpresa implements OnInit {
   protected readonly papeis = PAPEIS;
   protected readonly doc = formatarDocumento;
   protected readonly cep = formatarCep;
-  protected readonly time = inject(TimeApi);
+  protected readonly time = inject(NomesDoTime);
   protected readonly texto = (ev: EventoHistorico) => textoDoEvento(ev, (id) => this.time.nome(id));
   protected readonly mudandoResponsavel = signal(false);
   protected readonly autor = autorDoEvento;

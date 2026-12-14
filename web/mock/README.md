@@ -38,6 +38,9 @@ compartilhada: um contato criado no Service Manager aparece no Smart Cloud. Ctrl
   (Sorriso Pleno) e um contrato aguardando aceite na empresa do cliente, para ver o aceite no Smart Cloud.
   A prévia imita o motor de modelos (troca variáveis e repete `{{#each itens}}`) e o link do PDF abre o
   contrato em HTML. Código em `contratos-simulados.mjs`.
+- Vendas: 10 leads em todos os estágios do funil (LinkedIn, Instagram, WhatsApp, indicação...), com tarefas
+  atrasadas, de hoje e próximas, e linha do tempo. Thiago e Mariana são os responsáveis. Converter um lead
+  (ficha do lead › Converter em empresa) cria a empresa e o contato. Código em `vendas-simuladas.mjs`.
 - Alertas e lembretes (`notificacoes-simuladas.mjs`): Slack ligado em Integrações, três alertas ligados e
   um histórico com um envio que falhou, para ver o "Reenviar". Nada sai de verdade: "Enviar teste", suspender
   ou encerrar uma empresa e os lembretes só aparecem no histórico de Configurações > Alertas.

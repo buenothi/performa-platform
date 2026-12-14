@@ -2,6 +2,9 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { Sessao } from '@performa/shared';
 
+/** Vendas é do comercial e do administrador; quem abrir o link sem permissão volta para o Início. */
+const podeVender: CanActivateFn = () => inject(Sessao).pode('vendas:ler') || inject(Router).createUrlTree(['/']);
+
 /** Configurações é só do administrador; quem abrir o link sem permissão volta para Empresas. */
 const podeConfigurar: CanActivateFn = () =>
   inject(Sessao).pode('configuracoes:ler') || inject(Router).createUrlTree(['/empresas']);
@@ -12,6 +15,29 @@ export const routes: Routes = [
     pathMatch: 'full',
     title: 'Início · Performa Service Manager',
     loadComponent: () => import('./painel/painel').then((m) => m.PainelDoTime),
+  },
+  {
+    path: 'vendas',
+    loadComponent: () => import('./vendas/modulo-vendas').then((m) => m.ModuloVendas),
+    canActivate: [podeVender],
+    children: [
+      {
+        path: '',
+        title: 'Funil de vendas · Performa Service Manager',
+        loadComponent: () => import('./vendas/funil').then((m) => m.Funil),
+      },
+      {
+        path: 'tarefas',
+        title: 'Tarefas de vendas · Performa Service Manager',
+        loadComponent: () => import('./vendas/tarefas').then((m) => m.TarefasDeVendas),
+      },
+    ],
+  },
+  {
+    path: 'vendas/leads/:id',
+    title: 'Lead · Performa Service Manager',
+    canActivate: [podeVender],
+    loadComponent: () => import('./vendas/ficha-lead').then((m) => m.FichaLead),
   },
   {
     path: 'empresas',

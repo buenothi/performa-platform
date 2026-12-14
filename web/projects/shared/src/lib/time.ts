@@ -1,33 +1,24 @@
-import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { PessoaDoTime, TimeApi } from './vendas';
 
 /**
- * Pessoa do time Performa, no formato enxuto que todo o time pode ler (Auth Server, GET /api/v1/usuarios/time, que
- * vem com o módulo Vendas). A lista traz só quem está ativo ou com convite pendente.
- */
-export interface PessoaDoTime {
-  id: string;
-  nome: string;
-}
-
-/**
- * Nomes das pessoas do time, para mostrar e escolher o responsável de uma empresa. Carrega uma vez por sessão; se a
- * lista não vier (Auth Server fora do ar), as telas mostram "Pessoa fora do time" em vez do nome.
+ * Nomes das pessoas do time, para mostrar e escolher o responsável de uma empresa. Carrega a lista uma vez por
+ * sessão (GET /api/v1/usuarios/time, só quem está ativo ou com convite pendente); se ela não vier, as telas mostram
+ * "Pessoa fora do time" em vez do nome.
  */
 @Injectable({ providedIn: 'root' })
-export class TimeApi {
-  private readonly http = inject(HttpClient);
-  private readonly pessoasCarregadas = signal<PessoaDoTime[] | null>(null);
+export class NomesDoTime {
+  private readonly api = inject(TimeApi);
+  private readonly carregadas = signal<PessoaDoTime[] | null>(null);
   private pedido = false;
 
   /** Quem pode cuidar de uma empresa. */
   readonly ativas = computed(() => {
     this.carregar();
-    return this.pessoasCarregadas() ?? [];
+    return this.carregadas() ?? [];
   });
-  private readonly pessoas = this.ativas;
 
-  private readonly porId = computed(() => new Map(this.pessoas().map((p) => [p.id, p.nome])));
+  private readonly porId = computed(() => new Map(this.ativas().map((p) => [p.id, p.nome])));
 
   nome(id: string | null | undefined): string | null {
     if (!id) return null;
@@ -38,9 +29,9 @@ export class TimeApi {
   private carregar(): void {
     if (this.pedido) return;
     this.pedido = true;
-    this.http.get<PessoaDoTime[]>('/api/v1/usuarios/time').subscribe({
-      next: (lista) => this.pessoasCarregadas.set(lista),
-      error: () => this.pessoasCarregadas.set([]),
+    this.api.pessoas().subscribe({
+      next: (lista) => this.carregadas.set(lista),
+      error: () => this.carregadas.set([]),
     });
   }
 }
