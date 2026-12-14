@@ -1624,7 +1624,7 @@ components:
           type: object
           additionalProperties: { type: integer }
           description: Entradas em cada estágio no período (LEAD = empresas novas).
-        cicloMedioDias: { type: [number, 'null'], description: Do Lead à primeira ativação, para as ativadas no período. }
+        cicloMedioDias: { type: [number, 'null'], description: 'Do Lead à primeira ativação, para as ativadas no período.' }
         ciclosConcluidos: { type: integer, description: Empresas ativadas pela primeira vez no período. }
         pendencias: { type: object, additionalProperties: { type: integer }, description: Empresas no ciclo com cada pendência. }
         noCiclo: { type: integer }
