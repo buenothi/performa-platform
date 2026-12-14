@@ -39,6 +39,8 @@ tags:
     description: Contratos gerados a partir de um modelo, do rascunho à ativação.
   - name: Catálogo
     description: Serviços que a Performa oferece, com preços (time Performa).
+  - name: Agenda
+    description: Agenda de cada pessoa do time (Google e Outlook por OAuth). Ver docs/agenda.md.
   - name: Notificações
     description: |
       Alertas do time (Slack, Teams, WhatsApp oficial e Evolution), lembretes agendados e o histórico dos
@@ -1017,6 +1019,105 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/TransicaoInvalida' }
+  /api/v1/agenda/conexoes:
+    get:
+      tags: [Agenda]
+      operationId: listarConexoesDeAgenda
+      summary: Provedores de agenda e a conexão da pessoa logada em cada um
+      description: Exige `agenda:usar`. `disponivel=false` enquanto o administrador não liga a integração do provedor.
+      responses:
+        '200':
+          description: Um item por provedor
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  provedores: { type: array, items: { $ref: '#/components/schemas/ProvedorDeAgenda' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/agenda/conexoes/{provedor}:
+    parameters:
+      - { name: provedor, in: path, required: true, schema: { type: string, enum: [google, microsoft] } }
+    post:
+      tags: [Agenda]
+      operationId: conectarAgenda
+      summary: Começa a conexão (OAuth com PKCE)
+      description: |
+        Exige `agenda:usar`. Devolve o endereço do Google ou da Microsoft para onde o navegador deve ir. O `state`
+        vale 10 minutos, é de uso único e só serve para a mesma pessoa.
+      responses:
+        '200':
+          description: Endereço de autorização
+          content:
+            application/json:
+              schema: { type: object, properties: { url: { type: string, format: uri } } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409':
+          description: Integração do provedor desligada ou sem chave de segredos no servidor
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+    delete:
+      tags: [Agenda]
+      operationId: desconectarAgenda
+      summary: Apaga a conexão (e revoga o token no Google)
+      responses:
+        '204': { description: Desconectada }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/agenda/retorno/{provedor}:
+    parameters:
+      - { name: provedor, in: path, required: true, schema: { type: string, enum: [google, microsoft] } }
+    get:
+      tags: [Agenda]
+      operationId: retornoDaAgenda
+      summary: Volta do OAuth (o provedor chama, pelo BFF)
+      description: |
+        Exige `agenda:usar`. Sempre redireciona para `/agenda?provedor=...&conexao=ok` ou
+        `/agenda?provedor=...&conexao=erro&motivo=CANCELADA|RECUSADA|AUTORIZACAO_INVALIDA|NAO_CONFIGURADA|RECONECTAR|INDISPONIVEL`.
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        '302': { description: Volta para a tela de Agenda }
+  /api/v1/agenda/eventos:
+    get:
+      tags: [Agenda]
+      operationId: listarEventosDaAgenda
+      summary: Eventos das agendas conectadas pela pessoa logada
+      description: |
+        Exige `agenda:usar`. No máximo 93 dias. Agenda que falhar vira um aviso e as outras continuam (ex.:
+        `RECONECTAR` quando a pessoa tirou o acesso no provedor).
+      parameters:
+        - { name: de, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: ate, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: Eventos em ordem de início
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  de: { type: string, format: date-time }
+                  ate: { type: string, format: date-time }
+                  eventos: { type: array, items: { $ref: '#/components/schemas/EventoDeAgenda' } }
+                  avisos:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        provedor: { type: string, enum: [GOOGLE, MICROSOFT] }
+                        conta: { type: [string, 'null'] }
+                        motivo: { type: string, enum: [NAO_CONFIGURADA, RECONECTAR, INDISPONIVEL] }
+                        mensagem: { type: string }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
   /api/v1/configuracoes/dados-da-performa:
     get:
       tags: [Configurações]
@@ -1157,7 +1258,7 @@ paths:
     get:
       tags: [Configurações]
       operationId: listarIntegracoes
-      summary: Asaas, Clicksign, WhatsApp, Evolution, PABX e destinos de arquivos
+      summary: Asaas, Clicksign, WhatsApp, Evolution, PABX, destinos de arquivos e apps OAuth da Agenda
       description: |
         Exige `configuracoes:ler`. Segredos nunca voltam: cada campo secreto diz só se está preenchido e
         os 4 últimos caracteres. `cofreDisponivel=false` quando falta `PERFORMA_CHAVE_SEGREDOS` no servidor.
@@ -1175,7 +1276,7 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
   /api/v1/configuracoes/integracoes/{tipo}:
     parameters:
-      - { name: tipo, in: path, required: true, schema: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION, PABX, ARMAZENAMENTO_S3, GOOGLE_DRIVE, DROPBOX, SLACK, TEAMS] } }
+      - { name: tipo, in: path, required: true, schema: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION, PABX, ARMAZENAMENTO_S3, GOOGLE_DRIVE, DROPBOX, SLACK, TEAMS, GOOGLE_AGENDA, MICROSOFT_AGENDA] } }
     put:
       tags: [Configurações]
       operationId: salvarIntegracao
@@ -1681,6 +1782,31 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemaComPendencias' }
   schemas:
+    ProvedorDeAgenda:
+      type: object
+      properties:
+        provedor: { type: string, enum: [GOOGLE, MICROSOFT] }
+        nome: { type: string }
+        disponivel: { type: boolean, description: O administrador ligou a integração do provedor }
+        enderecoDeRetorno: { type: string, format: uri, description: O que cadastrar no app OAuth do provedor }
+        conexao:
+          type: [object, 'null']
+          properties:
+            conta: { type: [string, 'null'], description: E-mail da conta conectada }
+            situacao: { type: string, enum: [ATIVA, RECONECTAR] }
+            conectadaEm: { type: string, format: date-time }
+    EventoDeAgenda:
+      type: object
+      properties:
+        provedor: { type: string, enum: [GOOGLE, MICROSOFT] }
+        id: { type: string }
+        titulo: { type: string }
+        inicio: { type: string, format: date-time }
+        fim: { type: string, format: date-time, description: Exclusivo. Dia inteiro vai de meia-noite a meia-noite no fuso da Performa }
+        diaInteiro: { type: boolean }
+        local: { type: [string, 'null'] }
+        linkDaReuniao: { type: [string, 'null'], description: 'Meet, Teams ou outro' }
+        link: { type: [string, 'null'], description: O evento no Google Agenda ou no Outlook }
     CanalDeAlerta:
       type: object
       properties:
@@ -1827,7 +1953,7 @@ components:
     Integracao:
       type: object
       properties:
-        tipo: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION, PABX, ARMAZENAMENTO_S3, GOOGLE_DRIVE, DROPBOX, SLACK, TEAMS] }
+        tipo: { type: string, enum: [ASAAS, CLICKSIGN, WHATSAPP_OFICIAL, EVOLUTION, PABX, ARMAZENAMENTO_S3, GOOGLE_DRIVE, DROPBOX, SLACK, TEAMS, GOOGLE_AGENDA, MICROSOFT_AGENDA] }
         nome: { type: string }
         descricao: { type: string }
         ativa: { type: boolean }

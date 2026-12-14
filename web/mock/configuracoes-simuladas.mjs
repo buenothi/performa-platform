@@ -63,6 +63,16 @@ const integracoes = [
     campos: [campo('url_base', 'Endereço da Evolution API', false, true, 'Ex.: https://evolution.seudominio.com.br'), campo('instancia_padrao', 'Instância padrão', false, false),
       campo('api_key', 'API key global', true, true, 'AUTHENTICATION_API_KEY do servidor da Evolution')],
     configurada: false, atualizadoEm: null, versao: 0 },
+  { tipo: 'GOOGLE_AGENDA', nome: 'Google Agenda', descricao: 'Cada pessoa do time conecta a própria agenda do Google (OAuth)', ativa: true, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
+    campos: [{ ...campo('client_id', 'ID do cliente OAuth', false, true, 'Google Cloud > APIs e serviços > Credenciais. Endereço de retorno: <Service Manager>/api/v1/agenda/retorno/google'),
+      valor: '123456789-exemplo.apps.googleusercontent.com', preenchido: true },
+      { ...campo('client_secret', 'Chave secreta do cliente', true, true), preenchido: true, finalDoValor: 'x7Qe' }],
+    configurada: true, atualizadoEm: diasAtras(1), versao: 0 },
+  { tipo: 'MICROSOFT_AGENDA', nome: 'Outlook (Microsoft)', descricao: 'Cada pessoa do time conecta a agenda do Outlook.com ou do Microsoft 365 (OAuth)', ativa: false, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
+    campos: [campo('client_id', 'ID do aplicativo (cliente)', false, true, 'Entra > Registros de aplicativo. Endereço de retorno: <Service Manager>/api/v1/agenda/retorno/microsoft'),
+      campo('client_secret', 'Segredo do cliente', true, true, 'Em Certificados e segredos. Anote quando vence'),
+      campo('tenant', 'Locatário', false, false, 'Vazio = common (contas pessoais e de qualquer empresa). Use o ID do locatário para aceitar só o seu M365')],
+    configurada: false, atualizadoEm: null, versao: 0 },
   // Central de telefonia do softphone. Para testar com uma central de verdade (ex.: um Asterisk com WebRTC), suba a
   // API simulada com MOCK_PABX_WSS=wss://... MOCK_PABX_DOMINIO=... MOCK_RAMAL_SENHA=... (ramal 2001 do Thiago).
   { tipo: 'PABX', nome: 'Telefonia (PABX em nuvem)', descricao: 'Central que o softphone do Service Manager usa para ligar e atender',
@@ -110,6 +120,8 @@ const integracoes = [
     configurada: false, atualizadoEm: null, versao: 0 },
 ];
 
+/** A Agenda simulada lê daqui se o administrador ligou o Google ou o Outlook. */
+export const integracaoLigada = (tipo) => integracoes.some((i) => i.tipo === tipo && i.ativa);
 /** Usado pelos alertas simulados: o canal está ligado em Integrações? */
 export const integracaoAtiva = (tipo) => integracoes.find((i) => i.tipo === tipo)?.ativa ?? false;
 

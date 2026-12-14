@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { contratosEmAndamento, rotasDeContratos } from './contratos-simulados.mjs';
 import { rotasDeConfiguracoes } from './configuracoes-simuladas.mjs';
+import { rotasDeAgenda } from './agenda-simulada.mjs';
 import { alertar, rotasDeNotificacoes } from './notificacoes-simuladas.mjs';
 import { atorDaRequisicao, rotasDeSessao } from './sessoes-simuladas.mjs';
 
@@ -204,6 +205,8 @@ const REGRAS = [
   ['OPERADOR', LER, /^\/api\/v1\/configuracoes/, 'configuracoes:ler'],
   ['OPERADOR', null, /^\/api\/v1\/configuracoes/, 'configuracoes:editar'],
   ['OPERADOR', null, /^\/api\/v1\/usuarios/, 'usuarios:gerenciar'],
+  ['OPERADOR', null, /^\/api\/v1\/agenda/, 'agenda:usar'],
+  ['CLIENTE', null, /^\/api\/v1\/agenda/, 'agenda:usar'],
   ['OPERADOR', null, /^\/api\/v1\/notificacoes\/(canais|lembretes)/, 'lembretes:usar'],
   ['OPERADOR', LER, /^\/api\/v1\/notificacoes/, 'configuracoes:ler'],
   ['OPERADOR', null, /^\/api\/v1\/notificacoes/, 'configuracoes:editar'],
@@ -239,6 +242,7 @@ async function api(req, res, ator) {
   if ((m = p.match(/^\/api\/v1\/consultas\/cnpj\/(\d{14})$/))) return json(res, consultaCnpj(m[1]));
   if (rotasDeContratos({ req, res, corpo, ator, url, json, problema, registrar, empresas, contatos })) return;
   if (rotasDeConfiguracoes({ req, res, corpo, ator, url, json, problema })) return;
+  if (rotasDeAgenda({ req, res, ator, url, json, problema })) return;
   if (rotasDeNotificacoes({ req, res, corpo, ator, url, json, problema, empresas })) return;
 
   if (ator.tenantType === 'CLIENTE') {
