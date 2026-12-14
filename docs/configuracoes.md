@@ -49,7 +49,8 @@ contratos já feitos. Todo o time lê (`catalogo:ler`); só o administrador edit
 
 ## Integrações
 
-Credenciais de Asaas, Clicksign, WhatsApp oficial (Meta Cloud API), Evolution API, Slack e Microsoft Teams
+Credenciais de Asaas, Clicksign, WhatsApp oficial (Meta Cloud API), Evolution API, Slack, Microsoft Teams e dos
+destinos de arquivos (S3 / MinIO, Google Drive e Dropbox, ver [arquivos.md](arquivos.md))
 (`/api/v1/configuracoes/integracoes`). Slack e Teams guardam a URL do webhook como segredo, porque quem tem a URL
 consegue postar no canal. Parâmetros (IDs, URL) ficam em claro; chaves e tokens são cifrados
 com AES-256-GCM pela Core API antes de ir ao banco, com a chave `PERFORMA_CHAVE_SEGREDOS`
@@ -65,6 +66,12 @@ fica em [Alertas](notificacoes.md); o das outras integrações entra com o prime
 
 Central em nuvem (PABX) e o ramal de cada pessoa do time, para o softphone do Service Manager. Ver
 [telefonia.md](telefonia.md).
+
+## Armazenamento
+
+Onde ficam os PDFs dos contratos e os anexos: banco (padrão), S3 / MinIO, Google Drive ou Dropbox. Escolher um
+destino testa a conexão antes; a migração move os arquivos antigos conferindo o hash. Detalhes e passo a passo de
+cada destino em [arquivos.md](arquivos.md).
 
 ## Dados da Performa
 

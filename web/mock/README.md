@@ -41,6 +41,9 @@ compartilhada: um contato criado no Service Manager aparece no Smart Cloud. Ctrl
 - Alertas e lembretes (`notificacoes-simuladas.mjs`): Slack ligado em Integrações, três alertas ligados e
   um histórico com um envio que falhou, para ver o "Reenviar". Nada sai de verdade: "Enviar teste", suspender
   ou encerrar uma empresa e os lembretes só aparecem no histórico de Configurações > Alertas.
+- Armazenamento (Configurações > Armazenamento): começa no banco com os PDFs dos contratos; a integração
+  S3 / MinIO já vem ligada, então dá para trocar o destino e ver a migração andar (um arquivo a cada 400 ms).
+  Drive e Dropbox aparecem indisponíveis até você ligar a integração. Bucket `erro` simula o teste falhando.
 - Histórico, consulta de CNPJ e de CEP (qualquer número válido devolve um cadastro de exemplo).
 - Tudo que você cadastra, edita ou remove vale até parar o processo; ao subir de novo, os dados voltam ao
   original.

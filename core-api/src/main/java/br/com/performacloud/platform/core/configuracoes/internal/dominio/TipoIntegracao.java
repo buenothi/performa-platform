@@ -48,7 +48,34 @@ public enum TipoIntegracao {
             Campo.parametro("servidores_ice", "Servidores STUN/TURN", false,
                     "Separados por vírgula. Ex.: stun:stun.l.google.com:19302, turn:turn.seudominio.com.br:3478"),
             Campo.parametro("turn_usuario", "Usuário do TURN", false, null),
-            Campo.segredo("turn_senha", "Senha do TURN", false, null)));
+            Campo.segredo("turn_senha", "Senha do TURN", false, null))),
+
+    // Destinos de arquivos (Configurações > Armazenamento escolhe qual deles recebe os contratos).
+    ARMAZENAMENTO_S3("S3 / MinIO", "Contratos e anexos num bucket S3 ou compatível (MinIO, Cloudflare R2, Wasabi)",
+            List.of("PRODUCAO"), List.of(
+            Campo.parametro("url_endpoint", "Endereço do serviço", false,
+                    "Vazio para o S3 da AWS. MinIO, R2 etc.: ex. https://minio.seudominio.com.br"),
+            Campo.parametro("regiao", "Região", true, "Ex.: us-east-1 ou sa-east-1. No MinIO, us-east-1"),
+            Campo.parametro("bucket", "Bucket", true, "Crie o bucket antes, privado e com versionamento ligado"),
+            Campo.parametro("prefixo", "Prefixo das chaves", false, "Ex.: producao. Vazio grava na raiz do bucket"),
+            Campo.segredo("access_key_id", "Access key ID", true, "Chave de um usuário só com acesso a este bucket"),
+            Campo.segredo("secret_access_key", "Secret access key", true, null))),
+
+    GOOGLE_DRIVE("Google Drive", "Contratos e anexos numa pasta do Google Drive, organizados por empresa",
+            List.of("PRODUCAO"), List.of(
+            Campo.parametro("pasta_id", "ID da pasta", true,
+                    "O final do endereço da pasta: drive.google.com/drive/folders/<ID>"),
+            Campo.parametro("client_id", "Client ID (OAuth)", true, "Google Cloud > APIs e serviços > Credenciais"),
+            Campo.segredo("client_secret", "Client secret", true, null),
+            Campo.segredo("refresh_token", "Refresh token", true,
+                    "Com o escopo https://www.googleapis.com/auth/drive (passo a passo em docs/arquivos.md)"))),
+
+    DROPBOX("Dropbox", "Contratos e anexos numa pasta do Dropbox, organizados por empresa", List.of("PRODUCAO"), List.of(
+            Campo.parametro("pasta", "Pasta", false, "Ex.: /Performa. Vazio grava na raiz da pasta do app"),
+            Campo.parametro("app_key", "App key", true, "Em dropbox.com/developers/apps > seu app"),
+            Campo.segredo("app_secret", "App secret", true, null),
+            Campo.segredo("refresh_token", "Refresh token", true,
+                    "Gerado com token_access_type=offline (passo a passo em docs/arquivos.md)")));
 
     private final String nome;
     private final String descricao;
