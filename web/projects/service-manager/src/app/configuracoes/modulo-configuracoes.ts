@@ -56,6 +56,7 @@ export class ModuloConfiguracoes {
     { rotulo: 'Acesso', descricao: 'Validade do convite e domínios', rota: '/configuracoes/acesso' },
     { rotulo: 'Serviços e preços', descricao: 'Catálogo usado nos contratos', rota: '/configuracoes/servicos' },
     { rotulo: 'Integrações', descricao: 'Asaas, Clicksign e WhatsApp', rota: '/configuracoes/integracoes' },
+    { rotulo: 'Telefonia', descricao: 'Central em nuvem e ramais do time', rota: '/configuracoes/telefonia' },
     { rotulo: 'Dados da Performa', descricao: 'Quem aparece como contratada', rota: '/configuracoes/dados-da-performa' },
   ];
 
