@@ -7,7 +7,10 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   ConfiguracoesApi,
+  ConsultasApi,
   DadosDaPerforma as Dados,
+  alertaDeSituacao,
+  enderecoEmUmaLinha,
   documentoValido,
   formatarDocumento,
   formatarTelefone,
@@ -45,6 +48,17 @@ function telefone(c: AbstractControl): ValidationErrors | null {
           <p class="alerta" role="alert">{{ erro() }}</p>
         }
         <div class="grade">
+          <div class="cnpj largo">
+            <mat-form-field>
+              <mat-label>CNPJ</mat-label>
+              <input matInput formControlName="cnpj" inputmode="numeric" (blur)="formatarCnpj()" />
+              <mat-hint>Variável {{ '{{' }}performa.documento{{ '}}' }}</mat-hint>
+              <mat-error>CNPJ inválido.</mat-error>
+            </mat-form-field>
+            <button matButton="outlined" type="button" (click)="buscarNaReceita()" [disabled]="buscando()"
+              title="Preenche razão social, nome fantasia e endereço com o cadastro da Receita">
+              {{ buscando() ? 'Buscando…' : 'Buscar na Receita' }}</button>
+          </div>
           <mat-form-field class="largo">
             <mat-label>Razão social</mat-label>
             <input matInput formControlName="razaoSocial" required autocomplete="organization" />
@@ -54,12 +68,6 @@ function telefone(c: AbstractControl): ValidationErrors | null {
           <mat-form-field>
             <mat-label>Nome fantasia</mat-label>
             <input matInput formControlName="nomeFantasia" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>CNPJ</mat-label>
-            <input matInput formControlName="cnpj" inputmode="numeric" (blur)="formatarCnpj()" />
-            <mat-hint>Variável {{ '{{' }}performa.documento{{ '}}' }}</mat-hint>
-            <mat-error>CNPJ inválido.</mat-error>
           </mat-form-field>
           <mat-form-field class="largo">
             <mat-label>Endereço completo</mat-label>
@@ -99,6 +107,9 @@ function telefone(c: AbstractControl): ValidationErrors | null {
     .aviso { padding: 12px; border-radius: 10px; background: var(--atencao-bg); color: var(--atencao); margin: 0 0 16px; }
     .grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; align-items: start; }
     .largo { grid-column: 1 / -1; }
+    .cnpj { display: flex; gap: 12px; align-items: flex-start; }
+    .cnpj mat-form-field { flex: 0 1 320px; min-width: 0; }
+    .cnpj button { margin-top: 8px; flex: none; }
     @media (max-width: 720px) { .grade { grid-template-columns: 1fr; } }
     .rodape { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 16px; }
     .rodape .mudo { margin: 0; font-size: .8125rem; }
@@ -111,6 +122,8 @@ export class DadosDaPerforma {
   protected readonly atual = signal<Dados | null>(null);
   protected readonly erro = signal<string | null>(null);
   protected readonly salvando = signal(false);
+  protected readonly buscando = signal(false);
+  private readonly consultas = inject(ConsultasApi);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     razaoSocial: ['', [Validators.required, Validators.maxLength(200)]],
@@ -132,6 +145,34 @@ export class DadosDaPerforma {
   protected formatarCnpj(): void {
     const c = this.form.controls.cnpj;
     if (c.valid && c.value) c.setValue(formatarDocumento(c.value.replace(/\D/g, '')));
+  }
+
+  /** Preenche razão social, nome fantasia e endereço com o cadastro da Receita. Só vale depois de salvar. */
+  protected buscarNaReceita(): void {
+    const c = this.form.controls.cnpj;
+    c.markAsTouched();
+    if (!c.value || c.invalid) {
+      c.setErrors({ cnpj: true });
+      return;
+    }
+    this.buscando.set(true);
+    this.consultas.cnpj(c.value).subscribe({
+      next: (d) => {
+        this.buscando.set(false);
+        this.form.patchValue({
+          razaoSocial: d.razaoSocial ?? this.form.controls.razaoSocial.value,
+          nomeFantasia: d.nomeFantasia ?? this.form.controls.nomeFantasia.value,
+          endereco: enderecoEmUmaLinha(d.endereco) || this.form.controls.endereco.value,
+        });
+        this.form.markAsDirty();
+        const fonte = d.fonte ? ` (via ${d.fonte})` : '';
+        this.aviso.open(`Dados da Receita${fonte} preenchidos. Confira e salve. ${alertaDeSituacao(d)}`.trim(), 'Ok');
+      },
+      error: (e) => {
+        this.buscando.set(false);
+        this.aviso.open(mensagemDeErro(e, 'Não foi possível consultar a Receita agora.'), 'Ok');
+      },
+    });
   }
 
   protected formatarTel(): void {

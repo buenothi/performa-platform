@@ -10,7 +10,7 @@ legend { padding: 0 6px; font-weight: 700; }
 .largo { grid-column: 1 / -1; }
 @media (min-width: 720px) { .largo { grid-column: span 2; } }
 .cep { display: flex; gap: 12px; align-items: flex-start; }
-.cep mat-form-field { flex: 1; }
+.cep mat-form-field { flex: 1; min-width: 0; }
 .cep button { margin-top: 8px; }
 .aviso { margin: 0 0 12px; color: var(--ink-2); }
 .acoes {

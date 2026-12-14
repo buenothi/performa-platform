@@ -463,8 +463,11 @@ paths:
     get:
       tags: [Consultas]
       operationId: consultarCnpj
-      summary: Dados públicos do CNPJ (Receita, via BrasilAPI) para pré-preencher o cadastro
-      description: Exige `clientes:criar`.
+      summary: Dados públicos do CNPJ (Receita) para pré-preencher o cadastro
+      description: >-
+        Exige `clientes:criar`, `clientes:editar` ou `configuracoes:editar`. Consulta provedores públicos em ordem
+        (padrão BrasilAPI, CNPJá, ReceitaWS; `performa.consultas.cnpj`): se um não responde, tenta o próximo. A
+        resposta fica guardada por um dia. 503 só quando nenhum respondeu.
       parameters:
         - name: cnpj
           in: path
@@ -485,8 +488,10 @@ paths:
     get:
       tags: [Consultas]
       operationId: consultarCep
-      summary: Endereço do CEP (ViaCEP), com o código IBGE do município
-      description: Exige `clientes:editar` ou `minha-empresa:editar`.
+      summary: Endereço do CEP, com o código IBGE do município
+      description: >-
+        Exige `clientes:editar` ou `minha-empresa:editar`. Provedores em ordem (padrão ViaCEP, AwesomeAPI, BrasilAPI;
+        `performa.consultas.cep`); prefere a resposta que traz o código IBGE. A resposta fica guardada por 30 dias.
       parameters:
         - name: cep
           in: path
@@ -1703,8 +1708,9 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Porte'
             - type: 'null'
-        situacaoCadastral: { type: [string, 'null'], examples: [ATIVA] }
+        situacaoCadastral: { type: [string, 'null'], examples: [ATIVA, SUSPENSA, INAPTA, BAIXADA] }
         endereco: { $ref: '#/components/schemas/DadosCep' }
+        fonte: { type: [string, 'null'], description: Provedor que respondeu, examples: [BrasilAPI, CNPJá, ReceitaWS] }
     EventoHistorico:
       type: object
       required: [acao, recurso, em]

@@ -50,10 +50,6 @@ export class EmpresasApi {
     return this.http.get<EventoHistorico[]>(`/api/v1/empresas/${id}/historico`);
   }
 
-  consultarCnpj(cnpj: string): Observable<DadosCnpj> {
-    return this.http.get<DadosCnpj>(`/api/v1/consultas/cnpj/${cnpj.replace(/\D/g, '')}`);
-  }
-
   contatos(empresaId: string): ContatosApi {
     return new ContatosApi(this.http, `/api/v1/empresas/${empresaId}/contatos`);
   }
@@ -99,10 +95,14 @@ export class ContatosApi {
   }
 }
 
-/** Consulta de CEP, liberada às duas faces. */
+/** Consultas públicas para pré-preencher cadastro. CEP é liberado às duas faces; CNPJ (Receita), só ao time. */
 @Injectable({ providedIn: 'root' })
 export class ConsultasApi {
   private readonly http = inject(HttpClient);
+
+  cnpj(cnpj: string): Observable<DadosCnpj> {
+    return this.http.get<DadosCnpj>(`/api/v1/consultas/cnpj/${cnpj.replace(/\D/g, '')}`);
+  }
 
   cep(cep: string): Observable<DadosCep> {
     return this.http.get<DadosCep>(`/api/v1/consultas/cep/${cep.replace(/\D/g, '')}`);
