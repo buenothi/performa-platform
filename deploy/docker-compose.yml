@@ -4,7 +4,9 @@
 #   Smart Cloud      http://localhost:8082   (clientes)
 #   Auth Server      http://localhost:9000
 #
-# Armazenamento S3 (MinIO local, S3 na AWS) entra junto com o gerador de PDF dos contratos.
+# Arquivos (PDFs de contrato): ficam no Postgres até alguém escolher outro destino em Configurações > Armazenamento.
+# Para testar com um S3 local: docker compose --profile minio up -d minio (console em http://localhost:9001); ver
+# docs/arquivos.md.
 #
 # O mesmo arquivo serve de base para a VPS: lá, os endereços públicos viram
 # manager./smartcloud./auth.performacloud.com.br atrás do Cloudflare Tunnel e BFF_COOKIE_SECURE=true.
@@ -164,7 +166,26 @@ services:
       core-api: { condition: service_healthy }
       web-smart-cloud: { condition: service_started }
 
+  # Opcional (perfil "minio"): S3 compatível para os arquivos. Na Core API, use o endereço http://minio:9000.
+  minio:
+    image: minio/minio:latest
+    profiles: ["minio"]
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-performa}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-troque-esta-senha}
+    volumes:
+      - minio:/data
+    ports:
+      - "127.0.0.1:9001:9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      retries: 10
+
 volumes:
   postgres:
   redis:
   auth-chaves:
+  minio:

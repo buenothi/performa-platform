@@ -10,8 +10,8 @@ public interface Integracoes {
      * Credenciais de uma integração ativa, com os segredos já decifrados. Vazio se não está configurada ou está
      * desligada.
      *
-     * @param tipo {@code ASAAS}, {@code CLICKSIGN}, {@code WHATSAPP_OFICIAL}, {@code EVOLUTION}, {@code GOOGLE_AGENDA}
-     *             ou {@code MICROSOFT_AGENDA}
+     * @param tipo {@code ASAAS}, {@code CLICKSIGN}, {@code WHATSAPP_OFICIAL}, {@code EVOLUTION}, {@code ARMAZENAMENTO_S3},
+     *             {@code GOOGLE_DRIVE}, {@code DROPBOX}, {@code GOOGLE_AGENDA} ou {@code MICROSOFT_AGENDA}
      */
     Optional<Credenciais> ativa(String tipo);
 

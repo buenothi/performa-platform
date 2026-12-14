@@ -48,7 +48,7 @@ class IntegracoesIT {
         mvc.perform(get(API).with(operador("PERFORMA_ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cofreDisponivel").value(true))
-                .andExpect(jsonPath("$.integracoes.length()").value(7));
+                .andExpect(jsonPath("$.integracoes.length()").value(10));
 
         // Ativar sem a chave obrigatória não pode.
         mvc.perform(put(API + "/ASAAS").with(operador("PERFORMA_ADMIN")).header("If-Match", "\"0\"")
