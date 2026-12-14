@@ -21,6 +21,7 @@ import {
   origemDoCanal,
   Icone,
   Trilha,
+  TopoFixo,
 } from '@performa/shared';
 
 /**
@@ -29,11 +30,13 @@ import {
  */
 @Component({
   selector: 'app-nova-empresa',
-  imports: [Trilha, Icone, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, FormularioEmpresa],
+  imports: [TopoFixo, Trilha, Icone, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, FormularioEmpresa],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <pf-trilha [itens]="[{ rotulo: 'Empresas', rota: '/empresas' }, { rotulo: 'Nova empresa' }]" />
-    <h1><pf-icone nome="empresa" />Nova empresa</h1>
+    <div pfTopoFixo>
+      <pf-trilha [itens]="[{ rotulo: 'Empresas', rota: '/empresas' }, { rotulo: 'Nova empresa' }]" />
+      <h1><pf-icone nome="empresa" />Nova empresa</h1>
+    </div>
     @if (lead(); as l) {
       <p class="origem" role="note">
         Convertendo o lead <strong>{{ l.nome }}</strong>{{ l.empresa ? ' (' + l.empresa + ')' : '' }}.

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Icone } from '@performa/shared';
+import { Icone, TopoFixo } from '@performa/shared';
 
 /**
  * Configurações: um lugar só para os ajustes da ferramenta. Cada seção é uma rota filha, então o link de cada uma
@@ -10,10 +10,10 @@ import { Icone } from '@performa/shared';
  */
 @Component({
   selector: 'app-modulo-configuracoes',
-  imports: [Icone, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [TopoFixo, Icone, RouterLink, RouterLinkActive, RouterOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1><pf-icone nome="configuracoes" />Configurações</h1>
+    <div pfTopoFixo><h1><pf-icone nome="configuracoes" />Configurações</h1></div>
     <div class="grade">
       <nav class="secoes" aria-label="Seções de configurações">
         @for (s of secoes; track s.rota) {
@@ -30,7 +30,7 @@ import { Icone } from '@performa/shared';
   styles: `
     h1 { margin-bottom: 16px; }
     .grade { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
-    .secoes { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 16px; }
+    .secoes { display: flex; flex-direction: column; gap: 2px; position: sticky; top: calc(var(--pf-abaixo-do-topo) + 16px); }
     .secoes a {
       display: block; padding: 10px 14px; border-radius: 10px; color: var(--ink); text-decoration: none;
       border-left: 3px solid transparent;

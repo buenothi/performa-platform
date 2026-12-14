@@ -1,4 +1,5 @@
 @if (empresa(); as e) {
+  <div pfTopoFixo>
   <pf-trilha [itens]="[{ rotulo: 'Empresas', rota: '/empresas' }, { rotulo: e.razaoSocial }]" />
 
   <header class="topo">
@@ -49,6 +50,7 @@
       }
     </div>
   </header>
+  </div>
 
   <section class="ciclo" aria-label="Ciclo de vida">
     <!-- No celular as bolinhas sem nome não diziam nada: vira uma frase com a etapa atual e a próxima. -->

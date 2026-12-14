@@ -16,6 +16,7 @@ import {
   inicioDaSemana,
   mensagemDeErro,
   somarDias,
+  TopoFixo,
 } from '@performa/shared';
 
 /**
@@ -24,7 +25,7 @@ import {
  */
 @Component({
   selector: 'app-agenda',
-  imports: [DatePipe, RouterLink, MatButtonModule, Icone],
+  imports: [TopoFixo, DatePipe, RouterLink, MatButtonModule, Icone],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './agenda.html',
   styleUrl: './agenda.scss',

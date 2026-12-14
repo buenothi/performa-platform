@@ -18,6 +18,7 @@ export * from './lib/vendas';
 export * from './lib/contratos/dialogo-motivo';
 export * from './lib/icone/icone';
 export * from './lib/trilha/trilha';
+export * from './lib/topo-fixo/topo-fixo';
 export * from './lib/shell/shell';
 export * from './lib/empresa/formulario-empresa';
 export * from './lib/empresa/receita';

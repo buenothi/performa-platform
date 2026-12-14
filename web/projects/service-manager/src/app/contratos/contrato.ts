@@ -36,6 +36,7 @@ import {
   pendenciasDoErro,
   Icone,
   Trilha,
+  TopoFixo,
 } from '@performa/shared';
 import { ContratoLeitura } from './contrato-leitura';
 import { forkJoin } from 'rxjs';
@@ -60,61 +61,65 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
 @Component({
   selector: 'app-contrato',
   imports: [
+    TopoFixo,
     Icone, Trilha, ContratoLeitura,
     DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatFormFieldModule,
     MatInputModule, MatMenuModule, MatSelectModule, MatDialogModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (empresa(); as e) {
-      <pf-trilha [itens]="[{ rotulo: 'Contratos', rota: '/contratos' }, { rotulo: contrato()?.numero ?? (contratoId() ? 'Contrato' : 'Novo contrato') }]" />
-    }
+    <div pfTopoFixo>
+      @if (empresa(); as e) {
+        <pf-trilha [itens]="[{ rotulo: 'Contratos', rota: '/contratos' }, { rotulo: contrato()?.numero ?? (contratoId() ? 'Contrato' : 'Novo contrato') }]" />
+      }
+      @if (!erro() && pronto()) {
+        <!-- Cabeçalho: título e metadados à esquerda; uma barra de ações à direita, com a ação do status por último
+             e as ações perigosas (cancelar) no menu "Mais ações", longe do clique fácil. -->
+        <div class="cabecalho">
+          <div class="titulo">
+            <h1><pf-icone nome="contratos" />{{ contrato()?.numero ?? 'Novo contrato' }}</h1>
+            <p class="meta">
+              @if (contrato(); as c) { <span [class]="'badge ' + classe(c.status)">{{ rotulo[c.status] }}</span> }
+              @if (empresa(); as e) { <a [routerLink]="['/empresas', e.id]" [queryParams]="{ aba: 'contratos' }">{{ e.razaoSocial }}</a> }
+              @if (contrato()?.modelo; as m) { <span class="mudo">Modelo “{{ m.nome }}”, versão {{ m.versao }}</span> }
+            </p>
+          </div>
+          @if (contrato(); as c) {
+            <div class="acoes-topo">
+              @if (c.documento) { <a mat-stroked-button [href]="pdf()" target="_blank" rel="noopener">Abrir PDF</a> }
+              @if (podeEditar()) {
+                @switch (c.status) {
+                  @case ('RASCUNHO') {
+                    <button mat-flat-button type="button" (click)="enviar()" [disabled]="ocupado() || alterado() || pendencias().length > 0">
+                      Enviar para aceite do cliente
+                    </button>
+                  }
+                  @case ('AGUARDANDO_ASSINATURA') {
+                    <button mat-stroked-button type="button" (click)="reabrir()" [disabled]="ocupado()">Reabrir para corrigir</button>
+                  }
+                }
+              }
+              @if (c.status === 'ASSINADO' && sessao.pode('contratos:ativar')) {
+                <button mat-flat-button type="button" (click)="ativar()" [disabled]="ocupado()">Ativar agora</button>
+              }
+              @if (podeCancelar()) {
+                <button mat-icon-button type="button" [matMenuTriggerFor]="maisAcoes" aria-label="Mais ações" [disabled]="ocupado()">
+                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 20q-.83 0-1.41-.59Q10 18.83 10 18t.59-1.41Q11.17 16 12 16t1.41.59Q14 17.17 14 18t-.59 1.41Q12.83 20 12 20Zm0-6q-.83 0-1.41-.59Q10 12.83 10 12t.59-1.41Q11.17 10 12 10t1.41.59Q14 11.17 14 12t-.59 1.41Q12.83 14 12 14Zm0-6q-.83 0-1.41-.59Q10 6.83 10 6t.59-1.41Q11.17 4 12 4t1.41.59Q14 5.17 14 6t-.59 1.41Q12.83 8 12 8Z"/></svg>
+                </button>
+                <mat-menu #maisAcoes="matMenu" xPosition="before">
+                  <button mat-menu-item type="button" class="perigo" (click)="cancelar()">Cancelar contrato</button>
+                </mat-menu>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
     @if (erro()) {
       <p class="alerta" role="alert">{{ erro() }}</p>
     } @else if (!pronto()) {
       <div class="esqueleto" aria-busy="true" aria-label="Carregando contrato"></div>
     } @else {
-      <!-- Cabeçalho: título e metadados à esquerda; uma barra de ações à direita, com a ação do status por último
-           e as ações perigosas (cancelar) no menu "Mais ações", longe do clique fácil. -->
-      <div class="cabecalho">
-        <div class="titulo">
-          <h1><pf-icone nome="contratos" />{{ contrato()?.numero ?? 'Novo contrato' }}</h1>
-          <p class="meta">
-            @if (contrato(); as c) { <span [class]="'badge ' + classe(c.status)">{{ rotulo[c.status] }}</span> }
-            @if (empresa(); as e) { <a [routerLink]="['/empresas', e.id]" [queryParams]="{ aba: 'contratos' }">{{ e.razaoSocial }}</a> }
-            @if (contrato()?.modelo; as m) { <span class="mudo">Modelo “{{ m.nome }}”, versão {{ m.versao }}</span> }
-          </p>
-        </div>
-        @if (contrato(); as c) {
-          <div class="acoes-topo">
-            @if (c.documento) { <a mat-stroked-button [href]="pdf()" target="_blank" rel="noopener">Abrir PDF</a> }
-            @if (podeEditar()) {
-              @switch (c.status) {
-                @case ('RASCUNHO') {
-                  <button mat-flat-button type="button" (click)="enviar()" [disabled]="ocupado() || alterado() || pendencias().length > 0">
-                    Enviar para aceite do cliente
-                  </button>
-                }
-                @case ('AGUARDANDO_ASSINATURA') {
-                  <button mat-stroked-button type="button" (click)="reabrir()" [disabled]="ocupado()">Reabrir para corrigir</button>
-                }
-              }
-            }
-            @if (c.status === 'ASSINADO' && sessao.pode('contratos:ativar')) {
-              <button mat-flat-button type="button" (click)="ativar()" [disabled]="ocupado()">Ativar agora</button>
-            }
-            @if (podeCancelar()) {
-              <button mat-icon-button type="button" [matMenuTriggerFor]="maisAcoes" aria-label="Mais ações" [disabled]="ocupado()">
-                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 20q-.83 0-1.41-.59Q10 18.83 10 18t.59-1.41Q11.17 16 12 16t1.41.59Q14 17.17 14 18t-.59 1.41Q12.83 20 12 20Zm0-6q-.83 0-1.41-.59Q10 12.83 10 12t.59-1.41Q11.17 10 12 10t1.41.59Q14 11.17 14 12t-.59 1.41Q12.83 14 12 14Zm0-6q-.83 0-1.41-.59Q10 6.83 10 6t.59-1.41Q11.17 4 12 4t1.41.59Q14 5.17 14 6t-.59 1.41Q12.83 8 12 8Z"/></svg>
-              </button>
-              <mat-menu #maisAcoes="matMenu" xPosition="before">
-                <button mat-menu-item type="button" class="perigo" (click)="cancelar()">Cancelar contrato</button>
-              </mat-menu>
-            }
-          </div>
-        }
-      </div>
-
       @if (contrato(); as c) {
         @if (c.status === 'RASCUNHO' && (alterado() || pendencias().length)) {
           <p class="mudo dica">
@@ -374,7 +379,7 @@ const ATORES: Record<string, string> = { OPERADOR: 'time Performa', CLIENTE: 'cl
     .totais { margin: 8px 0 0; text-align: right; }
     .manuais { display: grid; gap: 4px; }
     .acoes { margin-top: 16px; display: flex; gap: 8px; }
-    .lateral { display: grid; gap: 16px; position: sticky; top: 16px; }
+    .lateral { display: grid; gap: 16px; position: sticky; top: calc(var(--pf-abaixo-do-topo) + 16px); }
     .lateral .cartao { padding: 16px; }
     .lateral h2 { margin-top: 0; }
     .pendencias { margin: 0; padding-left: 20px; color: var(--atencao); }

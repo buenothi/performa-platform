@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { Icone, Sessao } from '@performa/shared';
+import { Icone, Sessao, TopoFixo } from '@performa/shared';
 import { HojeNoPainel } from './hoje';
 import { NumerosDoPainelTela } from './numeros';
 
@@ -14,9 +14,10 @@ import { NumerosDoPainelTela } from './numeros';
  */
 @Component({
   selector: 'app-painel',
-  imports: [RouterLink, MatButtonModule, MatTabsModule, Icone, HojeNoPainel, NumerosDoPainelTela],
+  imports: [TopoFixo, RouterLink, MatButtonModule, MatTabsModule, Icone, HojeNoPainel, NumerosDoPainelTela],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div pfTopoFixo>
     <div class="cabecalho">
       <h1><pf-icone nome="inicio" />Início</h1>
       @if (sessao.pode('clientes:criar')) {
@@ -27,6 +28,7 @@ import { NumerosDoPainelTela } from './numeros';
       <a mat-tab-link routerLink="/" [queryParams]="{}" [active]="!numeros()">Hoje</a>
       <a mat-tab-link routerLink="/" [queryParams]="{ aba: 'numeros' }" [active]="numeros()">Números</a>
     </nav>
+    </div>
     <mat-tab-nav-panel #conteudo>
       @if (numeros()) { <app-numeros-do-painel /> } @else { <app-hoje-no-painel /> }
     </mat-tab-nav-panel>

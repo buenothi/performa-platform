@@ -1,6 +1,6 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatListModule } from '@angular/material/list';
@@ -39,7 +39,9 @@ export interface ItemMenu {
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
     @if (layout() === 'lateral') {
       <mat-sidenav-container class="moldura">
-        <mat-sidenav #lateral [mode]="largo() ? 'side' : 'over'" [opened]="largo()" class="lateral">
+        <!-- Preso à janela: a lateral tem a altura da tela e não cresce com a página, então a conta fica no rodapé
+             dela; só com módulos demais a lista rola e empurra a conta para baixo. -->
+        <mat-sidenav #lateral [mode]="largo() ? 'side' : 'over'" [opened]="largo()" [fixedInViewport]="true" class="lateral">
           <ng-container *ngTemplateOutlet="marca; context: { lateral: true }" />
           <nav aria-label="Principal">
             <mat-nav-list>
@@ -59,7 +61,7 @@ export interface ItemMenu {
         </mat-sidenav>
         <mat-sidenav-content>
           @if (!largo()) {
-            <mat-toolbar class="barra">
+            <mat-toolbar #barra class="barra">
               <button mat-icon-button type="button" (click)="lateral.toggle()" aria-label="Abrir menu">
                 <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
               </button>
@@ -123,10 +125,15 @@ export interface ItemMenu {
     :host { display: block; min-height: 100vh; background: var(--bg-alt); }
     .pular { position: absolute; left: -999px; }
     .pular:focus { left: 16px; top: 8px; background: #fff; padding: 8px 12px; border-radius: 8px; z-index: 10; }
-    .moldura { min-height: 100vh; background: var(--bg-alt); }
+    /* Quem rola é a janela, não a moldura: o overflow do Material (hidden/auto) faria o position: sticky do
+       topo das telas e da barra do celular não grudar. clip corta sem virar área de rolagem. */
+    .moldura { min-height: 100vh; background: var(--bg-alt); overflow: clip; }
+    .moldura > ::ng-deep .mat-drawer-content { overflow: visible; }
     .lateral { width: 232px; padding: 16px 8px; border-right: 1px solid var(--line); background: #fff; display: flex; }
-    .lateral ::ng-deep .mat-drawer-inner-container { display: flex; flex-direction: column; }
-    .lateral nav { flex: 1; }
+    /* A lista ocupa o espaço que sobra e empurra a conta para o rodapé; se não couber, a lateral inteira rola. */
+    .lateral ::ng-deep .mat-drawer-inner-container { display: flex; flex-direction: column; overscroll-behavior: contain; }
+    .lateral nav { flex: 1 0 auto; }
+    .lateral .conta { flex: none; }
     /* Ícones do menu: cinza no repouso, cor da marca no item ativo. */
     .lateral pf-icone { color: var(--ink-2); --pf-icone: 24px; }
     .lateral .mdc-list-item--activated pf-icone { color: var(--brand-dark); }
@@ -194,8 +201,8 @@ export interface ItemMenu {
     .topo nav a.ativo { background: var(--bg-alt); }
     /* Smart Cloud: alvos de toque de 44 px no menu e no Sair. */
     .topo nav a { min-height: 44px; }
-    main { max-width: 1200px; margin: 0 auto; padding: 24px; }
-    main.estreito { max-width: 992px; padding: 16px; }
+    main { --pf-respiro: 24px; max-width: 1200px; margin: 0 auto; padding: var(--pf-respiro); }
+    main.estreito { --pf-respiro: 16px; max-width: 992px; }
     main:focus { outline: none; }
   `,
   host: { '[attr.data-layout]': 'layout()' },
@@ -220,6 +227,25 @@ export class Shell {
     { initialValue: true },
   );
   protected readonly largo = computed(() => this.telaLarga());
+  /** Barra do celular (só sem a lateral fixa): sua altura vai em --pf-barra, para o topo das telas grudar abaixo dela. */
+  private readonly barra = viewChild('barra', { read: ElementRef });
+
+  constructor() {
+    effect((onCleanup) => {
+      const raiz = document.documentElement;
+      const el = this.barra()?.nativeElement as HTMLElement | undefined;
+      if (!el) {
+        raiz.style.removeProperty('--pf-barra');
+        return;
+      }
+      const observador = new ResizeObserver(() => raiz.style.setProperty('--pf-barra', `${Math.ceil(el.getBoundingClientRect().height)}px`));
+      observador.observe(el);
+      onCleanup(() => {
+        observador.disconnect();
+        raiz.style.removeProperty('--pf-barra');
+      });
+    });
+  }
   protected readonly nome = computed(() => this.sessao.me()?.nome?.trim() || this.sessao.me()?.email || '');
   protected readonly primeiroNome = computed(() => this.nome().split(/\s+/)[0] ?? '');
   protected readonly iniciais = computed(() => {

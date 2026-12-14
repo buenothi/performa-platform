@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Icone } from '@performa/shared';
+import { Icone, TopoFixo } from '@performa/shared';
 
 /** Módulo Vendas: título e abas do funil e das tarefas. Cada aba é uma rota (/vendas e /vendas/tarefas). */
 @Component({
   selector: 'app-modulo-vendas',
-  imports: [Icone, RouterLink, RouterLinkActive, RouterOutlet, MatTabsModule],
+  imports: [TopoFixo, Icone, RouterLink, RouterLinkActive, RouterOutlet, MatTabsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div pfTopoFixo>
     <h1><pf-icone nome="vendas" />Vendas</h1>
     <nav
       mat-tab-nav-bar
@@ -37,6 +38,7 @@ import { Icone } from '@performa/shared';
         >Tarefas</a
       >
     </nav>
+    </div>
     <mat-tab-nav-panel #painel><router-outlet /></mat-tab-nav-panel>
   `,
   styles: `

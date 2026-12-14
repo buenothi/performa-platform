@@ -6,7 +6,7 @@
 .acoes .mat-mdc-button-base { white-space: nowrap; }
 .ciclo-texto { display: none; margin: 0; }
 .proximo { margin-top: 8px; white-space: nowrap; }
-.ciclo { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin: 20px 0 8px; }
+.ciclo { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin: 8px 0; }
 .ciclo ol { display: flex; flex: 1 1 480px; margin: 0; padding: 0; list-style: none; }
 .ciclo li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .8125rem; color: var(--ink-2); }
 .ciclo li::before { content: ''; position: absolute; top: 7px; left: -50%; width: 100%; height: 2px; background: var(--line); z-index: 0; }
@@ -66,4 +66,12 @@ address { font-style: normal; font-size: .925rem; }
   --mat-menu-item-label-text-color: var(--brand-dark);
   --mat-menu-item-label-text-weight: 600;
   background: var(--brand-soft);
+}
+
+/* Topo fixo (trilha, nome e ações): o respiro de baixo fica dentro dele, para a linha não encostar nos botões. */
+.pf-topo-fixo { padding-bottom: 12px; }
+
+/* As abas da ficha grudam logo abaixo do topo fixo; só o conteúdo da aba rola por baixo delas. */
+mat-tab-group ::ng-deep > .mat-mdc-tab-header {
+  position: sticky; top: var(--pf-abaixo-do-topo); z-index: 2; background: var(--bg-alt);
 }

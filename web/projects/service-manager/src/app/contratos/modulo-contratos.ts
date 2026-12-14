@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Icone, Sessao } from '@performa/shared';
+import { Icone, Sessao, TopoFixo } from '@performa/shared';
 
 /**
  * Módulo Contratos: título e abas comuns à lista de contratos e aos modelos de contrato.
@@ -9,9 +9,10 @@ import { Icone, Sessao } from '@performa/shared';
  */
 @Component({
   selector: 'app-modulo-contratos',
-  imports: [Icone, RouterLink, RouterLinkActive, RouterOutlet, MatTabsModule],
+  imports: [TopoFixo, Icone, RouterLink, RouterLinkActive, RouterOutlet, MatTabsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div pfTopoFixo>
     <h1><pf-icone nome="contratos" />Contratos</h1>
     @if (sessao.pode('modelos:ler')) {
       <nav mat-tab-nav-bar mat-stretch-tabs="false" mat-align-tabs="start" [tabPanel]="painel" aria-label="Seções de contratos" class="abas">
@@ -21,6 +22,7 @@ import { Icone, Sessao } from '@performa/shared';
            [active]="modelos.isActive">Modelos de contrato</a>
       </nav>
     }
+    </div>
     <mat-tab-nav-panel #painel><router-outlet /></mat-tab-nav-panel>
   `,
   styles: `

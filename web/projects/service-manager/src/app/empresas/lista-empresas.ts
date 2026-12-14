@@ -21,12 +21,14 @@ import {
   formatarDocumento,
   opcoes,
   Icone,
+  TopoFixo,
 } from '@performa/shared';
 import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, map, merge, startWith, switchMap, tap } from 'rxjs';
 
 @Component({
   selector: 'app-lista-empresas',
   imports: [
+    TopoFixo,
     Icone,
     DatePipe,
     ReactiveFormsModule,
@@ -40,6 +42,7 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, map, me
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div pfTopoFixo>
     <div class="cabecalho">
       <h1><pf-icone nome="empresa" />Empresas</h1>
       @if (sessao.pode('clientes:criar')) {
@@ -69,6 +72,7 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, map, me
           }
         </mat-chip-listbox>
       }
+    </div>
     </div>
 
     @switch (estado()) {
