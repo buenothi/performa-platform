@@ -162,7 +162,9 @@ function rotasDeArmazenamento({ req, res, corpo, ator, p, json, problema }) {
       armazenamento.migracao.movidos++;
     }, 400);
     return json(res, armazenamento.migracao, 202), true;
-
+  }
+  return false;
+}
 
 // Ramais do time (módulo Telefonia). Senha fica só aqui no servidor simulado, como no real (cifrada).
 const ramais = [
