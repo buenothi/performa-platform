@@ -193,7 +193,7 @@ export interface CampoDeIntegracao {
 }
 
 export interface Integracao {
-  tipo: 'ASAAS' | 'CLICKSIGN' | 'WHATSAPP_OFICIAL' | 'EVOLUTION' | 'ARMAZENAMENTO_S3' | 'GOOGLE_DRIVE' | 'DROPBOX';
+  tipo: 'ASAAS' | 'CLICKSIGN' | 'WHATSAPP_OFICIAL' | 'EVOLUTION' | 'PABX' | 'ARMAZENAMENTO_S3' | 'GOOGLE_DRIVE' | 'DROPBOX';
   nome: string;
   descricao: string;
   ativa: boolean;

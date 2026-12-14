@@ -73,11 +73,21 @@ const historico = {
   ],
 };
 
-// Consultas de CNPJ e CEP: qualquer número válido devolve um cadastro de exemplo.
+// Consultas de CNPJ e CEP: qualquer número válido devolve um cadastro de exemplo. CNPJ de empresa já cadastrada
+// devolve os dados dela (como a Receita devolveria), para "Atualizar com a Receita" fazer sentido no Editar cadastro.
 const consultaCep = (cep) => ({ cep, logradouro: 'Avenida Brigadeiro Faria Lima', numero: null, complemento: null,
   bairro: 'Itaim Bibi', municipio: 'São Paulo', codigoIbge: '3550308', uf: 'SP' });
-const consultaCnpj = (cnpj) => ({ cnpj, razaoSocial: 'Empresa de Exemplo Serviços Ltda', nomeFantasia: 'Exemplo',
-  porte: 'ME', situacaoCadastral: 'ATIVA', endereco: { ...consultaCep('04538133'), numero: '3477' } });
+function consultaCnpj(cnpj) {
+  const e = empresas.find((x) => x.documento === cnpj);
+  const sede = e?.enderecos?.find((x) => x.tipo === 'SEDE');
+  if (e) {
+    return { cnpj, razaoSocial: e.razaoSocial.toUpperCase(), nomeFantasia: e.nomeFantasia, porte: e.porte,
+      situacaoCadastral: 'ATIVA', endereco: sede ? { ...sede, tipo: undefined } : { ...consultaCep('04538133'), numero: '3477' },
+      fonte: 'API simulada' };
+  }
+  return { cnpj, razaoSocial: 'Empresa de Exemplo Serviços Ltda', nomeFantasia: 'Exemplo', porte: 'ME',
+    situacaoCadastral: 'ATIVA', endereco: { ...consultaCep('04538133'), numero: '3477' }, fonte: 'API simulada' };
+}
 
 function registrar(empresaId, acao, recurso, recursoId, ator, detalhes = {}) {
   (historico[empresaId] ??= []).push({ acao, recurso, recursoId, atorId: ator.usuarioId, atorTipo: ator.tenantType, detalhes, em: agora() });
@@ -168,10 +178,15 @@ function painel() {
 
 /**
  * Permissão que cada rota exige, como os @PreAuthorize da Core API (e o PERFORMA_ADMIN do Auth Server para
- * /usuarios). A primeira regra que casar vale; rota sem regra só exige estar logado.
+ * /usuarios). A primeira regra que casar vale; rota sem regra só exige estar logado. Uma lista de permissões
+ * vale como hasAnyAuthority.
  */
 const LER = ['GET'];
 const REGRAS = [
+  ['OPERADOR', LER, /^\/api\/v1\/consultas\/cnpj\//, ['clientes:criar', 'clientes:editar', 'configuracoes:editar']],
+  ['OPERADOR', LER, /^\/api\/v1\/consultas\/cep\//, 'clientes:editar'],
+  ['CLIENTE', LER, /^\/api\/v1\/consultas\/cnpj\//, 'clientes:criar'],
+  ['CLIENTE', LER, /^\/api\/v1\/consultas\/cep\//, 'minha-empresa:editar'],
   ['OPERADOR', LER, /^\/api\/v1\/painel$/, 'clientes:ler'],
   ['OPERADOR', LER, /^\/api\/v1\/empresas\/[^/]+\/contatos/, 'contatos:ler'],
   ['OPERADOR', null, /^\/api\/v1\/empresas\/[^/]+\/contatos/, 'contatos:editar'],
@@ -188,6 +203,9 @@ const REGRAS = [
   ['OPERADOR', LER, /^\/api\/v1\/configuracoes/, 'configuracoes:ler'],
   ['OPERADOR', null, /^\/api\/v1\/configuracoes/, 'configuracoes:editar'],
   ['OPERADOR', null, /^\/api\/v1\/usuarios/, 'usuarios:gerenciar'],
+  ['OPERADOR', LER, /^\/api\/v1\/telefonia\/minha-linha$/, 'telefonia:usar'],
+  ['OPERADOR', LER, /^\/api\/v1\/telefonia/, 'configuracoes:ler'],
+  ['OPERADOR', null, /^\/api\/v1\/telefonia/, 'configuracoes:editar'],
   ['CLIENTE', ['POST'], /^\/api\/v1\/minha-empresa\/contratos\/[^/]+\/acoes\//, 'contratos:aceitar'],
   ['CLIENTE', LER, /^\/api\/v1\/minha-empresa/, 'minha-empresa:ler'],
   ['CLIENTE', null, /^\/api\/v1\/minha-empresa/, 'minha-empresa:editar'],
@@ -210,7 +228,9 @@ async function api(req, res, ator) {
 
   if (p === '/api/v1/me') return json(res, ator);
   const exigida = permissaoExigida(ator, req.method, p);
-  if (exigida && !ator.permissoes.includes(exigida)) return problema(res, 403, `Sem permissão (${exigida}).`);
+  if (exigida && ![exigida].flat().some((x) => ator.permissoes.includes(x))) {
+    return problema(res, 403, `Sem permissão (${[exigida].flat().join(' ou ')}).`);
+  }
   if ((m = p.match(/^\/api\/v1\/consultas\/cep\/(\d{8})$/))) return json(res, consultaCep(m[1]));
   if ((m = p.match(/^\/api\/v1\/consultas\/cnpj\/(\d{14})$/))) return json(res, consultaCnpj(m[1]));
   if (rotasDeContratos({ req, res, corpo, ator, url, json, problema, registrar, empresas, contatos })) return;

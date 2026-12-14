@@ -26,6 +26,19 @@ public enum TipoIntegracao {
             Campo.parametro("instancia_padrao", "Instância padrão", false, null),
             Campo.segredo("api_key", "API key global", true, "AUTHENTICATION_API_KEY do servidor da Evolution"))),
 
+    /** Lida pelo módulo Telefonia: o softphone do Service Manager registra os ramais do time nesta central. */
+    PABX("Telefonia (PABX em nuvem)", "Central que o softphone do Service Manager usa para ligar e atender", List.of("PRODUCAO"), List.of(
+            Campo.parametro("servidor_wss", "Endereço WebSocket seguro (WSS) da central", true,
+                    "Ex.: wss://pabx.seudominio.com.br:8089/ws. A central precisa aceitar ramais WebRTC"),
+            Campo.parametro("dominio_sip", "Domínio SIP", true,
+                    "Domínio ou IP em que os ramais se registram (ex.: pabx.seudominio.com.br)"),
+            Campo.parametro("prefixo_externo", "Prefixo para ligação externa", false,
+                    "Dígitos que a central pede antes de um número de fora (ex.: 0). Usado no Ligar dos contatos"),
+            Campo.parametro("servidores_ice", "Servidores STUN/TURN", false,
+                    "Separados por vírgula. Ex.: stun:stun.l.google.com:19302, turn:turn.seudominio.com.br:3478"),
+            Campo.parametro("turn_usuario", "Usuário do TURN", false, null),
+            Campo.segredo("turn_senha", "Senha do TURN", false, null))),
+
     // Destinos de arquivos (Configurações > Armazenamento escolhe qual deles recebe os contratos).
     ARMAZENAMENTO_S3("S3 / MinIO", "Contratos e anexos num bucket S3 ou compatível (MinIO, Cloudflare R2, Wasabi)",
             List.of("PRODUCAO"), List.of(

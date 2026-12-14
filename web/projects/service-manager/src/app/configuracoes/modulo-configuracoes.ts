@@ -57,6 +57,7 @@ export class ModuloConfiguracoes {
     { rotulo: 'Serviços e preços', descricao: 'Catálogo usado nos contratos', rota: '/configuracoes/servicos' },
     { rotulo: 'Integrações', descricao: 'Asaas, Clicksign, WhatsApp e nuvens', rota: '/configuracoes/integracoes' },
     { rotulo: 'Armazenamento', descricao: 'Onde ficam contratos e anexos', rota: '/configuracoes/armazenamento' },
+    { rotulo: 'Telefonia', descricao: 'Central em nuvem e ramais do time', rota: '/configuracoes/telefonia' },
     { rotulo: 'Dados da Performa', descricao: 'Quem aparece como contratada', rota: '/configuracoes/dados-da-performa' },
   ];
 

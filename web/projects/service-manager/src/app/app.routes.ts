@@ -108,6 +108,11 @@ export const routes: Routes = [
         loadComponent: () => import('./configuracoes/integracoes').then((m) => m.Integracoes),
       },
       {
+        path: 'telefonia',
+        title: 'Telefonia · Configurações · Performa Service Manager',
+        loadComponent: () => import('./configuracoes/telefonia').then((m) => m.ConfigTelefonia),
+      },
+      {
         path: 'armazenamento',
         title: 'Armazenamento · Configurações · Performa Service Manager',
         loadComponent: () => import('./configuracoes/armazenamento').then((m) => m.ArmazenamentoDeArquivos),

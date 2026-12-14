@@ -60,6 +60,11 @@ Os módulos que forem falar com esses serviços pegam as credenciais pela API p�
 `configuracoes.Integracoes#ativa(tipo)`, que só devolve integração ligada. Ainda não há "testar conexão":
 entra junto com o primeiro módulo que usar cada integração.
 
+## Telefonia
+
+Central em nuvem (PABX) e o ramal de cada pessoa do time, para o softphone do Service Manager. Ver
+[telefonia.md](telefonia.md).
+
 ## Armazenamento
 
 Onde ficam os PDFs dos contratos e os anexos: banco (padrão), S3 / MinIO, Google Drive ou Dropbox. Escolher um

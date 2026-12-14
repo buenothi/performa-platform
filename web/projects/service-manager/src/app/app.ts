@@ -1,12 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { ItemMenu, Sessao, Shell } from '@performa/shared';
+import { PainelSoftphone } from './telefonia/painel-softphone';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, Shell],
+  imports: [RouterOutlet, Shell, PainelSoftphone],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<pf-shell produto="Service Manager" descricao="Área do time Performa" layout="lateral" [menu]="menu()"><router-outlet /></pf-shell>`,
+  template: `<pf-shell produto="Service Manager" descricao="Área do time Performa" layout="lateral" [menu]="menu()"><router-outlet /></pf-shell>
+    <!-- Fora das rotas: a ligação continua enquanto a pessoa navega. -->
+    <app-painel-softphone />`,
 })
 export class App {
   private readonly sessao = inject(Sessao);
