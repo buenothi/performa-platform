@@ -129,10 +129,12 @@ export interface ItemMenu {
        topo das telas e da barra do celular não grudar. clip corta sem virar área de rolagem. */
     .moldura { min-height: 100vh; background: var(--bg-alt); overflow: clip; }
     .moldura > ::ng-deep .mat-drawer-content { overflow: visible; }
-    .lateral { width: 232px; padding: 16px 8px; border-right: 1px solid var(--line); background: #fff; display: flex; }
+    .lateral { width: 232px; border-right: 1px solid var(--line); background: #fff; display: flex; overflow: hidden; }
     /* A lista ocupa o espaço que sobra e empurra a conta para o rodapé; se não couber, a lateral inteira rola. */
-    .lateral ::ng-deep .mat-drawer-inner-container { display: flex; flex-direction: column; overscroll-behavior: contain; }
-    .lateral nav { flex: 1 0 auto; }
+    /* Sem recuo na lateral nem margens negativas: nada passa da largura, então não aparece barra de rolagem (no Windows,
+       a barra horizontal roubava altura e puxava a vertical). Só rola, na vertical, quando os módulos não cabem. */
+    .lateral ::ng-deep .mat-drawer-inner-container { display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+    .lateral nav { flex: 1 0 auto; padding: 0 8px; }
     .lateral .conta { flex: none; }
     /* Ícones do menu: cinza no repouso, cor da marca no item ativo. */
     .lateral pf-icone { color: var(--ink-2); --pf-icone: 24px; }
@@ -152,7 +154,7 @@ export interface ItemMenu {
     .app-nome { font-size: 1rem; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
     .app-desc { font-size: .75rem; color: var(--ink-2); white-space: nowrap; }
     .marca-lateral {
-      flex-direction: column; align-items: flex-start; gap: 12px; margin: -16px -8px 16px; padding: 20px 20px 16px;
+      flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 16px; padding: 20px 20px 16px;
       border-bottom: 1px solid var(--line); border-radius: 0;
     }
     .marca-lateral .logo { height: auto; width: 100%; max-width: 168px; }
@@ -169,7 +171,7 @@ export interface ItemMenu {
       border-radius: 999px; background: #fff; color: var(--ink); font: 500 .875rem/1.3 var(--font); cursor: pointer; text-align: left; max-width: 100%;
     }
     .conta:hover { background: var(--bg-alt); }
-    .conta.completa { margin: 16px 4px 0; padding: 8px; border-radius: 12px; }
+    .conta.completa { margin: 16px 12px; padding: 8px; border-radius: 12px; }
     .iniciais {
       flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
       background: var(--brand-claro); color: var(--brand-dark); font-weight: 700; font-size: .875rem;
