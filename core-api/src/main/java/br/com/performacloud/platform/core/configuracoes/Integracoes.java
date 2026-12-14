@@ -11,7 +11,7 @@ public interface Integracoes {
      * desligada.
      *
      * @param tipo {@code ASAAS}, {@code CLICKSIGN}, {@code WHATSAPP_OFICIAL}, {@code EVOLUTION}, {@code ARMAZENAMENTO_S3},
-     *             {@code GOOGLE_DRIVE} ou {@code DROPBOX}
+     *             {@code GOOGLE_DRIVE}, {@code DROPBOX}, {@code SLACK} ou {@code TEAMS}
      */
     Optional<Credenciais> ativa(String tipo);
 

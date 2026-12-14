@@ -10,6 +10,7 @@ export * from './lib/pendencias';
 export * from './lib/painel';
 export * from './lib/contratos';
 export * from './lib/configuracoes';
+export * from './lib/notificacoes';
 export * from './lib/telefonia';
 export * from './lib/vendas';
 export * from './lib/contratos/dialogo-motivo';

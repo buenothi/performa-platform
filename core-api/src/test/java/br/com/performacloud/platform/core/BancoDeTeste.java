@@ -37,6 +37,10 @@ public final class BancoDeTeste {
         registry.add("spring.datasource.url", () -> jdbcUrl);
         registry.add("spring.datasource.username", () -> "performa_app");
         registry.add("spring.datasource.password", () -> "performa_app");
+        // O Spring guarda em cache um contexto por combinação de configuração dos testes, cada um com seu pool.
+        // Com o pool padrão (10) os contextos passam do limite de 100 conexões do Postgres; 3 por contexto basta.
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "3");
+        registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> "http://auth.test");
     }
 }

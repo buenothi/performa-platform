@@ -41,6 +41,9 @@ compartilhada: um contato criado no Service Manager aparece no Smart Cloud. Ctrl
 - Vendas: 10 leads em todos os estágios do funil (LinkedIn, Instagram, WhatsApp, indicação...), com tarefas
   atrasadas, de hoje e próximas, e linha do tempo. Thiago e Mariana são os responsáveis. Converter um lead
   (ficha do lead › Converter em empresa) cria a empresa e o contato. Código em `vendas-simuladas.mjs`.
+- Alertas e lembretes (`notificacoes-simuladas.mjs`): Slack ligado em Integrações, três alertas ligados e
+  um histórico com um envio que falhou, para ver o "Reenviar". Nada sai de verdade: "Enviar teste", suspender
+  ou encerrar uma empresa e os lembretes só aparecem no histórico de Configurações > Alertas.
 - Armazenamento (Configurações > Armazenamento): começa no banco com os PDFs dos contratos; a integração
   S3 / MinIO já vem ligada, então dá para trocar o destino e ver a migração andar (um arquivo a cada 400 ms).
   Drive e Dropbox aparecem indisponíveis até você ligar a integração. Bucket `erro` simula o teste falhando.

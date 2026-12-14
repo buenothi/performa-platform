@@ -200,6 +200,12 @@
       </div>
     </mat-tab>
 
+    <mat-tab label="Lembretes">
+      <ng-template matTabContent>
+        <div class="aba"><app-lembretes-da-empresa [empresaId]="e.id" /></div>
+      </ng-template>
+    </mat-tab>
+
     <mat-tab label="Histórico">
       <div class="aba">
         @if (historico(); as h) {
