@@ -55,7 +55,9 @@ const integracoes = [
   { tipo: 'WHATSAPP_OFICIAL', nome: 'WhatsApp oficial (Meta)', descricao: 'API oficial do WhatsApp Business (Cloud API)', ativa: false, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
     campos: [campo('phone_number_id', 'ID do número de telefone', false, true, 'No painel da Meta, em WhatsApp > Configuração da API'),
       campo('waba_id', 'ID da conta do WhatsApp Business', false, true), campo('access_token', 'Token de acesso permanente', true, true, 'Token de um usuário do sistema da Meta'),
-      campo('app_secret', 'Chave secreta do app', true, false, 'Valida a assinatura dos webhooks'), campo('verify_token', 'Token de verificação do webhook', true, false)],
+      campo('app_secret', 'Chave secreta do app', true, false, 'Valida a assinatura dos webhooks'), campo('verify_token', 'Token de verificação do webhook', true, false),
+      campo('modelo_alerta', 'Modelo de mensagem dos alertas', false, false, 'Nome de um modelo da categoria Utilidade aprovado na Meta, com duas variáveis: {{1}} título e {{2}} texto'),
+      campo('idioma_modelo', 'Idioma do modelo', false, false, 'Padrão: pt_BR')],
     configurada: false, atualizadoEm: null, versao: 0 },
   { tipo: 'EVOLUTION', nome: 'Evolution API', descricao: 'WhatsApp não oficial, para estruturas enxutas', ativa: false, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
     campos: [campo('url_base', 'Endereço da Evolution API', false, true, 'Ex.: https://evolution.seudominio.com.br'), campo('instancia_padrao', 'Instância padrão', false, false),
@@ -98,7 +100,18 @@ const integracoes = [
       campo('app_secret', 'App secret', true, true),
       campo('refresh_token', 'Refresh token', true, true, 'Gerado com token_access_type=offline (passo a passo em docs/arquivos.md)')],
     configurada: false, atualizadoEm: null, versao: 0 },
+  { tipo: 'SLACK', nome: 'Slack', descricao: 'Alertas e lembretes do time num canal do Slack', ativa: true, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
+    campos: [{ ...campo('webhook_url', 'URL do webhook de entrada', true, true,
+      'No Slack: crie um app, ative Incoming Webhooks e adicione um webhook ao canal (https://hooks.slack.com/...)'), preenchido: true, finalDoValor: 'Xk2q' }],
+    configurada: true, atualizadoEm: diasAtras(2), versao: 0 },
+  { tipo: 'TEAMS', nome: 'Microsoft Teams', descricao: 'Alertas e lembretes do time num canal do Teams (precisa do Microsoft 365)', ativa: false, ambiente: 'PRODUCAO',
+    ambientes: ['PRODUCAO'], campos: [campo('webhook_url', 'URL do webhook do fluxo', true, true,
+      'No Teams: Workflows > "Enviar alertas de webhook para um canal" e copie a URL gerada')],
+    configurada: false, atualizadoEm: null, versao: 0 },
 ];
+
+/** Usado pelos alertas simulados: o canal está ligado em Integrações? */
+export const integracaoAtiva = (tipo) => integracoes.find((i) => i.tipo === tipo)?.ativa ?? false;
 
 // Configurações > Armazenamento: destino dos arquivos novos e migração (simulada, um arquivo a cada 400 ms).
 const DESTINOS = [

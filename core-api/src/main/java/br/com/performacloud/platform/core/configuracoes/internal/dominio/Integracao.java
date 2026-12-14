@@ -94,6 +94,9 @@ public final class Integracao {
                     if (valor.length() > 4000) {
                         throw new IllegalArgumentException(c.rotulo() + " é longo demais");
                     }
+                    if (c.nome().endsWith("url") && !valor.trim().matches("https?://\\S+")) {
+                        throw new IllegalArgumentException(c.rotulo() + " precisa começar com http:// ou https://");
+                    }
                     novosSegredos.put(c.nome(), cofre.cifrar(valor.trim(), contexto(c.nome())));
                 }
             }
