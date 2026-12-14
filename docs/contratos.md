@@ -36,11 +36,12 @@ contrato fica com pendência e não pode ser enviado.
 - Tabelas no schema `contratos` com RLS: contrato e anexos por empresa; modelos só para o time Performa.
 - O template não aceita parciais (`{{>`) nem saída sem escape (`{{{ }}}`, `{{&`); o HTML gerado passa por
   uma lista de tags permitidas (jsoup) antes de virar prévia ou PDF. A prévia roda num iframe com `sandbox`.
-- O PDF fica na tabela `contratos.arquivo`, atrás da porta `ArquivoDeDocumentos`, até o MinIO/S3 entrar.
+- O PDF vai para o destino escolhido em Configurações > Armazenamento (banco, S3/MinIO, Google Drive ou
+  Dropbox), pelo módulo Arquivos. Ver [arquivos.md](arquivos.md).
 
 ## Fica para depois
 
 - Clicksign (a porta `ProvedorAssinatura` já existe; hoje só `ACEITE_SIMPLES`).
 - Catálogo de produtos e preços nos itens; proposta comercial e aditivos.
 - Revisão jurídica como etapa (estado "Em revisão") e anexos compostos.
-- Armazenar PDFs no MinIO/S3 e gerar o PDF em fila, se o volume pedir.
+- Gerar o PDF em fila, se o volume pedir.

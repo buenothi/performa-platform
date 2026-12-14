@@ -49,8 +49,8 @@ contratos já feitos. Todo o time lê (`catalogo:ler`); só o administrador edit
 
 ## Integrações
 
-Credenciais de Asaas, Clicksign, WhatsApp oficial (Meta Cloud API) e Evolution API
-(`/api/v1/configuracoes/integracoes`). Parâmetros (IDs, URL) ficam em claro; chaves e tokens são cifrados
+Credenciais de Asaas, Clicksign, WhatsApp oficial (Meta Cloud API), Evolution API e dos destinos de arquivos
+(S3 / MinIO, Google Drive e Dropbox, ver [arquivos.md](arquivos.md)) (`/api/v1/configuracoes/integracoes`). Parâmetros (IDs, URL) ficam em claro; chaves e tokens são cifrados
 com AES-256-GCM pela Core API antes de ir ao banco, com a chave `PERFORMA_CHAVE_SEGREDOS`
 (`openssl rand -base64 32`). A API nunca devolve um segredo: só diz se está preenchido e os 4 últimos
 caracteres. Sem a chave no servidor, a tela avisa e não aceita segredos. **Perder a chave = digitar as
@@ -64,6 +64,12 @@ entra junto com o primeiro módulo que usar cada integração.
 
 Central em nuvem (PABX) e o ramal de cada pessoa do time, para o softphone do Service Manager. Ver
 [telefonia.md](telefonia.md).
+
+## Armazenamento
+
+Onde ficam os PDFs dos contratos e os anexos: banco (padrão), S3 / MinIO, Google Drive ou Dropbox. Escolher um
+destino testa a conexão antes; a migração move os arquivos antigos conferindo o hash. Detalhes e passo a passo de
+cada destino em [arquivos.md](arquivos.md).
 
 ## Dados da Performa
 

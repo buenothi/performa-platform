@@ -73,7 +73,98 @@ const integracoes = [
       campo('servidores_ice', 'Servidores STUN/TURN', false, false, 'Separados por vírgula. Ex.: stun:stun.l.google.com:19302, turn:turn.seudominio.com.br:3478'),
       campo('turn_usuario', 'Usuário do TURN', false, false), campo('turn_senha', 'Senha do TURN', true, false)],
     configurada: !!process.env.MOCK_PABX_WSS, atualizadoEm: process.env.MOCK_PABX_WSS ? diasAtras(1) : null, versao: 0 },
+  // Destinos de arquivos: o S3 já vem ligado (um MinIO de exemplo) para dar para testar a troca e a migração.
+  { tipo: 'ARMAZENAMENTO_S3', nome: 'S3 / MinIO', descricao: 'Contratos e anexos num bucket S3 ou compatível (MinIO, Cloudflare R2, Wasabi)',
+    ativa: true, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
+    campos: [{ ...campo('url_endpoint', 'Endereço do serviço', false, false, 'Vazio para o S3 da AWS. MinIO, R2 etc.: ex. https://minio.seudominio.com.br'),
+      valor: 'https://minio.performacloud.com.br', preenchido: true },
+    { ...campo('regiao', 'Região', false, true, 'Ex.: us-east-1 ou sa-east-1. No MinIO, us-east-1'), valor: 'us-east-1', preenchido: true },
+    { ...campo('bucket', 'Bucket', false, true, 'Crie o bucket antes, privado e com versionamento ligado'), valor: 'performa-contratos', preenchido: true },
+    campo('prefixo', 'Prefixo das chaves', false, false, 'Ex.: producao. Vazio grava na raiz do bucket'),
+    { ...campo('access_key_id', 'Access key ID', true, true, 'Chave de um usuário só com acesso a este bucket'), preenchido: true, finalDoValor: 'K7QX' },
+    { ...campo('secret_access_key', 'Secret access key', true, true), preenchido: true, finalDoValor: 'a91f' }],
+    configurada: true, atualizadoEm: diasAtras(0), versao: 0 },
+  { tipo: 'GOOGLE_DRIVE', nome: 'Google Drive', descricao: 'Contratos e anexos numa pasta do Google Drive, organizados por empresa',
+    ativa: false, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
+    campos: [campo('pasta_id', 'ID da pasta', false, true, 'O final do endereço da pasta: drive.google.com/drive/folders/<ID>'),
+      campo('client_id', 'Client ID (OAuth)', false, true, 'Google Cloud > APIs e serviços > Credenciais'),
+      campo('client_secret', 'Client secret', true, true),
+      campo('refresh_token', 'Refresh token', true, true, 'Com o escopo https://www.googleapis.com/auth/drive (passo a passo em docs/arquivos.md)')],
+    configurada: false, atualizadoEm: null, versao: 0 },
+  { tipo: 'DROPBOX', nome: 'Dropbox', descricao: 'Contratos e anexos numa pasta do Dropbox, organizados por empresa',
+    ativa: false, ambiente: 'PRODUCAO', ambientes: ['PRODUCAO'],
+    campos: [campo('pasta', 'Pasta', false, false, 'Ex.: /Performa. Vazio grava na raiz da pasta do app'),
+      campo('app_key', 'App key', false, true, 'Em dropbox.com/developers/apps > seu app'),
+      campo('app_secret', 'App secret', true, true),
+      campo('refresh_token', 'Refresh token', true, true, 'Gerado com token_access_type=offline (passo a passo em docs/arquivos.md)')],
+    configurada: false, atualizadoEm: null, versao: 0 },
 ];
+
+// Configurações > Armazenamento: destino dos arquivos novos e migração (simulada, um arquivo a cada 400 ms).
+const DESTINOS = [
+  { destino: 'BANCO', nome: 'Banco de dados', integracao: null },
+  { destino: 'S3', nome: 'S3 / MinIO', integracao: 'ARMAZENAMENTO_S3' },
+  { destino: 'GOOGLE_DRIVE', nome: 'Google Drive', integracao: 'GOOGLE_DRIVE' },
+  { destino: 'DROPBOX', nome: 'Dropbox', integracao: 'DROPBOX' },
+];
+const armazenamento = { destino: 'BANCO', versao: 0, atualizadoEm: null, atualizadoPor: null,
+  arquivos: { BANCO: 6, S3: 0, GOOGLE_DRIVE: 0, DROPBOX: 0 },
+  migracao: { emAndamento: false, destino: null, total: 0, movidos: 0, falhas: 0, ultimaFalha: null, iniciadaEm: null, terminadaEm: null, iniciadaPor: null } };
+const disponivel = (d) => !d.integracao || !!integracoes.find((i) => i.tipo === d.integracao)?.ativa;
+const nomeDestino = (destino) => DESTINOS.find((d) => d.destino === destino).nome;
+const respostaArmazenamento = () => ({
+  destino: armazenamento.destino, versao: armazenamento.versao, atualizadoEm: armazenamento.atualizadoEm, atualizadoPor: armazenamento.atualizadoPor,
+  destinos: DESTINOS.map((d) => ({ ...d, disponivel: disponivel(d), arquivos: armazenamento.arquivos[d.destino] })),
+  foraDoDestino: Object.entries(armazenamento.arquivos).filter(([d]) => d !== armazenamento.destino).reduce((s, [, n]) => s + n, 0),
+  migracao: { ...armazenamento.migracao },
+});
+/** Simula o teste de conexão: integração desligada ou bucket "erro" falham com a mensagem que a Core API daria. */
+function testarDestino(destino) {
+  const d = DESTINOS.find((x) => x.destino === destino);
+  if (!d) return 'Destino desconhecido';
+  if (!disponivel(d)) return `A integração ${d.nome} está desligada ou sem credenciais. Ligue em Configurações > Integrações.`;
+  const bucket = integracoes.find((i) => i.tipo === 'ARMAZENAMENTO_S3').campos.find((c) => c.nome === 'bucket').valor;
+  if (destino === 'S3' && bucket === 'erro') return 'S3 / MinIO: o bucket não existe';
+  return null;
+}
+
+function rotasDeArmazenamento({ req, res, corpo, ator, p, json, problema }) {
+  const base = '/api/v1/configuracoes/armazenamento';
+  if (p === base && req.method === 'GET') return json(res, respostaArmazenamento(), 200, { etag: `"${armazenamento.versao}"` }), true;
+  if (p === base && req.method === 'PUT') {
+    if (req.headers['if-match'] !== `"${armazenamento.versao}"`) return problema(res, 412, 'Outra pessoa mudou o armazenamento enquanto você editava. Recarregue e tente de novo.'), true;
+    if (armazenamento.migracao.emAndamento) return problema(res, 409, 'Espere a migração em andamento terminar para trocar o destino'), true;
+    const falha = corpo.destino === 'BANCO' ? null : testarDestino(corpo.destino);
+    if (falha) return problema(res, 422, falha), true;
+    Object.assign(armazenamento, { destino: corpo.destino, versao: armazenamento.atualizadoEm ? armazenamento.versao + 1 : 0,
+      atualizadoEm: agora(), atualizadoPor: ator.usuarioId });
+    return json(res, respostaArmazenamento(), 200, { etag: `"${armazenamento.versao}"` }), true;
+  }
+  if (p === `${base}/testar` && req.method === 'POST') {
+    const falha = testarDestino(corpo.destino);
+    return falha ? problema(res, 422, falha) : (res.writeHead(204), res.end()), true;
+  }
+  if (p === `${base}/migracao` && req.method === 'POST') {
+    if (armazenamento.migracao.emAndamento) return problema(res, 409, 'Já há uma migração em andamento'), true;
+    const alvo = armazenamento.destino;
+    const total = respostaArmazenamento().foraDoDestino;
+    armazenamento.migracao = { emAndamento: true, destino: alvo, total, movidos: 0, falhas: 0, ultimaFalha: null,
+      iniciadaEm: agora(), terminadaEm: null, iniciadaPor: ator.usuarioId };
+    const passo = setInterval(() => {
+      const origem = Object.keys(armazenamento.arquivos).find((d) => d !== alvo && armazenamento.arquivos[d] > 0);
+      if (!origem) {
+        clearInterval(passo);
+        Object.assign(armazenamento.migracao, { emAndamento: false, terminadaEm: agora() });
+        return;
+      }
+      armazenamento.arquivos[origem]--;
+      armazenamento.arquivos[alvo]++;
+      armazenamento.migracao.movidos++;
+    }, 400);
+    return json(res, armazenamento.migracao, 202), true;
+  }
+  return false;
+}
 
 // Ramais do time (módulo Telefonia). Senha fica só aqui no servidor simulado, como no real (cifrada).
 const ramais = [
@@ -124,8 +215,14 @@ function rotasDeTelefonia({ req, res, corpo, ator, p, json, problema }) {
   return false;
 }
 
+/** Arquivo novo (PDF de contrato enviado para aceite) conta no destino atual. */
+export function arquivoGuardado() {
+  armazenamento.arquivos[armazenamento.destino]++;
+}
+
 function rotasExtras({ req, res, corpo, ator, p, json, problema }) {
   let m;
+  if (rotasDeArmazenamento({ req, res, corpo, ator, p, json, problema })) return true;
   if (p === '/api/v1/usuarios/regras-de-acesso') {
     if (req.method === 'GET') return json(res, regras), true;
     const h = corpo.validadeConviteHoras;
