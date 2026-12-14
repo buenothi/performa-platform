@@ -193,7 +193,7 @@ export interface CampoDeIntegracao {
 }
 
 export interface Integracao {
-  tipo: 'ASAAS' | 'CLICKSIGN' | 'WHATSAPP_OFICIAL' | 'EVOLUTION' | 'PABX';
+  tipo: 'ASAAS' | 'CLICKSIGN' | 'WHATSAPP_OFICIAL' | 'EVOLUTION' | 'PABX' | 'ARMAZENAMENTO_S3' | 'GOOGLE_DRIVE' | 'DROPBOX';
   nome: string;
   descricao: string;
   ativa: boolean;
@@ -224,5 +224,65 @@ export class IntegracoesApi {
     return this.http.put<Integracao>(`/api/v1/configuracoes/integracoes/${i.tipo}`, dados, {
       headers: new HttpHeaders({ 'If-Match': `"${i.versao}"` }),
     });
+  }
+}
+
+/** Onde os contratos e anexos ficam guardados. */
+export type DestinoDeArquivos = 'BANCO' | 'S3' | 'GOOGLE_DRIVE' | 'DROPBOX';
+
+export interface OpcaoDeDestino {
+  destino: DestinoDeArquivos;
+  nome: string;
+  /** Integração com as credenciais (null no banco). */
+  integracao: string | null;
+  /** Integração ligada em Configurações > Integrações. */
+  disponivel: boolean;
+  arquivos: number;
+}
+
+export interface MigracaoDeArquivos {
+  emAndamento: boolean;
+  destino: DestinoDeArquivos | null;
+  total: number;
+  movidos: number;
+  falhas: number;
+  ultimaFalha: string | null;
+  iniciadaEm: string | null;
+  terminadaEm: string | null;
+  iniciadaPor: string | null;
+}
+
+export interface Armazenamento {
+  destino: DestinoDeArquivos;
+  versao: number;
+  atualizadoEm: string | null;
+  atualizadoPor: string | null;
+  destinos: OpcaoDeDestino[];
+  /** Arquivos em outro destino, que a migração pode mover. */
+  foraDoDestino: number;
+  migracao: MigracaoDeArquivos;
+}
+
+/** Configurações > Armazenamento (Core API, módulo Arquivos). */
+@Injectable({ providedIn: 'root' })
+export class ArmazenamentoApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/v1/configuracoes/armazenamento';
+
+  buscar(): Observable<Armazenamento> {
+    return this.http.get<Armazenamento>(this.base);
+  }
+
+  /** Testa o destino antes de trocar; responde 422 com o motivo se não der para gravar lá. */
+  alterar(atual: Armazenamento, destino: DestinoDeArquivos): Observable<Armazenamento> {
+    return this.http.put<Armazenamento>(this.base, { destino }, { headers: new HttpHeaders({ 'If-Match': `"${atual.versao}"` }) });
+  }
+
+  testar(destino: DestinoDeArquivos): Observable<void> {
+    return this.http.post<void>(`${this.base}/testar`, { destino });
+  }
+
+  migrar(): Observable<MigracaoDeArquivos> {
+    return this.http.post<MigracaoDeArquivos>(`${this.base}/migracao`, {});
   }
 }

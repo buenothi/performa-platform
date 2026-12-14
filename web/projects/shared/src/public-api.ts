@@ -11,6 +11,7 @@ export * from './lib/painel';
 export * from './lib/time';
 export * from './lib/contratos';
 export * from './lib/configuracoes';
+export * from './lib/notificacoes';
 export * from './lib/telefonia';
 export * from './lib/contratos/dialogo-motivo';
 export * from './lib/icone/icone';

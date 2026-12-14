@@ -28,6 +28,7 @@ import br.com.performacloud.platform.core.contratos.ResumoDoContrato;
 import br.com.performacloud.platform.core.painel.internal.dominio.HistoricoDeEstagios;
 import br.com.performacloud.platform.core.painel.internal.dominio.IndicadoresDoCiclo;
 import br.com.performacloud.platform.core.painel.internal.dominio.Prazos;
+import br.com.performacloud.platform.core.painel.PainelDoTime;
 import br.com.performacloud.platform.core.painel.internal.dominio.SituacaoNoCiclo;
 
 /**
@@ -36,7 +37,7 @@ import br.com.performacloud.platform.core.painel.internal.dominio.SituacaoNoCicl
  */
 @Service
 @Transactional(readOnly = true)
-public class PainelService {
+public class PainelService implements PainelDoTime {
 
     /** Teto de empresas lidas para o painel; acima disso o painel precisa de uma consulta própria. */
     static final int LIMITE = 1000;
@@ -128,6 +129,17 @@ public class PainelService {
         }
         return new Numeros(agora, dias, porEstagio, ciclo, pendencias, noCiclo.size(), semResponsavel, paradas,
                 emContratos, receita);
+    }
+
+    @Override
+    public List<EmpresaNoCiclo> empresasNoCiclo() {
+        return montar().empresas().stream()
+                .map(p -> new EmpresaNoCiclo(p.empresa().id(),
+                        p.empresa().nomeFantasia() == null || p.empresa().nomeFantasia().isBlank()
+                                ? p.empresa().razaoSocial() : p.empresa().nomeFantasia(),
+                        p.empresa().estagio(), p.situacao().comQuem().name(), p.situacao().proximoPasso().name(),
+                        p.situacao().diasParada(), p.empresa().atualizadoEm()))
+                .toList();
     }
 
     /** Empresas de Lead a Onboarding com a situação no ciclo (sem o contrato, que só a aba Hoje mostra). */

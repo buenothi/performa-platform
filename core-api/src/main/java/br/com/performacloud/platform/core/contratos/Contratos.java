@@ -1,5 +1,6 @@
 package br.com.performacloud.platform.core.contratos;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,4 +17,11 @@ public interface Contratos {
 
     /** Contratos aguardando aceite, assinados esperando a vigência e ativos, para o painel do time. */
     List<ResumoDoContrato> resumosParaOPainel();
+
+    /** Contratos enviados ao cliente que ainda esperam o aceite, do que espera há mais tempo para o mais novo. */
+    List<AguardandoAceite> aguardandoAceite();
+
+    /** @param desde quando o contrato foi enviado para aceite pela última vez */
+    record AguardandoAceite(UUID contratoId, UUID empresaId, String numero, Instant desde) {
+    }
 }

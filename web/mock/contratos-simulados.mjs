@@ -1,6 +1,7 @@
 // Modelos e contratos da API simulada. A prévia aqui é uma imitação simples do motor de verdade (Handlebars na
 // Core API): troca as variáveis por valores, repete {{#each itens}} e mostra [nome] para o que não conhece.
 import { randomUUID } from 'node:crypto';
+import { arquivoGuardado } from './configuracoes-simuladas.mjs';
 
 const agora = () => new Date().toISOString();
 const hojeIso = () => new Date().toISOString().slice(0, 10);
@@ -278,6 +279,7 @@ function dadosDoContrato(c, ctx) {
 function enviar(c, ctx = null) {
   c.documento = { hashSha256: randomUUID().replace(/-/g, '').repeat(2), geradoEm: agora(), tamanho: 48_213,
     provedorAssinatura: 'ACEITE_SIMPLES', aceite: null };
+  arquivoGuardado(); // o PDF vai para o destino de Configurações > Armazenamento
   mudar(c, 'AGUARDANDO_ASSINATURA', null, 'OPERADOR');
 }
 
