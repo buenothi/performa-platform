@@ -8,8 +8,8 @@
 # Para testar com um S3 local: docker compose --profile minio up -d minio (console em http://localhost:9001); ver
 # docs/arquivos.md.
 #
-# O mesmo arquivo serve de base para a VPS: lá, os endereços públicos viram
-# manager./smartcloud./auth.performacloud.com.br atrás do Cloudflare Tunnel e BFF_COOKIE_SECURE=true.
+# O mesmo arquivo serve de base para a VPS, com deploy/producao.yml por cima (domínios https, Cloudflare Tunnel,
+# limites de memória e backup diário). Ver docs/producao-vps.md.
 
 name: performa
 

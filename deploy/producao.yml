@@ -1,0 +1,99 @@
+# Produção numa VPS (Hostinger ou outra), por cima do docker-compose.yml:
+#
+#   cd deploy && cp .env.producao.example .env   # e preencha
+#   docker compose -f docker-compose.yml -f producao.yml up -d --build
+#
+# Passo a passo completo em docs/producao-vps.md. O que muda em relação ao ambiente local:
+# - Endereços públicos https (manager., smartcloud. e auth.performacloud.com.br) no lugar de localhost.
+# - Cloudflare Tunnel (serviço cloudflared): a VPS não abre nenhuma porta para a internet; o Cloudflare entrega
+#   cada domínio ao container certo pela rede interna, com HTTPS e o IP real de quem acessa (a página de captura
+#   limita envios por IP).
+# - Cookies só em HTTPS e limite de memória por serviço (o Java usa 75% do limite do container; sem limite, cada
+#   serviço Java acharia que pode usar 75% da VPS inteira).
+# - Backup diário do Postgres, guardado na VPS e enviado para fora dela (serviço backup).
+
+x-dominios: &dominios
+  AUTH_ISSUER: https://${DOMINIO_AUTH:?defina no .env}
+  SERVICE_MANAGER_URL: https://${DOMINIO_MANAGER:?defina no .env}
+
+services:
+  postgres:
+    mem_limit: 1g
+
+  redis:
+    mem_limit: 128m
+
+  auth-server:
+    mem_limit: 640m
+    environment:
+      <<: *dominios
+      SMART_CLOUD_URL: https://${DOMINIO_SMART_CLOUD:?defina no .env}
+
+  core-api:
+    mem_limit: 1g
+    environment:
+      <<: *dominios
+
+  web-service-manager:
+    mem_limit: 64m
+
+  web-smart-cloud:
+    mem_limit: 64m
+
+  bff-service-manager:
+    mem_limit: 448m
+    environment:
+      BFF_COOKIE_SECURE: "true"
+      AUTH_PUBLIC_URL: https://${DOMINIO_AUTH}
+
+  bff-smart-cloud:
+    mem_limit: 448m
+    environment:
+      BFF_COOKIE_SECURE: "true"
+      AUTH_PUBLIC_URL: https://${DOMINIO_AUTH}
+
+  # Cloudflare Tunnel. As rotas (domínio -> serviço) ficam no painel do Cloudflare, em Networking > Tunnels:
+  #   manager.performacloud.com.br     -> http://bff-service-manager:8081
+  #   smartcloud.performacloud.com.br  -> http://bff-smart-cloud:8082
+  #   auth.performacloud.com.br        -> http://auth-server:9000
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?defina no .env}
+    mem_limit: 128m
+    depends_on:
+      bff-service-manager: { condition: service_started }
+      bff-smart-cloud: { condition: service_started }
+      auth-server: { condition: service_healthy }
+
+  # Backup diário dos dois bancos (Auth Server e Core API). Ver deploy/backup/backup.sh.
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_HORA: ${BACKUP_HORA:-03:00}
+      BACKUP_DIAS_NA_VPS: ${BACKUP_DIAS_NA_VPS:-7}
+      BACKUP_DIAS_FORA: ${BACKUP_DIAS_FORA:-30}
+      BACKUP_DESTINO: ${BACKUP_DESTINO:-}
+      TZ: America/Sao_Paulo
+      # Destino fora da VPS pelo rclone (aqui, um S3 como o Cloudflare R2). Outros provedores: docs/producao-vps.md.
+      RCLONE_CONFIG_FORA_TYPE: s3
+      RCLONE_CONFIG_FORA_PROVIDER: ${BACKUP_S3_PROVEDOR:-Cloudflare}
+      RCLONE_CONFIG_FORA_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      RCLONE_CONFIG_FORA_ACCESS_KEY_ID: ${BACKUP_S3_CHAVE:-}
+      RCLONE_CONFIG_FORA_SECRET_ACCESS_KEY: ${BACKUP_S3_SEGREDO:-}
+      RCLONE_CONFIG_FORA_REGION: ${BACKUP_S3_REGIAO:-auto}
+      RCLONE_CONFIG_FORA_NO_CHECK_BUCKET: "true"
+    volumes:
+      - backups:/backups
+    mem_limit: 256m
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  backups:
