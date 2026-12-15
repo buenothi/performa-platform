@@ -75,3 +75,7 @@ a partir do macOS 14. Para `npm run build` ou `start:*` num macOS mais antigo, u
 O Google Agenda vem ligado em Configurações > Integrações e o Outlook, desligado (ligue para testar). **Conectar**
 não sai do `ng serve`: a API simulada faz o papel do Google/Microsoft, volta para `/agenda?conexao=ok` e devolve
 compromissos de exemplo em toda semana. As conexões ficam em memória, por pessoa.
+
+## Captura de leads
+
+**Captura de leads:** `http://localhost:4201/conhecer?utm_source=instagram&utm_medium=bio` abre sem login (como no BFF do Smart Cloud). O lead aparece em Vendas no Service Manager, com o responsável do rodízio (Vendas › Captura) e o alerta em Configurações › Alertas.

@@ -1,6 +1,12 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
+  // Página pública de captura de leads (sem login; ver App e app.config).
+  {
+    path: 'conhecer',
+    title: 'Fale com a Performa',
+    loadComponent: () => import('./conhecer/conhecer').then((m) => m.Conhecer),
+  },
   {
     path: '',
     pathMatch: 'full',

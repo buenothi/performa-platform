@@ -22,6 +22,7 @@ public final class Lead {
     private Canal canal;
     private String campanha;
     private final String idExterno;
+    private final Origem origem;
     private BigDecimal valorEstimado;
     private String observacoes;
     private EstagioDoLead estagio;
@@ -41,7 +42,7 @@ public final class Lead {
     }
 
     /** Estado completo, para o adaptador de persistência reconstruir o lead. */
-    public record Estado(UUID id, Dados dados, String idExterno, EstagioDoLead estagio, Instant estagioDesde,
+    public record Estado(UUID id, Dados dados, String idExterno, Origem origem, EstagioDoLead estagio, Instant estagioDesde,
                          String motivoPerda, Pessoa responsavel, UUID empresaId, Instant criadoEm, String criadoPor,
                          Instant atualizadoEm, String atualizadoPor, long versao) {
     }
@@ -49,6 +50,7 @@ public final class Lead {
     public Lead(Estado e) {
         this.id = e.id();
         this.idExterno = e.idExterno();
+        this.origem = e.origem();
         this.criadoEm = e.criadoEm();
         this.criadoPor = e.criadoPor();
         this.versao = e.versao();
@@ -64,11 +66,17 @@ public final class Lead {
 
     /** Lead novo, no estágio Novo. Sem responsável informado, fica com quem cadastrou. */
     public static Lead novo(UUID id, Dados dados, String idExterno, Pessoa responsavel, String usuario, Instant agora) {
+        return novo(id, dados, idExterno, null, responsavel, usuario, agora);
+    }
+
+    /** Lead novo com a origem (UTM) de onde veio: captura pela página pública ou por anúncio. */
+    public static Lead novo(UUID id, Dados dados, String idExterno, Origem origem, Pessoa responsavel, String usuario,
+                            Instant agora) {
         String externo = idExterno == null || idExterno.isBlank() ? null : idExterno.strip();
         if (externo != null && externo.length() > 100) {
             throw new IllegalArgumentException("Id externo passa de 100 caracteres");
         }
-        return new Lead(new Estado(id, dados, externo, EstagioDoLead.NOVO, agora, null, responsavel, null, agora,
+        return new Lead(new Estado(id, dados, externo, origem, EstagioDoLead.NOVO, agora, null, responsavel, null, agora,
                 usuario, agora, usuario, 0));
     }
 
@@ -164,6 +172,10 @@ public final class Lead {
     public Canal canal() { return canal; }
     public String campanha() { return campanha; }
     public String idExterno() { return idExterno; }
+    /** Parâmetros UTM de quando o lead chegou; nulo no cadastro manual. */
+    public Origem origem() { return origem; }
+    /** Em aberto: ainda no funil, nem ganho nem perdido. */
+    public boolean emAberto() { return estagio != EstagioDoLead.GANHO && estagio != EstagioDoLead.PERDIDO; }
     public BigDecimal valorEstimado() { return valorEstimado; }
     public String observacoes() { return observacoes; }
     public EstagioDoLead estagio() { return estagio; }

@@ -12,6 +12,7 @@ import br.com.performacloud.platform.core.vendas.internal.dominio.Canal;
 import br.com.performacloud.platform.core.vendas.internal.dominio.EstagioDoLead;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Interacao;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Lead;
+import br.com.performacloud.platform.core.vendas.internal.dominio.Origem;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Pessoa;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Tarefa;
 import br.com.performacloud.platform.core.vendas.internal.dominio.TipoDeInteracao;
@@ -75,7 +76,7 @@ final class Json {
     record LeadResponse(UUID id, String nome, String empresa, String documento, String cargo, String email,
                         String telefone, String whatsapp, Canal canal, String campanha, BigDecimal valorEstimado,
                         String observacoes, EstagioDoLead estagio, Instant estagioDesde, String motivoPerda,
-                        PessoaJson responsavel, UUID empresaId, boolean capturado, Instant criadoEm,
+                        PessoaJson responsavel, UUID empresaId, boolean capturado, OrigemJson origem, Instant criadoEm,
                         Instant atualizadoEm, long versao, Instant proximaTarefaEm, int tarefasAbertas,
                         int tarefasAtrasadas) {
 
@@ -91,7 +92,16 @@ final class Json {
             return new LeadResponse(l.id(), l.nome(), l.empresa(), l.documento(), l.cargo(), l.email(), l.telefone(),
                     l.whatsapp(), l.canal(), l.campanha(), l.valorEstimado(), l.observacoes(), l.estagio(),
                     l.estagioDesde(), l.motivoPerda(), PessoaJson.de(l.responsavel()), l.empresaId(),
-                    l.idExterno() != null, l.criadoEm(), l.atualizadoEm(), l.versao(), proxima, abertas, atrasadas);
+                    l.idExterno() != null || l.origem() != null || CapturaPublicaController.USUARIO.equals(l.criadoPor()),
+                    OrigemJson.de(l.origem()), l.criadoEm(), l.atualizadoEm(), l.versao(), proxima, abertas, atrasadas);
+        }
+    }
+
+    /** Parâmetros UTM de onde o lead veio. */
+    record OrigemJson(String utmSource, String utmMedium, String utmCampaign, String utmContent) {
+
+        static OrigemJson de(Origem o) {
+            return o == null ? null : new OrigemJson(o.source(), o.medium(), o.campaign(), o.content());
         }
     }
 

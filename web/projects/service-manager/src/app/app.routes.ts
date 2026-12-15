@@ -31,6 +31,11 @@ export const routes: Routes = [
         title: 'Tarefas de vendas · Performa Service Manager',
         loadComponent: () => import('./vendas/tarefas').then((m) => m.TarefasDeVendas),
       },
+      {
+        path: 'captura',
+        title: 'Captura de leads · Performa Service Manager',
+        loadComponent: () => import('./vendas/captura').then((m) => m.CapturaDeLeads),
+      },
     ],
   },
   {

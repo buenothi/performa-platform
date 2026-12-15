@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { contratosEmAndamento, resumosParaOPainel, rotasDeContratos } from './contratos-simulados.mjs';
 import { rotasDeConfiguracoes, usuarios as usuariosDoTime } from './configuracoes-simuladas.mjs';
-import { rotasDeVendas } from './vendas-simuladas.mjs';
+import { receberCaptura, rotasDeVendas } from './vendas-simuladas.mjs';
 import { rotasDeAgenda } from './agenda-simulada.mjs';
 import { alertar, rotasDeNotificacoes } from './notificacoes-simuladas.mjs';
 import { atorDaRequisicao, rotasDeSessao } from './sessoes-simuladas.mjs';
@@ -375,6 +375,13 @@ async function api(req, res, ator) {
 async function atender(req, res, face) {
   if (await rotasDeSessao(req, res, face, empresas)) return;
   if (!req.url.startsWith('/api/')) return problema(res, 404, `Rota não simulada: ${req.method} ${req.url}`);
+  // Página pública de captura (Smart Cloud /conhecer): sem login, como no BFF com BFF_CAPTURA_PUBLICA=true.
+  if (req.method === 'POST' && req.url.split('?')[0] === '/api/v1/publico/leads') {
+    const r = receberCaptura(await lerCorpo(req));
+    if (r.status !== 202) return problema(res, r.status, r.detail);
+    if (r.alerta) alertar(...r.alerta);
+    return json(res, { mensagem: 'Recebemos seus dados. Vamos falar com você pelo WhatsApp.' }, 202);
+  }
   const ator = atorDaRequisicao(req, face);
   // Como o BFF: API sem sessão responde 401, e o SPA leva ao login (/oauth2/authorization/performa).
   if (!ator) return problema(res, 401, 'Sessão expirada ou inexistente.');

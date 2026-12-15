@@ -129,6 +129,26 @@ class NotificacoesIT {
     }
 
     @Test
+    void leadDaPaginaPublicaAvisaOTime() throws Exception {
+        integracao("SLACK", "{\"ativa\":true,\"segredos\":{\"webhook_url\":\"" + base() + "/slack\"}}");
+        regra("LEAD_RECEBIDO", "{\"ativa\":true,\"destinos\":[{\"canal\":\"SLACK\"}]}");
+
+        String nome = "Alerta Lead " + UUID.randomUUID().toString().substring(0, 8);
+        String whatsapp = "1196" + String.format("%07d", (long) (Math.random() * 10_000_000));
+        // Sem token: é a página pública do Smart Cloud.
+        mvc.perform(post("/api/v1/publico/leads").header("X-Performa-Ip-Cliente", "alerta-" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"" + nome + "\",\"whatsapp\":\"" + whatsapp
+                                + "\",\"utmSource\":\"facebook\",\"utmCampaign\":\"dezembro\"}"))
+                .andExpect(status().isAccepted());
+
+        UUID envio = esperarEnvio("Lead novo: " + nome);
+        RECEBIDOS.clear();
+        SISTEMA.executar(() -> fila.entregar(envio));
+        assertThat(RECEBIDOS.get(0).get("corpo")).contains("Veio por Facebook, campanha dezembro", "/vendas/leads/");
+    }
+
+    @Test
     void aceiteDoClienteAlertaMesmoComContextoDeCliente() throws Exception {
         integracao("SLACK", "{\"ativa\":true,\"segredos\":{\"webhook_url\":\"" + base() + "/slack\"}}");
         regra("CONTRATO_ACEITO", "{\"ativa\":true,\"destinos\":[{\"canal\":\"SLACK\"}]}");
