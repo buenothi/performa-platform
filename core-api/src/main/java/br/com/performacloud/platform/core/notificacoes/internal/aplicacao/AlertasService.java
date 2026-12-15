@@ -46,6 +46,11 @@ public class AlertasService {
             "CRIAR_CONTRATO", "montar o contrato",
             "AVANCAR_ESTAGIO", "avançar o estágio");
 
+    private static final Map<String, String> CANAIS = Map.of(
+            "FACEBOOK", "Facebook", "INSTAGRAM", "Instagram", "LINKEDIN", "LinkedIn", "WHATSAPP", "WhatsApp",
+            "GOOGLE", "Google", "SITE", "página de captura", "INDICACAO", "indicação", "EVENTO", "evento",
+            "OUTRO", "outro canal");
+
     private final RegraRepositorio regras;
     private final FilaDeEnvios fila;
     private final Empresas empresas;
@@ -126,6 +131,22 @@ public class AlertasService {
                 empresa + " foi " + ("SUSPENSO".equals(para) ? "suspensa" : "encerrada"),
                 motivo == null || motivo.isBlank() ? "Sem motivo informado." : "Motivo: " + motivo,
                 enderecoManager + "/empresas/" + empresaId));
+    }
+
+    /** Lead chegou pela página de captura ou por anúncio (ou voltou a preencher, com o lead ainda em aberto). */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void leadRecebido(UUID eventId, UUID leadId, String nome, String empresa, String canal, String campanha,
+                             String responsavel, boolean repetido) {
+        String quem = nome + (empresa == null || empresa.isBlank() ? "" : " (" + empresa + ")");
+        String origem = CANAIS.getOrDefault(canal, canal) + (campanha == null || campanha.isBlank() ? ""
+                : ", campanha " + campanha);
+        String texto = repetido
+                ? quem + " preencheu o formulário de novo (" + origem + "). O lead já está no funil"
+                        + (responsavel == null ? ", sem responsável." : ", com " + responsavel + ".")
+                : "Veio por " + origem + ". "
+                        + (responsavel == null ? "Ninguém no rodízio: escolha um responsável." : "Responsável: " + responsavel + ".");
+        disparar(TipoDeAlerta.LEAD_RECEBIDO, eventId.toString(), new Mensagem(
+                (repetido ? "Lead voltou: " : "Lead novo: ") + quem, texto, enderecoManager + "/vendas/leads/" + leadId));
     }
 
     // ---- Diários ----

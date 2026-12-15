@@ -11,6 +11,7 @@ import br.com.performacloud.platform.core.clientes.EstagioDaEmpresaAlterado;
 import br.com.performacloud.platform.core.contratos.StatusDoContratoAlterado;
 import br.com.performacloud.platform.core.shared.TenantContext;
 import br.com.performacloud.platform.core.shared.TipoTenant;
+import br.com.performacloud.platform.core.vendas.LeadRecebido;
 import br.com.performacloud.platform.core.notificacoes.internal.aplicacao.AlertasService;
 
 /**
@@ -41,6 +42,12 @@ class GatilhosDeAlerta {
     @TransactionalEventListener
     void on(EstagioDaEmpresaAlterado e) {
         comoSistema(() -> alertas.estagioDaEmpresa(e.eventId(), e.empresaId(), e.para(), e.motivo()));
+    }
+
+    @TransactionalEventListener
+    void on(LeadRecebido e) {
+        comoSistema(() -> alertas.leadRecebido(e.eventId(), e.leadId(), e.nome(), e.empresa(), e.canal(), e.campanha(),
+                e.responsavelNome(), e.repetido()));
     }
 
     private static void comoSistema(Runnable acao) {

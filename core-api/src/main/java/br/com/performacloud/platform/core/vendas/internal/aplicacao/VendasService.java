@@ -4,11 +4,13 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,7 @@ import br.com.performacloud.platform.core.shared.TenantContext;
 import br.com.performacloud.platform.core.shared.VersaoDesatualizadaException;
 import br.com.performacloud.platform.core.vendas.CapturaDeLeads;
 import br.com.performacloud.platform.core.vendas.LeadConvertido;
+import br.com.performacloud.platform.core.vendas.LeadRecebido;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Canal;
 import br.com.performacloud.platform.core.vendas.internal.dominio.EmpresaInexistenteException;
 import br.com.performacloud.platform.core.vendas.internal.dominio.EstagioDoLead;
@@ -27,7 +30,9 @@ import br.com.performacloud.platform.core.vendas.internal.dominio.Lead;
 import br.com.performacloud.platform.core.vendas.internal.dominio.LeadNaoEncontradoException;
 import br.com.performacloud.platform.core.vendas.internal.dominio.LeadRepositorio;
 import br.com.performacloud.platform.core.vendas.internal.dominio.LeadRepositorio.ResumoDeTarefas;
+import br.com.performacloud.platform.core.vendas.internal.dominio.Origem;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Pessoa;
+import br.com.performacloud.platform.core.vendas.internal.dominio.RodizioRepositorio;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Tarefa;
 import br.com.performacloud.platform.core.vendas.internal.dominio.TarefaNaoEncontradaException;
 import br.com.performacloud.platform.core.vendas.internal.dominio.TipoDeInteracao;
@@ -45,12 +50,15 @@ public class VendasService implements CapturaDeLeads {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final LeadRepositorio repositorio;
+    private final RodizioRepositorio rodizio;
     private final Empresas empresas;
     private final ApplicationEventPublisher eventos;
     private final Clock clock;
 
-    VendasService(LeadRepositorio repositorio, Empresas empresas, ApplicationEventPublisher eventos, Clock clock) {
+    VendasService(LeadRepositorio repositorio, RodizioRepositorio rodizio, Empresas empresas,
+                  ApplicationEventPublisher eventos, Clock clock) {
         this.repositorio = repositorio;
+        this.rodizio = rodizio;
         this.empresas = empresas;
         this.eventos = eventos;
         this.clock = clock;
@@ -143,22 +151,74 @@ public class VendasService implements CapturaDeLeads {
 
     @Override
     public UUID registrar(LeadCapturado capturado) {
-        Canal canal = canal(capturado.canal());
-        if (capturado.idExterno() != null && !capturado.idExterno().isBlank()) {
-            var existente = repositorio.buscarPorIdExterno(canal, capturado.idExterno().strip());
+        Utm utm = capturado.utm();
+        Origem origem = utm == null ? null : Origem.de(utm.source(), utm.medium(), utm.campaign(), utm.content());
+        Canal canal = capturado.canal() == null || capturado.canal().isBlank()
+                ? (origem == null ? Canal.SITE : origem.canal()) : canal(capturado.canal());
+        String externo = capturado.idExterno() == null || capturado.idExterno().isBlank() ? null
+                : capturado.idExterno().strip();
+        if (externo != null) {
+            var existente = repositorio.buscarPorIdExterno(canal, externo);
             if (existente.isPresent()) {
                 return existente.get().id();
             }
         }
         String usuario = TenantContext.exigir().usuarioId();
+        Pessoa sistema = new Pessoa(usuario, null);
         Instant agora = clock.instant();
+        String campanha = capturado.campanha() != null && !capturado.campanha().isBlank() ? capturado.campanha()
+                : origem == null ? null : origem.campaign();
+        String whatsapp = capturado.whatsapp() != null ? capturado.whatsapp()
+                : canal == Canal.WHATSAPP ? capturado.telefone() : null;
         Lead.Dados dados = new Lead.Dados(capturado.nome(), capturado.empresa(), null, null, capturado.email(),
-                capturado.telefone(), canal == Canal.WHATSAPP ? capturado.telefone() : null, canal,
-                capturado.campanha(), null, capturado.observacoes());
-        Lead salvo = repositorio.salvar(Lead.novo(uuidV7(agora), dados, capturado.idExterno(), null, usuario, agora), true);
-        anotar(salvo.id(), TipoDeInteracao.CRIACAO, "Lead capturado automaticamente (" + rotulo(canal)
-                + (salvo.campanha() == null ? "" : ", campanha " + salvo.campanha()) + ")", new Pessoa(usuario, null), agora);
+                capturado.telefone(), whatsapp, canal, campanha, null, capturado.observacoes());
+        // Monta antes de procurar: o construtor valida e deixa WhatsApp e e-mail no formato gravado.
+        Lead lead = Lead.novo(uuidV7(agora), dados, externo, origem, null, usuario, agora);
+
+        var emAberto = repositorio.buscarEmAbertoPorContato(lead.whatsapp(), lead.email());
+        if (emAberto.isPresent()) {
+            Lead existente = emAberto.get();
+            String texto = "Preencheu o formulário de novo (" + rotulo(canal)
+                    + (origem == null ? "" : ", " + origem.resumo()) + ")"
+                    + (lead.observacoes() == null ? "" : ". " + lead.observacoes());
+            anotar(existente.id(), TipoDeInteracao.NOTA, limitar(texto, 4000), sistema, agora);
+            eventos.publishEvent(new LeadRecebido(UUID.randomUUID(), existente.id(), existente.nome(),
+                    existente.empresa(), canal.name(), campanha,
+                    existente.responsavel() == null ? null : existente.responsavel().nome(), true, agora));
+            return existente.id();
+        }
+
+        Pessoa responsavel = rodizio.proximaDaVez(agora).orElse(null);
+        lead.atribuir(responsavel, usuario, agora);
+        Lead salvo = repositorio.salvar(lead, true);
+        String texto = "Lead capturado automaticamente (" + rotulo(canal)
+                + (salvo.campanha() == null ? "" : ", campanha " + salvo.campanha()) + ")"
+                + (origem == null ? "" : ". Origem: " + origem.resumo())
+                + (responsavel == null ? "" : ". Responsável pelo rodízio: "
+                        + (responsavel.nome() == null ? "pessoa do time" : responsavel.nome()));
+        anotar(salvo.id(), TipoDeInteracao.CRIACAO, limitar(texto, 4000), sistema, agora);
+        eventos.publishEvent(new LeadRecebido(UUID.randomUUID(), salvo.id(), salvo.nome(), salvo.empresa(),
+                canal.name(), salvo.campanha(), responsavel == null ? null : responsavel.nome(), false, agora));
         return salvo.id();
+    }
+
+    // ---------------------------------------------------------------- rodízio
+
+    @Transactional(readOnly = true)
+    public List<RodizioRepositorio.Participante> rodizio() {
+        return rodizio.participantes();
+    }
+
+    /** Troca quem participa do rodízio dos leads capturados (a ordem é a da lista). */
+    public List<RodizioRepositorio.Participante> definirRodizio(List<Pessoa> pessoas) {
+        List<Pessoa> unicas = pessoas.stream().filter(Objects::nonNull)
+                .collect(Collectors.toMap(Pessoa::id, p -> p, (a, b) -> a, LinkedHashMap::new))
+                .values().stream().toList();
+        if (unicas.size() > 50) {
+            throw new IllegalArgumentException("O rodízio aceita até 50 pessoas");
+        }
+        rodizio.substituir(unicas);
+        return rodizio.participantes();
     }
 
     // ---------------------------------------------------------------- linha do tempo
@@ -250,6 +310,10 @@ public class VendasService implements CapturaDeLeads {
 
     private void anotar(UUID leadId, TipoDeInteracao tipo, String texto, Pessoa autor, Instant em) {
         repositorio.registrar(new Interacao(uuidV7(em), leadId, tipo, texto, autor, em));
+    }
+
+    private static String limitar(String texto, int maximo) {
+        return texto.length() > maximo ? texto.substring(0, maximo - 1) + "…" : texto;
     }
 
     private static Canal canal(String valor) {

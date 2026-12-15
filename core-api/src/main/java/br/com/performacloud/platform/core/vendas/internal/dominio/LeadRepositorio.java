@@ -20,6 +20,12 @@ public interface LeadRepositorio {
 
     Optional<Lead> buscarPorIdExterno(Canal canal, String idExterno);
 
+    /**
+     * Lead ainda no funil (nem ganho nem perdido) com o mesmo WhatsApp ou o mesmo e-mail, o mais recente. Evita
+     * lead repetido quando a pessoa preenche o formulário de novo. Nulos não procuram.
+     */
+    Optional<Lead> buscarEmAbertoPorContato(String whatsapp, String email);
+
     /** Grava e devolve com a versão nova. Lança {@code VersaoDesatualizadaException} se a versão não bater. */
     Lead salvar(Lead lead, boolean novo);
 

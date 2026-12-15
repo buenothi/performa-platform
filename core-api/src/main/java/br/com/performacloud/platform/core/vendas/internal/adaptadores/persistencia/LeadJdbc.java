@@ -20,6 +20,7 @@ import br.com.performacloud.platform.core.vendas.internal.dominio.EstagioDoLead;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Interacao;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Lead;
 import br.com.performacloud.platform.core.vendas.internal.dominio.LeadRepositorio;
+import br.com.performacloud.platform.core.vendas.internal.dominio.Origem;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Pessoa;
 import br.com.performacloud.platform.core.vendas.internal.dominio.Tarefa;
 import br.com.performacloud.platform.core.vendas.internal.dominio.TipoDeInteracao;
@@ -31,7 +32,8 @@ class LeadJdbc implements LeadRepositorio {
 
     private static final String SELECT_LEAD = """
             select id, nome, empresa, documento, cargo, email, telefone, whatsapp, canal, campanha, id_externo,
-                   valor_estimado, observacoes, estagio, estagio_desde, motivo_perda, responsavel_id, responsavel_nome,
+                   utm_source, utm_medium, utm_campaign, utm_content, valor_estimado, observacoes, estagio,
+                   estagio_desde, motivo_perda, responsavel_id, responsavel_nome,
                    empresa_id, criado_em, criado_por, atualizado_em, atualizado_por, versao
               from vendas.lead
             """;
@@ -84,13 +86,31 @@ class LeadJdbc implements LeadRepositorio {
     }
 
     @Override
+    public Optional<Lead> buscarEmAbertoPorContato(String whatsapp, String email) {
+        if (whatsapp == null && email == null) {
+            return Optional.empty();
+        }
+        return jdbc.sql(SELECT_LEAD + """
+                         where estagio not in ('GANHO', 'PERDIDO')
+                           and ((cast(:whatsapp as varchar) is not null and whatsapp = :whatsapp)
+                                or (cast(:email as varchar) is not null and email = :email))
+                         order by criado_em desc
+                         limit 1
+                        """)
+                .param("whatsapp", whatsapp).param("email", email)
+                .query((rs, i) -> lead(rs)).optional();
+    }
+
+    @Override
     public Lead salvar(Lead l, boolean novo) {
         String sql = novo ? """
                 insert into vendas.lead (id, nome, empresa, documento, cargo, email, telefone, whatsapp, canal, campanha,
-                    id_externo, valor_estimado, observacoes, estagio, estagio_desde, motivo_perda, responsavel_id,
-                    responsavel_nome, empresa_id, criado_em, criado_por, atualizado_em, atualizado_por, versao)
+                    id_externo, utm_source, utm_medium, utm_campaign, utm_content, valor_estimado, observacoes, estagio,
+                    estagio_desde, motivo_perda, responsavel_id, responsavel_nome, empresa_id, criado_em, criado_por,
+                    atualizado_em, atualizado_por, versao)
                 values (:id, :nome, :empresa, :documento, :cargo, :email, :telefone, :whatsapp, :canal, :campanha,
-                    :externo, :valor, :obs, :estagio, :desde, :motivo, :respId, :respNome, :empresaId, :criadoEm,
+                    :externo, :utmSource, :utmMedium, :utmCampaign, :utmContent, :valor, :obs, :estagio, :desde, :motivo,
+                    :respId, :respNome, :empresaId, :criadoEm,
                     :criadoPor, :em, :por, 0)
                 """ : """
                 update vendas.lead set nome = :nome, empresa = :empresa, documento = :documento, cargo = :cargo,
@@ -105,6 +125,10 @@ class LeadJdbc implements LeadRepositorio {
                 .param("documento", l.documento()).param("cargo", l.cargo()).param("email", l.email())
                 .param("telefone", l.telefone()).param("whatsapp", l.whatsapp()).param("canal", l.canal().name())
                 .param("campanha", l.campanha()).param("externo", l.idExterno()).param("valor", l.valorEstimado())
+                .param("utmSource", l.origem() == null ? null : l.origem().source())
+                .param("utmMedium", l.origem() == null ? null : l.origem().medium())
+                .param("utmCampaign", l.origem() == null ? null : l.origem().campaign())
+                .param("utmContent", l.origem() == null ? null : l.origem().content())
                 .param("obs", l.observacoes()).param("estagio", l.estagio().name())
                 .param("desde", Timestamp.from(l.estagioDesde())).param("motivo", l.motivoPerda())
                 .param("respId", l.responsavel() == null ? null : l.responsavel().id())
@@ -125,6 +149,8 @@ class LeadJdbc implements LeadRepositorio {
                 Canal.valueOf(rs.getString("canal")), rs.getString("campanha"), rs.getBigDecimal("valor_estimado"),
                 rs.getString("observacoes"));
         return new Lead(new Lead.Estado(rs.getObject("id", UUID.class), dados, rs.getString("id_externo"),
+                Origem.de(rs.getString("utm_source"), rs.getString("utm_medium"), rs.getString("utm_campaign"),
+                        rs.getString("utm_content")),
                 EstagioDoLead.valueOf(rs.getString("estagio")), instante(rs, "estagio_desde"),
                 rs.getString("motivo_perda"), Pessoa.opcional(rs.getString("responsavel_id"), rs.getString("responsavel_nome")),
                 rs.getObject("empresa_id", UUID.class), instante(rs, "criado_em"), rs.getString("criado_por"),

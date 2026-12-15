@@ -158,6 +158,8 @@ services:
       BFF_CLIENT_ID: smart-cloud-bff
       BFF_CLIENT_SECRET: ${SMART_CLOUD_CLIENT_SECRET}
       BFF_COOKIE_NAME: SC_SESSION
+      # Página pública de captura de leads (smartcloud.../conhecer), sem login. Ver docs/captura-de-leads.md.
+      BFF_CAPTURA_PUBLICA: "true"
       WEB_URL: http://web-smart-cloud:8080
     ports:
       - "127.0.0.1:8082:8082"

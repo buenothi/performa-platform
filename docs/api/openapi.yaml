@@ -44,6 +44,10 @@ tags:
       Funil de leads do time Performa (Facebook, Instagram, LinkedIn, WhatsApp, indicação...), com tarefas
       de prospecção e follow-up e a linha do tempo de cada lead. O lead ganho vira empresa. Exige `vendas:ler`
       ou `vendas:editar` (PERFORMA_ADMIN e PERFORMA_COMERCIAL). Ver docs/vendas.md.
+  - name: Captura pública
+    description: |
+      Formulário público de captura de leads (Smart Cloud `/conhecer`, link da bio e dos anúncios). Sem login:
+      o BFF do Smart Cloud repassa sem token, com o IP de quem enviou. Ver docs/captura-de-leads.md.
   - name: Agenda
     description: Agenda de cada pessoa do time (Google e Outlook por OAuth). Ver docs/agenda.md.
   - name: Notificações
@@ -1613,8 +1617,8 @@ paths:
         required: true
         schema:
           type: string
-          enum: [CONTRATO_ENVIADO, CONTRATO_ACEITO, AJUSTES_PEDIDOS, CONTRATO_ATIVADO, EMPRESA_SUSPENSA_OU_ENCERRADA,
-                 ACEITE_ATRASADO, EMPRESA_PARADA, RESUMO_DIARIO]
+          enum: [CONTRATO_ENVIADO, CONTRATO_ACEITO, AJUSTES_PEDIDOS, CONTRATO_ATIVADO, LEAD_RECEBIDO,
+                 EMPRESA_SUSPENSA_OU_ENCERRADA, ACEITE_ATRASADO, EMPRESA_PARADA, RESUMO_DIARIO]
     put:
       tags: [Notificações]
       operationId: salvarAlerta
@@ -2052,6 +2056,90 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TarefaDeVenda' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /api/v1/publico/leads:
+    post:
+      tags: [Captura pública]
+      operationId: enviarFormularioDeCaptura
+      summary: Recebe o formulário público e cria o lead no estágio Novo
+      description: |
+        Sem autenticação. O canal sai do `utmSource` (instagram, facebook, linkedin, whatsapp, google; sem
+        source, SITE) e a campanha do `utmCampaign`. O lead fica com a pessoa da vez no rodízio
+        (`/api/v1/vendas/rodizio`) e o time recebe o alerta `LEAD_RECEBIDO`. Quem já tem lead em aberto com o
+        mesmo WhatsApp ou e-mail não ganha um lead novo: a volta é anotada na linha do tempo.
+
+        Proteções: até 5 envios por IP a cada 10 minutos e 60 por minuto no total (`429` com `Retry-After`), e o
+        campo isca `website`, escondido na página: preenchido, a resposta é a mesma de um envio certo e nada é
+        gravado.
+      security: []
+      parameters:
+        - name: X-Performa-Ip-Cliente
+          in: header
+          description: IP de quem enviou, posto pelo BFF (o que o navegador mandar é trocado)
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FormularioDeCaptura' }
+      responses:
+        '202':
+          description: Recebido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mensagem: { type: string }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '429':
+          description: Muitos envios do mesmo IP (ou no total) em pouco tempo
+          headers:
+            Retry-After:
+              description: Segundos até poder tentar de novo
+              schema: { type: integer }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+  /api/v1/vendas/rodizio:
+    get:
+      tags: [Vendas]
+      operationId: buscarRodizioDeLeads
+      summary: Quem do time recebe os leads capturados, e de quem é a vez
+      responses:
+        '200':
+          description: Participantes na ordem da lista
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RodizioDeLeads' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    put:
+      tags: [Vendas]
+      operationId: definirRodizioDeLeads
+      summary: Troca quem participa do rodízio
+      description: |
+        Exige `vendas:editar`. A ordem da lista desempata a vez. Quem continua na lista mantém a data do último
+        lead; quem sai e volta começa de novo (vira o próximo). Repetidos são ignorados. Lista vazia desliga o
+        rodízio: os leads capturados ficam sem responsável.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [participantes]
+              properties:
+                participantes:
+                  type: array
+                  maxItems: 50
+                  items: { $ref: '#/components/schemas/PessoaDoTime' }
+      responses:
+        '200':
+          description: Rodízio salvo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RodizioDeLeads' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
 components:
   securitySchemes:
     bearer:
@@ -2186,12 +2274,48 @@ components:
         responsavel: { oneOf: [{ $ref: '#/components/schemas/PessoaDoTime' }, { type: 'null' }] }
         empresaId: { type: [string, 'null'], format: uuid, description: Empresa em que o lead virou cliente }
         capturado: { type: boolean, description: 'Chegou pela captura automática (anúncio, formulário)' }
+        origem:
+          description: Parâmetros UTM do link de onde veio (só nos capturados)
+          oneOf: [{ $ref: '#/components/schemas/OrigemDoLead' }, { type: 'null' }]
         criadoEm: { type: string, format: date-time }
         atualizadoEm: { type: string, format: date-time }
         versao: { type: integer }
         proximaTarefaEm: { type: [string, 'null'], format: date-time, description: Só na lista }
         tarefasAbertas: { type: integer, description: Só na lista }
         tarefasAtrasadas: { type: integer, description: Só na lista }
+    OrigemDoLead:
+      type: object
+      properties:
+        utmSource: { type: [string, 'null'], maxLength: 100 }
+        utmMedium: { type: [string, 'null'], maxLength: 100 }
+        utmCampaign: { type: [string, 'null'], maxLength: 150 }
+        utmContent: { type: [string, 'null'], maxLength: 150 }
+    FormularioDeCaptura:
+      type: object
+      required: [nome, whatsapp]
+      description: O mínimo para o time chamar a pessoa. UTMs maiores que o limite são cortados, não recusados.
+      properties:
+        nome: { type: string, maxLength: 200 }
+        whatsapp: { type: string, description: 'Com DDD (10 a 13 dígitos; pontuação é ignorada)' }
+        email: { type: [string, 'null'], maxLength: 200 }
+        empresa: { type: [string, 'null'], maxLength: 200, description: Opcional (a página não pede; serve a outros formulários) }
+        utmSource: { type: [string, 'null'] }
+        utmMedium: { type: [string, 'null'] }
+        utmCampaign: { type: [string, 'null'] }
+        utmContent: { type: [string, 'null'] }
+        website: { type: [string, 'null'], description: 'Campo isca: a página o esconde; tem que vir vazio' }
+    RodizioDeLeads:
+      type: object
+      properties:
+        participantes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              nome: { type: [string, 'null'] }
+              ultimoLeadEm: { type: [string, 'null'], format: date-time }
+              proximo: { type: boolean, description: É a vez desta pessoa }
     Interacao:
       type: object
       properties:

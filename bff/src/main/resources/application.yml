@@ -56,6 +56,9 @@ performa:
     end-session-uri: ${AUTH_PUBLIC_URL:http://localhost:9000}/connect/logout
     # App Angular desta face (nginx no Compose, ng serve em desenvolvimento).
     web-url: ${WEB_URL:http://localhost:4200}
+    # Página de captura de leads (/conhecer) e POST /api/v1/publico/** sem login. Só o Smart Cloud liga.
+    captura-publica: ${BFF_CAPTURA_PUBLICA:false}
+    core-api-url: ${CORE_API_URL:http://localhost:8080}
 
 server:
   port: ${PORT:8081}

@@ -10,6 +10,7 @@ public enum TipoDeAlerta {
     CONTRATO_ACEITO("Cliente aceitou o contrato", "Quando o cliente aceita um contrato pelo Smart Cloud.", false, null),
     AJUSTES_PEDIDOS("Cliente pediu ajustes", "Quando o cliente devolve o contrato pedindo ajustes.", false, null),
     CONTRATO_ATIVADO("Contrato entrou em vigor", "Quando um contrato é ativado e a empresa vira cliente ativo.", false, null),
+    LEAD_RECEBIDO("Lead novo pela captura", "Quando alguém preenche a página de captura ou chega por um anúncio, com quem ficou no rodízio.", false, null),
     EMPRESA_SUSPENSA_OU_ENCERRADA("Empresa suspensa ou encerrada", "Quando alguém suspende ou encerra uma empresa, com o motivo.", false, null),
     ACEITE_ATRASADO("Aceite atrasado", "Contrato esperando o aceite do cliente há mais dias que o limite.", true, 3),
     EMPRESA_PARADA("Empresa parada", "Empresa no ciclo sem nenhuma alteração há mais dias que o limite.", true, 14),
