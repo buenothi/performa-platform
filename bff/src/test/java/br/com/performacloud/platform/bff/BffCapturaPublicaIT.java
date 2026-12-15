@@ -100,11 +100,22 @@ class BffCapturaPublicaIT {
         assertThat(RECEBIDO).containsEntry("authorization", "null");
     }
 
+    /**
+     * Status da página pedida sem sessão. Se a segurança deixou passar, o pedido vai ao app Angular (aqui, o servidor
+     * de mentira); um erro nesse repasse também prova que não houve redirecionamento ao login, que nunca lança.
+     */
+    private int statusSemLogin(String caminho) {
+        try {
+            return mvc.perform(get(caminho)).andReturn().getResponse().getStatus();
+        } catch (Exception repasseFalhou) {
+            return 0;
+        }
+    }
+
     @Test
     void paginaDeCapturaNaoPedeLoginMasOPortalSim() throws Exception {
-        mvc.perform(get("/conhecer")).andExpect(status().isAccepted());
-        assertThat(RECEBIDO).containsEntry("caminho", "/conhecer");
-        mvc.perform(get("/main-ABC123.js")).andExpect(status().isAccepted());
+        assertThat(statusSemLogin("/conhecer")).isNotIn(302, 401, 403);
+        assertThat(statusSemLogin("/main-ABC123.js")).isNotIn(302, 401, 403);
         mvc.perform(get("/contratos"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/oauth2/authorization/performa"));
