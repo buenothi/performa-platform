@@ -129,6 +129,22 @@ import { ICONE_CONCLUIR } from './tarefas';
                     <dd>{{ l.campanha }}</dd>
                   </div>
                 }
+                @if (l.origem; as o) {
+                  <div>
+                    <dt>Origem do link</dt>
+                    <dd class="origem">
+                      @if (o.utmSource) {
+                        <span class="badge" title="utm_source">{{ o.utmSource }}</span>
+                      }
+                      @if (o.utmMedium) {
+                        <span class="badge" title="utm_medium">{{ o.utmMedium }}</span>
+                      }
+                      @if (o.utmContent) {
+                        <span class="badge" title="utm_content">{{ o.utmContent }}</span>
+                      }
+                    </dd>
+                  </div>
+                }
                 <div>
                   <dt>Responsável</dt>
                   <dd>{{ l.responsavel?.nome ?? 'Ninguém' }}</dd>
@@ -333,6 +349,11 @@ import { ICONE_CONCLUIR } from './tarefas';
     }
   `,
   styles: `
+    .origem {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
     .cabecalho {
       display: flex;
       flex-wrap: wrap;

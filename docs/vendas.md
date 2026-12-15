@@ -27,16 +27,19 @@ Responsável: os usuários moram no Auth Server, então o lead guarda id e nome.
 `GET /api/v1/usuarios/time` (Auth Server, qualquer pessoa do time lê; o resto de `/usuarios` continua só do
 administrador).
 
-## Captura automática (fase 2)
+## Captura automática
 
-A porta está pronta: `vendas.CapturaDeLeads.registrar(LeadCapturado)` cria o lead em Novo com
+A página pública de captura (Smart Cloud `/conhecer`), com UTM, rodízio e alerta, está em
+[captura-de-leads.md](captura-de-leads.md). Os webhooks das plataformas são a fase 2.
+
+A porta: `vendas.CapturaDeLeads.registrar(LeadCapturado)` cria o lead em Novo com
 `capturado = true` e não duplica quando o mesmo `canal` + `idExterno` chega de novo (índice único). Falta o
 adaptador de cada plataforma:
 
 - **Meta Lead Ads** (Facebook e Instagram): webhook `leadgen` da página, buscar o lead na Graph API com o
   token da integração e chamar a porta com `idExterno = leadgen_id` e a campanha/formulário.
 - **LinkedIn Lead Gen Forms**: webhook de lead do LinkedIn Marketing API (ou sincronização periódica).
-- **Formulário do site / n8n**: um endpoint de entrada autenticado por client_credentials.
+- **n8n**: um endpoint de entrada autenticado por client_credentials (o formulário do site já usa a página pública).
 
 O webhook precisa de rota pública (sem sessão do BFF) com validação de assinatura; fica para quando as
 campanhas começarem, junto com os segredos em Configurações › Integrações.

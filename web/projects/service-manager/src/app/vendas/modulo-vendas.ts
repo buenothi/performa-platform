@@ -3,7 +3,10 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Icone, TopoFixo } from '@performa/shared';
 
-/** Módulo Vendas: título e abas do funil e das tarefas. Cada aba é uma rota (/vendas e /vendas/tarefas). */
+/**
+ * Módulo Vendas: título e abas do funil, das tarefas e da captura. Cada aba é uma rota (/vendas, /vendas/tarefas e
+ * /vendas/captura).
+ */
 @Component({
   selector: 'app-modulo-vendas',
   imports: [TopoFixo, Icone, RouterLink, RouterLinkActive, RouterOutlet, MatTabsModule],
@@ -36,6 +39,15 @@ import { Icone, TopoFixo } from '@performa/shared';
         [routerLinkActiveOptions]="soOCaminho"
         [active]="tarefas.isActive"
         >Tarefas</a
+      >
+      <a
+        mat-tab-link
+        routerLink="/vendas/captura"
+        routerLinkActive
+        #captura="routerLinkActive"
+        [routerLinkActiveOptions]="soOCaminho"
+        [active]="captura.isActive"
+        >Captura</a
       >
     </nav>
     </div>

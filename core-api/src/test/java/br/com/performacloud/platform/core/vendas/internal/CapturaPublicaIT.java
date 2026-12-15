@@ -87,16 +87,16 @@ class CapturaPublicaIT {
         String ip = ip();
         String primeiro = whatsapp();
         enviar(ip, """
-                {"nome":"Captura Joana","whatsapp":"(%s) %s-%s","email":"Joana@Exemplo.com",
+                {"nome":"Captura Joana","whatsapp":"(%s) %s-%s","email":"Joana.%s@Exemplo.com",
                  "utmSource":"instagram","utmMedium":"bio","utmCampaign":"lancamento-dez","utmContent":"reels-1"}
-                """.formatted(primeiro.substring(0, 2), primeiro.substring(2, 7), primeiro.substring(7)))
+                """.formatted(primeiro.substring(0, 2), primeiro.substring(2, 7), primeiro.substring(7), primeiro))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.mensagem").exists());
         var lead = leadComWhatsapp(primeiro);
         assertThat(lead).isNotNull();
         assertThat(lead).containsEntry("canal", "INSTAGRAM")
                 .containsEntry("campanha", "lancamento-dez").containsEntry("estagio", "NOVO")
-                .containsEntry("email", "joana@exemplo.com").containsEntry("capturado", true);
+                .containsEntry("email", "joana." + primeiro + "@exemplo.com").containsEntry("capturado", true);
         assertThat((Map<String, Object>) lead.get("origem"))
                 .containsEntry("utmSource", "instagram").containsEntry("utmMedium", "bio")
                 .containsEntry("utmContent", "reels-1");

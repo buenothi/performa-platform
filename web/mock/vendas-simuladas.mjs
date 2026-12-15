@@ -27,7 +27,8 @@ let n = 0;
 const lead = (nome, empresa, canal, estagio, diasNoEstagio, o = {}) => ({
   id: `l${++n}`, nome, empresa, documento: null, cargo: null, email: null, telefone: null, whatsapp: null, canal,
   campanha: null, valorEstimado: null, observacoes: null, estagio, estagioDesde: diasAtras(diasNoEstagio),
-  motivoPerda: null, responsavel: mariana(), empresaId: null, capturado: false, criadoEm: diasAtras(diasNoEstagio + 5),
+  motivoPerda: null, responsavel: mariana(), empresaId: null, capturado: false, origem: null,
+  criadoEm: diasAtras(diasNoEstagio + 5),
   atualizadoEm: diasAtras(diasNoEstagio), versao: 1, ...o,
 });
 
@@ -36,7 +37,8 @@ const leads = [
     { campanha: 'LinkedIn advocacia dez/26', cargo: 'Sócia', email: 'fernanda@lopesadv.com.br', valorEstimado: 1290, capturado: true,
       observacoes: 'Respondeu ao formulário do anúncio: 15 advogados, atendimento por WhatsApp sem controle.' }),
   lead('Bruno Tavares', 'Clínica Vida Plena', 'INSTAGRAM', 'NOVO', 0,
-    { campanha: 'Clínicas Instagram', whatsapp: '11977776666', valorEstimado: 690, capturado: true }),
+    { campanha: 'Clínicas Instagram', whatsapp: '11977776666', valorEstimado: 690, capturado: true,
+      origem: { utmSource: 'instagram', utmMedium: 'bio', utmCampaign: 'Clínicas Instagram', utmContent: 'reels-agenda' } }),
   lead('Paulo Mendes', null, 'WHATSAPP', 'NOVO', 3, { whatsapp: '11966665555', responsavel: thiago() }),
   lead('Larissa Campos', 'Campos Corretora de Seguros', 'FACEBOOK', 'EM_CONTATO', 4,
     { campanha: 'Corretoras Facebook', whatsapp: '19988887777', valorEstimado: 890 }),
@@ -90,6 +92,60 @@ function comResumo(l) {
 
 const versaoDe = (req) => Number((req.headers['if-match'] ?? '').replace(/\D/g, ''));
 
+// Rodízio dos leads capturados (Vendas > Captura): a vez é de quem recebeu há mais tempo (ou nunca recebeu).
+let rodizio = [
+  { ...mariana(), ultimoLeadEm: leads[1].criadoEm },
+  { ...thiago(), ultimoLeadEm: leads[0].criadoEm },
+];
+
+function rodizioComAVez() {
+  const ordem = [...rodizio].sort((a, b) => (a.ultimoLeadEm ?? '').localeCompare(b.ultimoLeadEm ?? ''));
+  const proximo = ordem[0]?.id;
+  return { participantes: rodizio.map((r) => ({ ...r, proximo: r.id === proximo })) };
+}
+
+const CANAL_DO_SOURCE = { instagram: 'INSTAGRAM', ig: 'INSTAGRAM', facebook: 'FACEBOOK', fb: 'FACEBOOK', meta: 'FACEBOOK',
+  linkedin: 'LINKEDIN', whatsapp: 'WHATSAPP', wa: 'WHATSAPP', google: 'GOOGLE', youtube: 'GOOGLE' };
+
+/**
+ * POST /api/v1/publico/leads (sem login, como no BFF do Smart Cloud). Imita a Core API: campo isca, canal pelo
+ * utm_source, lead repetido vira nota, responsável pelo rodízio. Devolve o alerta para a API mandar ao time.
+ */
+export function receberCaptura(corpo) {
+  if (corpo?.website) return { status: 202 };
+  if (!corpo?.nome?.trim()) return { status: 400, detail: 'Informe o nome do lead' };
+  const whatsapp = (corpo.whatsapp ?? '').replace(/\D/g, '');
+  if (!whatsapp) return { status: 400, detail: 'Informe o WhatsApp com DDD' };
+  if (whatsapp.length < 10 || whatsapp.length > 13) return { status: 400, detail: 'WhatsApp inválido: use DDD e número' };
+  const email = corpo.email?.trim().toLowerCase() || null;
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { status: 400, detail: 'E-mail inválido' };
+  const source = corpo.utmSource?.trim() || null;
+  const canal = source ? (CANAL_DO_SOURCE[source.toLowerCase()] ?? 'OUTRO') : 'SITE';
+  const origem = [corpo.utmSource, corpo.utmMedium, corpo.utmCampaign, corpo.utmContent].some((x) => x?.trim())
+    ? { utmSource: source, utmMedium: corpo.utmMedium || null, utmCampaign: corpo.utmCampaign || null,
+        utmContent: corpo.utmContent || null }
+    : null;
+  const resumo = origem ? Object.values(origem).filter(Boolean).join(' / ') : null;
+  const repetido = leads.find((l) => !['GANHO', 'PERDIDO'].includes(l.estagio) &&
+    (l.whatsapp === whatsapp || (email && l.email === email)));
+  if (repetido) {
+    anotar(repetido.id, 'NOTA', `Preencheu o formulário de novo (${CANAL[canal]}${resumo ? `, ${resumo}` : ''})`, null);
+    return { status: 202, alerta: ['LEAD_RECEBIDO', `Lead voltou: ${repetido.nome}`, `Preencheu o formulário de novo (${CANAL[canal]}).`] };
+  }
+  const vez = rodizioComAVez().participantes.find((r) => r.proximo);
+  if (vez) rodizio.find((r) => r.id === vez.id).ultimoLeadEm = agora();
+  const l = lead(corpo.nome.trim(), corpo.empresa?.trim() || null, canal, 'NOVO', 0, {
+    id: `l${++n}`, whatsapp, email, campanha: origem?.utmCampaign ?? null, capturado: true, origem,
+    responsavel: vez ? { id: vez.id, nome: vez.nome } : null, criadoEm: agora(), estagioDesde: agora(),
+    atualizadoEm: agora(), versao: 0 });
+  leads.unshift(l);
+  interacoes[l.id] = [];
+  anotar(l.id, 'CRIACAO', `Lead capturado automaticamente (${CANAL[canal]}${l.campanha ? `, campanha ${l.campanha}` : ''})` +
+    `${resumo ? `. Origem: ${resumo}` : ''}${vez ? `. Responsável pelo rodízio: ${vez.nome}` : ''}`, null);
+  return { status: 202, alerta: ['LEAD_RECEBIDO', `Lead novo: ${l.nome}`,
+    `Veio por ${CANAL[canal]}. ${vez ? `Responsável: ${vez.nome}.` : 'Ninguém no rodízio: escolha um responsável.'}`] };
+}
+
 /** Atende /api/v1/vendas/** e /api/v1/usuarios/time. Devolve true se a rota for daqui. */
 export function rotasDeVendas({ req, res, corpo, ator, url, json, problema, empresas }) {
   const p = url.pathname;
@@ -99,6 +155,15 @@ export function rotasDeVendas({ req, res, corpo, ator, url, json, problema, empr
   }
   if (!p.startsWith('/api/v1/vendas/')) return false;
   let m;
+
+  if (p === '/api/v1/vendas/rodizio' && req.method === 'GET') return json(res, rodizioComAVez()), true;
+  if (p === '/api/v1/vendas/rodizio' && req.method === 'PUT') {
+    const antes = Object.fromEntries(rodizio.map((r) => [r.id, r.ultimoLeadEm]));
+    const vistos = new Set();
+    rodizio = (corpo?.participantes ?? []).filter((x) => x?.id && !vistos.has(x.id) && vistos.add(x.id))
+      .map((x) => ({ id: x.id, nome: x.nome ?? null, ultimoLeadEm: antes[x.id] ?? null }));
+    return json(res, rodizioComAVez()), true;
+  }
 
   if (p === '/api/v1/vendas/leads' && req.method === 'GET') {
     const busca = (url.searchParams.get('busca') ?? '').toLowerCase();

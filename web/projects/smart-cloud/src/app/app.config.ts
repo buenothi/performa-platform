@@ -9,7 +9,12 @@ import {
 import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
-import { Sessao, naoAutenticadoInterceptor, provideMaterialPerforma } from '@performa/shared';
+import {
+  Sessao,
+  ehPaginaPublica,
+  naoAutenticadoInterceptor,
+  provideMaterialPerforma,
+} from '@performa/shared';
 import { routes } from './app.routes';
 
 registerLocaleData(localePt);
@@ -22,7 +27,14 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([naoAutenticadoInterceptor])),
     { provide: LOCALE_ID, useValue: 'pt-BR' },
     provideMaterialPerforma(),
-    // Sem sessão o /me devolve 401 e o interceptor leva ao login antes de qualquer tela aparecer.
-    provideAppInitializer(() => inject(Sessao).carregar().then(() => undefined)),
+    // Sem sessão o /me devolve 401 e o interceptor leva ao login antes de qualquer tela aparecer. A página pública
+    // de captura (/conhecer) não carrega a sessão: quem chega pelo anúncio não tem conta.
+    provideAppInitializer(() =>
+      ehPaginaPublica(window.location.pathname)
+        ? undefined
+        : inject(Sessao)
+            .carregar()
+            .then(() => undefined),
+    ),
   ],
 };

@@ -2,6 +2,7 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Origem } from './modelo';
+import { OrigemDoLead } from './captura';
 
 export type Canal =
   | 'FACEBOOK'
@@ -61,6 +62,8 @@ export interface Lead extends Omit<DadosLead, 'responsavelId' | 'responsavelNome
   empresaId: string | null;
   /** Chegou pela captura automática (anúncio, formulário), não pelo cadastro manual. */
   capturado: boolean;
+  /** Parâmetros UTM do link de onde veio (só nos capturados). */
+  origem: OrigemDoLead | null;
   criadoEm: string;
   atualizadoEm: string;
   versao: number;
@@ -205,6 +208,12 @@ function versao(v: number): { headers: HttpHeaders } {
   return { headers: new HttpHeaders({ 'If-Match': `"${v}"` }) };
 }
 
+/** Pessoa no rodízio dos leads capturados. {@code proximo}: é a vez dela. */
+export interface ParticipanteDoRodizio extends PessoaDoTime {
+  ultimoLeadEm: string | null;
+  proximo: boolean;
+}
+
 export interface FiltroDoFunil {
   canal?: Canal | null;
   /** 'eu' = do usuário logado. */
@@ -267,6 +276,17 @@ export class VendasApi {
 
   criarTarefa(leadId: string, dados: DadosTarefa): Observable<Tarefa> {
     return this.http.post<Tarefa>(`${this.base}/leads/${leadId}/tarefas`, dados);
+  }
+
+  /** Quem recebe os leads da página de captura e dos anúncios, um de cada vez. */
+  rodizio(): Observable<{ participantes: ParticipanteDoRodizio[] }> {
+    return this.http.get<{ participantes: ParticipanteDoRodizio[] }>(`${this.base}/rodizio`);
+  }
+
+  definirRodizio(pessoas: PessoaDoTime[]): Observable<{ participantes: ParticipanteDoRodizio[] }> {
+    return this.http.put<{ participantes: ParticipanteDoRodizio[] }>(`${this.base}/rodizio`, {
+      participantes: pessoas.map((p) => ({ id: p.id, nome: p.nome })),
+    });
   }
 
   /** Tarefas em aberto de todos os leads; {@code responsavel = 'eu'} filtra as do usuário logado. */
