@@ -85,6 +85,11 @@ Para rodar um serviço fora do Docker, suba só a infraestrutura (`docker compos
 ambiente (`AUTH_DB_PASSWORD`, `CORE_DB_OWNER_PASSWORD`, `CORE_DB_APP_PASSWORD` e os segredos dos clientes).
 As variáveis aceitas estão no `application.yml` de cada serviço, com padrões para `localhost`.
 
+## Produção
+
+VPS única (Hostinger) com o mesmo Compose, `deploy/producao.yml` por cima, Cloudflare Tunnel na frente e backup
+diário do Postgres para fora da VPS: passo a passo em [docs/producao-vps.md](docs/producao-vps.md).
+
 ## Regras do repositório
 
 - Toda mudança de API começa em [`docs/api/openapi.yaml`](docs/api/openapi.yaml) (ADR-0009).
