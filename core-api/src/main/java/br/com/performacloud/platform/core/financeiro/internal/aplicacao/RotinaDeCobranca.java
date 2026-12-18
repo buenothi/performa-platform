@@ -15,7 +15,10 @@ import br.com.performacloud.platform.core.financeiro.internal.aplicacao.GatewayD
 import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Cobranca;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Gateway;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.NotaFiscal;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.NotaFiscal.SituacaoDaNota;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.StatusDaCobranca;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.StatusDaNota;
 
 /**
  * A rotina diária do contas a receber e o que fala com o banco de cobrança. Fica fora de transação: cada passo no
@@ -27,21 +30,25 @@ public class RotinaDeCobranca {
     private static final Logger LOG = LoggerFactory.getLogger(RotinaDeCobranca.class);
 
     private final CobrancaService cobrancas;
+    private final NotaFiscalService notas;
     private final List<GatewayDeCobranca> gateways;
+    private final List<EmissorDeNotas> emissores;
     private final ConfiguracaoFinanceiraService configuracao;
     private final Clock clock;
 
-    RotinaDeCobranca(CobrancaService cobrancas, List<GatewayDeCobranca> gateways,
-                     ConfiguracaoFinanceiraService configuracao, Clock clock) {
+    RotinaDeCobranca(CobrancaService cobrancas, NotaFiscalService notas, List<GatewayDeCobranca> gateways,
+                     List<EmissorDeNotas> emissores, ConfiguracaoFinanceiraService configuracao, Clock clock) {
         this.cobrancas = cobrancas;
+        this.notas = notas;
         this.configuracao = configuracao;
         this.gateways = gateways;
+        this.emissores = emissores;
         this.clock = clock;
     }
 
     /** O que a rotina fez, para o log e para o botão "Rodar agora". */
     public record Resumo(int geradas, int enviadas, int errosDeEnvio, int recebidas, int canceladas, int vencidas,
-                         boolean bancoConfigurado) {
+                         boolean bancoConfigurado, int notasEmitidas, int notasComErro) {
     }
 
     /** Faturar os contratos, enviar ao banco, buscar os pagamentos e marcar os vencidos. */
@@ -76,7 +83,145 @@ public class RotinaDeCobranca {
             }
         }
         int vencidas = cobrancas.conferirVencimentos(hoje);
-        return new Resumo(geradas, enviadas, erros, recebidas, canceladas, vencidas, banco.isPresent());
+        int notasEmitidas = 0;
+        int notasComErro = 0;
+        Optional<EmissorDeNotas> emissor = emissor();
+        if (emissor.isPresent()) {
+            sincronizarNotas();
+            for (UUID cobrancaId : notas.pendentesDeEmissao()) {
+                if (emitirNota(emissor.get(), cobrancaId, "sistema").status() == StatusDaNota.ERRO) {
+                    notasComErro++;
+                } else {
+                    notasEmitidas++;
+                }
+            }
+        }
+        return new Resumo(geradas, enviadas, erros, recebidas, canceladas, vencidas, banco.isPresent(), notasEmitidas,
+                notasComErro);
+    }
+
+    // ---------------------------------------------------------------- notas fiscais
+
+    /** Emite (ou reenvia, depois de um erro) a NFS-e da cobrança. A nota volta com erro se o emissor recusar. */
+    public NotaFiscal emitirNota(UUID cobrancaId, String autor) {
+        EmissorDeNotas emissor = emissor().orElseThrow(() -> new IllegalStateException(
+                "Nenhum emissor de notas configurado: ligue o Asaas em Configurações > Integrações"));
+        return emitirNota(emissor, cobrancaId, autor);
+    }
+
+    private NotaFiscal emitirNota(EmissorDeNotas emissor, UUID cobrancaId, String autor) {
+        NotaFiscal nota = notas.preparar(cobrancaId, emissor.tipo(), autor);
+        try {
+            Cobranca c = cobrancas.buscar(cobrancaId);
+            boolean noMesmoBanco = c.gateway() == emissor.tipo() && c.idExterno() != null;
+            String cliente = noMesmoBanco ? null : clienteNoEmissor(emissor.tipo(), c.empresaId());
+            EmissorDeNotas.Pedido pedido = new EmissorDeNotas.Pedido(nota.id().toString(),
+                    noMesmoBanco ? c.idExterno() : null, cliente, nota.valor(), nota.descricao(),
+                    CalendarioDeFaturamento.hoje(clock));
+            return notas.registrarSituacao(nota.id(), emissor.emitir(pedido, notas.configuracao()));
+        } catch (FalhaNoGateway e) {
+            LOG.warn("NFS-e da cobrança {} não foi emitida: {}", cobrancaId, e.getMessage());
+            return notas.registrarFalha(nota.id(), e.getMessage());
+        }
+    }
+
+    /** Cobrança avulsa (sem boleto no banco) também tem nota: o tomador é cadastrado no banco como cliente. */
+    private String clienteNoEmissor(Gateway tipo, UUID empresaId) {
+        Optional<String> existente = cobrancas.clienteNoGateway(empresaId, tipo);
+        if (existente.isPresent()) {
+            return existente.get();
+        }
+        GatewayDeCobranca banco = gateway(tipo).orElseThrow(() -> new FalhaNoGateway(
+                "O emissor de notas precisa do cadastro do cliente no banco " + tipo));
+        String id = banco.cadastrarCliente(cobrancas.pagador(empresaId));
+        cobrancas.guardarClienteNoGateway(empresaId, tipo, id);
+        return id;
+    }
+
+    /** Busca no emissor a situação das notas agendadas e em cancelamento. */
+    public void sincronizarNotas() {
+        for (NotaFiscal n : notas.emAndamento()) {
+            Optional<EmissorDeNotas> emissor = emissor(n.gateway());
+            if (emissor.isEmpty()) {
+                continue;
+            }
+            try {
+                SituacaoDaNota s = emissor.get().consultar(n.idExterno());
+                if (s.status() != n.status() || s.numero() != null && n.numero() == null) {
+                    notas.registrarSituacao(n.id(), s);
+                }
+            } catch (FalhaNoGateway e) {
+                LOG.warn("Não consegui consultar a nota {} no emissor: {}", n.id(), e.getMessage());
+            }
+        }
+    }
+
+    /** Cancela a nota no emissor (a prefeitura confirma depois) e, se ela já tinha provisão, estorna quando cancelar. */
+    public NotaFiscal cancelarNota(UUID notaId, String motivo, String autor) {
+        NotaFiscal n = notas.buscar(notaId);
+        if (motivo == null || motivo.isBlank()) {
+            throw new IllegalArgumentException("Motivo do cancelamento obrigatório");
+        }
+        SituacaoDaNota resposta = null;
+        if (n.idExterno() != null && n.status() != StatusDaNota.ERRO && n.status() != StatusDaNota.CANCELADA
+                && n.status() != StatusDaNota.CANCELANDO) {
+            resposta = emissor(n.gateway()).orElseThrow(() -> new IllegalStateException(
+                    "O emissor desta nota não está configurado")).cancelar(n.idExterno());
+        }
+        NotaFiscal cancelada = notas.pedirCancelamento(notaId, motivo, autor);
+        if (resposta != null && resposta.status() == StatusDaNota.CANCELADA) {
+            cancelada = notas.registrarSituacao(notaId, resposta);
+        }
+        return cancelada;
+    }
+
+    /** Aviso de nota fiscal do emissor (webhook). Nota desconhecida é ignorada. */
+    public boolean avisoDeNota(Gateway gateway, String token, String idExterno, SituacaoDaNota situacao) {
+        Optional<GatewayDeCobranca> g = gateway(gateway);
+        if (g.isEmpty() || !g.get().webhookAutentico(token)) {
+            return false;
+        }
+        if (idExterno != null && situacao != null) {
+            notas.porIdExterno(gateway, idExterno).ifPresent(n -> notas.registrarSituacao(n.id(), situacao));
+        }
+        return true;
+    }
+
+    public boolean emissorConfigurado() {
+        return emissor().isPresent();
+    }
+
+    private Optional<EmissorDeNotas> emissor() {
+        return emissores.stream().filter(EmissorDeNotas::configurado).findFirst();
+    }
+
+    private Optional<EmissorDeNotas> emissor(Gateway tipo) {
+        return emissores.stream().filter(e -> e.tipo() == tipo).filter(EmissorDeNotas::configurado).findFirst()
+                .or(() -> emissores.stream().filter(e -> e.tipo() == tipo).findFirst());
+    }
+
+    /** Depois de uma mudança na cobrança, emite a nota se a regra mandar emitir agora. Falha só vai para o log. */
+    private void emitirSeForAHora(UUID cobrancaId) {
+        try {
+            if (emissor().isPresent() && notas.deveEmitirAgora(cobrancaId)) {
+                emitirNota(cobrancaId, "sistema");
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Não emiti a nota da cobrança {}: {}", cobrancaId, e.getMessage());
+        }
+    }
+
+    /** Cancelamento da nota que acompanha uma cobrança cancelada. Falha só vai para o log (o time vê na lista). */
+    private void cancelarNotaDa(UUID cobrancaId, String motivo, String autor) {
+        notas.dasCobrancas(List.of(cobrancaId)).values().stream()
+                .filter(n -> n.status() != StatusDaNota.CANCELADA && n.status() != StatusDaNota.CANCELANDO)
+                .forEach(n -> {
+                    try {
+                        cancelarNota(n.id(), "Cobrança cancelada" + (motivo == null ? "" : ": " + motivo), autor);
+                    } catch (RuntimeException e) {
+                        LOG.warn("Não cancelei a nota {} da cobrança {}: {}", n.id(), cobrancaId, e.getMessage());
+                    }
+                });
     }
 
     /** Envia (ou reenvia, depois de um erro) uma cobrança ao banco de cobrança. */
@@ -123,7 +268,37 @@ public class RotinaDeCobranca {
         if (c.idExterno() != null && c.status().emAberto()) {
             gateway(c.gateway()).ifPresent(g -> g.cancelar(c.idExterno()));
         }
-        return cobrancas.cancelar(id, motivo, autor);
+        Cobranca cancelada = cobrancas.cancelar(id, motivo, autor);
+        cancelarNotaDa(id, motivo, autor);
+        return cancelada;
+    }
+
+    /**
+     * Baixa como perda uma cobrança vencida que não vai ser paga: cancela no banco (para não cobrar mais o cliente) e
+     * lança a perda. A nota, se houver, continua valendo: o serviço foi prestado.
+     */
+    public Cobranca baixarComoPerda(UUID id, String motivo, String autor) {
+        Cobranca c = cobrancas.buscar(id);
+        boolean vencida = c.status() == StatusDaCobranca.VENCIDA || c.status() == StatusDaCobranca.PENDENTE
+                && c.vencimento().isBefore(CalendarioDeFaturamento.hoje(clock));
+        if (!vencida) {
+            throw new IllegalStateException("Só cobrança vencida pode ser baixada como perda");
+        }
+        if (motivo == null || motivo.isBlank()) {
+            throw new IllegalArgumentException("Motivo da baixa obrigatório");
+        }
+        if (c.idExterno() != null) {
+            gateway(c.gateway()).ifPresent(g -> g.cancelar(c.idExterno()));
+        }
+        return cobrancas.baixarComoPerda(id, motivo, autor);
+    }
+
+    /** Recebimento informado à mão; emite a nota se a regra for "no recebimento". */
+    public Cobranca receber(UUID id, LocalDate data, java.math.BigDecimal valor, java.math.BigDecimal tarifa,
+                            UUID contaId, String autor) {
+        Cobranca c = cobrancas.receber(id, data, valor, tarifa, contaId, autor);
+        emitirSeForAHora(id);
+        return c;
     }
 
     /**
@@ -136,7 +311,10 @@ public class RotinaDeCobranca {
             return false;
         }
         if (idExterno != null && situacao != null) {
-            cobrancas.porIdExterno(gateway, idExterno).ifPresent(c -> cobrancas.aplicarSituacao(c.id(), situacao));
+            cobrancas.porIdExterno(gateway, idExterno).ifPresent(c -> {
+                cobrancas.aplicarSituacao(c.id(), situacao);
+                emitirSeForAHora(c.id());
+            });
         }
         return true;
     }
@@ -150,6 +328,7 @@ public class RotinaDeCobranca {
     }
 
     private Optional<GatewayDeCobranca> gateway(Gateway tipo) {
-        return gateways.stream().filter(g -> g.tipo() == tipo).findFirst();
+        return gateways.stream().filter(g -> g.tipo() == tipo).filter(GatewayDeCobranca::configurado).findFirst()
+                .or(() -> gateways.stream().filter(g -> g.tipo() == tipo).findFirst());
     }
 }

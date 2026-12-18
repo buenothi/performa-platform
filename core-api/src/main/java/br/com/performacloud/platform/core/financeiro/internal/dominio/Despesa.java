@@ -95,6 +95,21 @@ public final class Despesa {
         this.atualizadoPor = autor;
     }
 
+    /** Desfaz um pagamento lançado por engano: volta a pendente. Devolve o lançamento a estornar. */
+    public UUID desfazerPagamento(String autor, Instant agora) {
+        if (status != StatusDaDespesa.PAGA) {
+            throw new IllegalStateException("Só uma despesa paga tem pagamento para desfazer");
+        }
+        UUID lancamento = lancamentoPagamentoId;
+        this.status = StatusDaDespesa.PENDENTE;
+        this.pagaEm = null;
+        this.contaPagamentoId = null;
+        this.lancamentoPagamentoId = null;
+        this.atualizadoEm = agora;
+        this.atualizadoPor = autor;
+        return lancamento;
+    }
+
     public void cancelar(String autor, Instant agora) {
         if (status != StatusDaDespesa.PENDENTE) {
             throw new IllegalStateException("Só despesas pendentes podem ser canceladas; para uma paga, estorne o pagamento");

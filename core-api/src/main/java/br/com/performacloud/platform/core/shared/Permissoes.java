@@ -20,6 +20,8 @@ public final class Permissoes {
     public static final String CONTATOS_EDITAR = "contatos:editar";
     public static final String MINHA_EMPRESA_LER = "minha-empresa:ler";
     public static final String MINHA_EMPRESA_EDITAR = "minha-empresa:editar";
+    /** Faturas (boletos) e notas fiscais da própria empresa, no Smart Cloud. */
+    public static final String MINHA_EMPRESA_FINANCEIRO = "minha-empresa:financeiro";
     public static final String AUDITORIA_LER = "auditoria:ler";
     public static final String CONTRATOS_LER = "contratos:ler";
     public static final String CONTRATOS_EDITAR = "contratos:editar";
@@ -63,8 +65,9 @@ public final class Permissoes {
                     FINANCEIRO_LER, FINANCEIRO_EDITAR, FINANCEIRO_CONFIGURAR),
             "PERFORMA_JURIDICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, MODELOS_LER, MODELOS_EDITAR, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR),
             "PERFORMA_TECNICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, CATALOGO_LER, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR),
-            "CLIENTE_ADMIN", Set.of(MINHA_EMPRESA_LER, MINHA_EMPRESA_EDITAR, CONTRATOS_ACEITAR),
-            "CLIENTE_FINANCEIRO", Set.of(MINHA_EMPRESA_LER),
+            "CLIENTE_ADMIN", Set.of(MINHA_EMPRESA_LER, MINHA_EMPRESA_EDITAR, CONTRATOS_ACEITAR,
+                    MINHA_EMPRESA_FINANCEIRO),
+            "CLIENTE_FINANCEIRO", Set.of(MINHA_EMPRESA_LER, MINHA_EMPRESA_FINANCEIRO),
             "CLIENTE_LEITOR", Set.of(MINHA_EMPRESA_LER));
 
     private Permissoes() {

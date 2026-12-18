@@ -7,5 +7,9 @@ public enum OrigemDoLancamento {
     RECEBIMENTO,
     DESPESA,
     PAGAMENTO,
-    ESTORNO
+    ESTORNO,
+    /** Título baixado como perda com cliente inadimplente. */
+    PERDA,
+    /** Apuração do resultado no encerramento do exercício. */
+    ENCERRAMENTO
 }

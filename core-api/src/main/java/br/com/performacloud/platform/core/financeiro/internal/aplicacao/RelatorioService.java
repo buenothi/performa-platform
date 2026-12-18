@@ -95,7 +95,8 @@ public class RelatorioService {
 
     public Dre dre(LocalDate de, LocalDate ate) {
         periodo(de, ate);
-        return Dre.montar(planoService.plano(), lancamentos.movimentos(de, ate), de, ate);
+        // O encerramento do exercício zera as contas de resultado: a DRE mostra o resultado de antes dele.
+        return Dre.montar(planoService.plano(), lancamentos.movimentosSemEncerramento(de, ate), de, ate);
     }
 
     public FluxoDeCaixa fluxoDeCaixa(LocalDate de, LocalDate ate) {
@@ -133,9 +134,9 @@ public class RelatorioService {
         BigDecimal saldo = saldoDevedorAntes(disp, hoje.plusDays(1));
 
         List<Cobranca> abertas = cobrancas.emAberto();
-        BigDecimal aReceber = abertas.stream().map(Cobranca::valor).reduce(Dinheiro.ZERO, BigDecimal::add);
+        BigDecimal aReceber = abertas.stream().map(Cobranca::saldo).reduce(Dinheiro.ZERO, BigDecimal::add);
         List<Cobranca> vencidas = abertas.stream().filter(c -> c.diasDeAtraso(hoje) > 0).toList();
-        BigDecimal vencido = vencidas.stream().map(Cobranca::valor).reduce(Dinheiro.ZERO, BigDecimal::add);
+        BigDecimal vencido = vencidas.stream().map(Cobranca::saldo).reduce(Dinheiro.ZERO, BigDecimal::add);
         int inadimplentes = (int) vencidas.stream().map(Cobranca::empresaId).distinct().count();
 
         List<Despesa> pendentes = despesas.listar(new DespesaRepositorio.Filtro(StatusDaDespesa.PENDENTE, null, null,
@@ -144,7 +145,7 @@ public class RelatorioService {
         BigDecimal aPagarVencido = pendentes.stream().filter(d -> d.vencimento().isBefore(hoje)).map(Despesa::valor)
                 .reduce(Dinheiro.ZERO, BigDecimal::add);
 
-        Map<UUID, Movimento> doMes = lancamentos.movimentos(inicioMes, fimMes);
+        Map<UUID, Movimento> doMes = lancamentos.movimentosSemEncerramento(inicioMes, fimMes);
         BigDecimal receitas = Dinheiro.ZERO;
         BigDecimal custos = Dinheiro.ZERO;
         for (Conta c : plano.contas()) {

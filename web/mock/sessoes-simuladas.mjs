@@ -21,8 +21,8 @@ const PERMISSOES = {
     'financeiro:ler', 'financeiro:editar', 'financeiro:configurar'],
   PERFORMA_JURIDICO: ['clientes:ler', 'contatos:ler', 'contratos:ler', 'modelos:ler', 'modelos:editar', 'lembretes:usar', 'agenda:usar', 'telefonia:usar'],
   PERFORMA_TECNICO: ['clientes:ler', 'contatos:ler', 'contratos:ler', 'catalogo:ler', 'lembretes:usar', 'agenda:usar', 'telefonia:usar'],
-  CLIENTE_ADMIN: ['minha-empresa:ler', 'minha-empresa:editar', 'contratos:aceitar'],
-  CLIENTE_FINANCEIRO: ['minha-empresa:ler'],
+  CLIENTE_ADMIN: ['minha-empresa:ler', 'minha-empresa:editar', 'contratos:aceitar', 'minha-empresa:financeiro'],
+  CLIENTE_FINANCEIRO: ['minha-empresa:ler', 'minha-empresa:financeiro'],
   CLIENTE_LEITOR: ['minha-empresa:ler'],
 };
 const ROTULO = {
@@ -40,6 +40,8 @@ export const usuariosDoCliente = [
   { id: 'u-cliente', nome: 'Carla Moraes', email: 'carla@exemplo.com.br', empresaId: 'e1', papeis: ['CLIENTE_ADMIN'] },
   { id: 'u-cliente-fin', nome: 'Roberto Lima', email: 'roberto@exemplo.com.br', empresaId: 'e1', papeis: ['CLIENTE_FINANCEIRO'] },
   { id: 'u-cliente-leitor', nome: 'Ana Paula Ribeiro de Albuquerque Nogueira', email: 'ana@exemplo.com.br', empresaId: 'e1', papeis: ['CLIENTE_LEITOR'] },
+  // Beta Contábil tem contrato ativo: serve para ver as faturas e notas no Smart Cloud.
+  { id: 'u-cliente-e4', nome: 'Marcos Teixeira', email: 'marcos@exemplo.com.br', empresaId: 'e4', papeis: ['CLIENTE_FINANCEIRO'] },
   { id: 'u-cliente-e2', nome: 'Dra. Juliana Costa', email: 'juliana@exemplo.com.br', empresaId: 'e2', papeis: ['CLIENTE_ADMIN'] },
 ];
 

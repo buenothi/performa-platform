@@ -24,5 +24,6 @@ export class App {
     { rotulo: 'Minha empresa', rota: '/empresa', icone: 'empresa' },
     { rotulo: 'Contatos', rota: '/contatos', icone: 'contatos' },
     { rotulo: 'Contratos', rota: '/contratos', icone: 'contratos' },
+    { rotulo: 'Faturas', rota: '/faturas', icone: 'financeiro' },
   ];
 }

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Json.DespesaRequest;
 import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Json.DespesaResponse;
+import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Json.MotivoRequest;
 import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Json.PagarRequest;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.DespesaService;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.PlanoDeContasService;
@@ -65,6 +66,14 @@ class DespesaController {
     @PreAuthorize("hasAuthority('financeiro:editar')")
     DespesaResponse pagar(@PathVariable UUID id, @RequestBody PagarRequest r, @AuthenticationPrincipal Jwt jwt) {
         return resposta(service.pagar(id, r.data(), r.contaId(), Json.autor(jwt)));
+    }
+
+    /** Pagamento lançado por engano: estorna e a despesa volta a ficar a pagar. */
+    @PostMapping("/{id}/acoes/desfazer-pagamento")
+    @PreAuthorize("hasAuthority('financeiro:editar')")
+    DespesaResponse desfazerPagamento(@PathVariable UUID id, @RequestBody MotivoRequest r,
+                                      @AuthenticationPrincipal Jwt jwt) {
+        return resposta(service.desfazerPagamento(id, r.motivo(), Json.autor(jwt)));
     }
 
     @PostMapping("/{id}/acoes/cancelar")

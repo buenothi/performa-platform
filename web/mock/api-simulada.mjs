@@ -7,7 +7,7 @@ import { contratosEmAndamento, resumosParaOPainel, rotasDeContratos } from './co
 import { rotasDeConfiguracoes, usuarios as usuariosDoTime } from './configuracoes-simuladas.mjs';
 import { receberCaptura, rotasDeVendas } from './vendas-simuladas.mjs';
 import { rotasDeAgenda } from './agenda-simulada.mjs';
-import { rotasDoFinanceiro } from './financeiro-simulado.mjs';
+import { faturasDaEmpresa, rotasDoFinanceiro } from './financeiro-simulado.mjs';
 import { alertar, rotasDeNotificacoes } from './notificacoes-simuladas.mjs';
 import { atorDaRequisicao, rotasDeSessao } from './sessoes-simuladas.mjs';
 
@@ -266,7 +266,8 @@ const REGRAS = [
   ['OPERADOR', ['POST'], /^\/api\/v1\/vendas\/leads\/[^/]+\/acoes\/converter$/, 'clientes:criar', (m, p, a) => a.permissoes.includes('vendas:editar')],
   ['OPERADOR', LER, /^\/api\/v1\/vendas/, 'vendas:ler'],
   ['OPERADOR', null, /^\/api\/v1\/vendas/, 'vendas:editar'],
-  ['OPERADOR', ['PUT'], /^\/api\/v1\/financeiro\/(contas|configuracao)/, 'financeiro:configurar'],
+  ['OPERADOR', ['PUT'], /^\/api\/v1\/financeiro\/(contas|configuracao|fechamento)/, 'financeiro:configurar'],
+  ['OPERADOR', ['POST'], /^\/api\/v1\/financeiro\/fechamento/, 'financeiro:configurar'],
   ['OPERADOR', ['POST', 'DELETE'], /^\/api\/v1\/financeiro\/contas/, 'financeiro:configurar'],
   ['OPERADOR', LER, /^\/api\/v1\/financeiro/, 'financeiro:ler'],
   ['OPERADOR', null, /^\/api\/v1\/financeiro/, 'financeiro:editar'],
@@ -279,6 +280,7 @@ const REGRAS = [
   ['OPERADOR', LER, /^\/api\/v1\/telefonia/, 'configuracoes:ler'],
   ['OPERADOR', null, /^\/api\/v1\/telefonia/, 'configuracoes:editar'],
   ['CLIENTE', ['POST'], /^\/api\/v1\/minha-empresa\/contratos\/[^/]+\/acoes\//, 'contratos:aceitar'],
+  ['CLIENTE', LER, /^\/api\/v1\/minha-empresa\/faturas/, 'minha-empresa:financeiro'],
   ['CLIENTE', LER, /^\/api\/v1\/minha-empresa/, 'minha-empresa:ler'],
   ['CLIENTE', null, /^\/api\/v1\/minha-empresa/, 'minha-empresa:editar'],
 ];
@@ -318,6 +320,7 @@ async function api(req, res, ator) {
     if (p === '/api/v1/minha-empresa' && req.method === 'GET') return json(res, { ...minha, responsavelId: null });
     if (p === '/api/v1/minha-empresa' && req.method === 'PUT') return json(res, atualizarEmpresa(minha, corpo, ator));
     if ((m = p.match(/^\/api\/v1\/minha-empresa\/contatos\/?(.*)$/))) return rotasDeContatos(req, res, minha.id, m[1], corpo, ator);
+    if (p === '/api/v1/minha-empresa/faturas' && req.method === 'GET') return json(res, faturasDaEmpresa(minha.id, empresas));
     return problema(res, 403, 'Não permitido para usuário de cliente.');
   }
 

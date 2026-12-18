@@ -10,7 +10,7 @@ interface Aba {
 
 /**
  * Módulo Financeiro: a escrituração da Performa. Cada aba é uma rota: visão geral (adimplência), receitas
- * (cobranças dos contratos), despesas, ativo, passivo, lançamentos, relatórios e plano de contas.
+ * (cobranças dos contratos), notas fiscais, despesas, ativo, passivo, lançamentos, relatórios, plano de contas e fechamento.
  */
 @Component({
   selector: 'app-modulo-financeiro',
@@ -40,12 +40,14 @@ export class ModuloFinanceiro {
   protected readonly abas: Aba[] = [
     { rotulo: 'Visão geral', rota: '/financeiro' },
     { rotulo: 'Receitas', rota: '/financeiro/receitas' },
+    { rotulo: 'Notas fiscais', rota: '/financeiro/notas-fiscais' },
     { rotulo: 'Despesas', rota: '/financeiro/despesas' },
     { rotulo: 'Ativo', rota: '/financeiro/ativo' },
     { rotulo: 'Passivo', rota: '/financeiro/passivo' },
     { rotulo: 'Lançamentos', rota: '/financeiro/lancamentos' },
     { rotulo: 'Relatórios', rota: '/financeiro/relatorios' },
     { rotulo: 'Plano de contas', rota: '/financeiro/plano-de-contas' },
+    { rotulo: 'Fechamento', rota: '/financeiro/fechamento' },
   ];
   protected readonly soOCaminho = {
     paths: 'exact',

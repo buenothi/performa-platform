@@ -25,10 +25,12 @@ import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Js
 import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Json.ReceberRequest;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.CobrancaService;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.CobrancaService.SituacaoDoCliente;
+import br.com.performacloud.platform.core.financeiro.internal.aplicacao.NotaFiscalService;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.RotinaDeCobranca;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Cobranca;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.FormaDePagamento;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.NotaFiscal;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.StatusDaCobranca;
 
 /** Receitas: cobranças dos clientes, faturamento dos contratos e adimplência. */
@@ -37,11 +39,13 @@ import br.com.performacloud.platform.core.financeiro.internal.dominio.StatusDaCo
 class CobrancaController {
 
     private final CobrancaService service;
+    private final NotaFiscalService notas;
     private final RotinaDeCobranca rotina;
     private final Clock clock;
 
-    CobrancaController(CobrancaService service, RotinaDeCobranca rotina, Clock clock) {
+    CobrancaController(CobrancaService service, NotaFiscalService notas, RotinaDeCobranca rotina, Clock clock) {
         this.service = service;
+        this.notas = notas;
         this.rotina = rotina;
         this.clock = clock;
     }
@@ -55,8 +59,10 @@ class CobrancaController {
         List<Cobranca> lista = service.listar(Json.enumeracao(StatusDaCobranca.class, status, "Status"), empresaId, de,
                 ate);
         Map<UUID, String> nomes = service.nomes(lista);
+        Map<UUID, NotaFiscal> notasDasCobrancas = notas.dasCobrancas(lista.stream().map(Cobranca::id).toList());
         LocalDate hoje = CalendarioDeFaturamento.hoje(clock);
-        return lista.stream().map(c -> CobrancaResponse.de(c, nomes.get(c.empresaId()), hoje)).toList();
+        return lista.stream().map(c -> CobrancaResponse.de(c, nomes.get(c.empresaId()), hoje,
+                notasDasCobrancas.get(c.id()))).toList();
     }
 
     @GetMapping("/cobrancas/{id}")
@@ -85,7 +91,40 @@ class CobrancaController {
     @PostMapping("/cobrancas/{id}/acoes/receber")
     @PreAuthorize("hasAuthority('financeiro:editar')")
     CobrancaResponse receber(@PathVariable UUID id, @RequestBody ReceberRequest r, @AuthenticationPrincipal Jwt jwt) {
-        return resposta(service.receber(id, r.data(), r.valorRecebido(), r.tarifa(), r.contaId(), Json.autor(jwt)));
+        return resposta(rotina.receber(id, r.data(), r.valorRecebido(), r.tarifa(), r.contaId(), Json.autor(jwt)));
+    }
+
+    /** Entrou só uma parte: a cobrança fica em aberto pelo saldo (só cobrança fora do banco). */
+    @PostMapping("/cobrancas/{id}/acoes/receber-parcial")
+    @PreAuthorize("hasAuthority('financeiro:editar')")
+    CobrancaResponse receberParcial(@PathVariable UUID id, @RequestBody ReceberRequest r,
+                                    @AuthenticationPrincipal Jwt jwt) {
+        return resposta(service.receberParcial(id, r.data(), r.valorRecebido(), r.tarifa(), r.contaId(),
+                Json.autor(jwt)));
+    }
+
+    /** Recebimento lançado por engano: estorna a baixa e a cobrança volta a ficar em aberto. */
+    @PostMapping("/cobrancas/{id}/acoes/desfazer-recebimento")
+    @PreAuthorize("hasAuthority('financeiro:editar')")
+    CobrancaResponse desfazerRecebimento(@PathVariable UUID id, @RequestBody MotivoRequest r,
+                                         @AuthenticationPrincipal Jwt jwt) {
+        return resposta(service.desfazerRecebimento(id, r.motivo(), Json.autor(jwt)));
+    }
+
+    /** Cliente que não vai pagar: cancela no banco e lança a perda. */
+    @PostMapping("/cobrancas/{id}/acoes/baixar-perda")
+    @PreAuthorize("hasAuthority('financeiro:editar')")
+    CobrancaResponse baixarComoPerda(@PathVariable UUID id, @RequestBody MotivoRequest r,
+                                     @AuthenticationPrincipal Jwt jwt) {
+        return resposta(rotina.baixarComoPerda(id, r.motivo(), Json.autor(jwt)));
+    }
+
+    /** Emite a NFS-e da cobrança (ou tenta de novo depois de um erro). */
+    @PostMapping("/cobrancas/{id}/acoes/emitir-nota")
+    @PreAuthorize("hasAuthority('financeiro:editar')")
+    CobrancaResponse emitirNota(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        rotina.emitirNota(id, Json.autor(jwt));
+        return resposta(service.buscar(id));
     }
 
     @PostMapping("/cobrancas/{id}/acoes/cancelar")
@@ -116,6 +155,7 @@ class CobrancaController {
     }
 
     private CobrancaResponse resposta(Cobranca c) {
-        return CobrancaResponse.de(c, service.nomes(List.of(c)).get(c.empresaId()), CalendarioDeFaturamento.hoje(clock));
+        return CobrancaResponse.de(c, service.nomes(List.of(c)).get(c.empresaId()), CalendarioDeFaturamento.hoje(clock),
+                notas.dasCobrancas(List.of(c.id())).get(c.id()));
     }
 }

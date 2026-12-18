@@ -99,7 +99,15 @@ export const PAPEIS_DA_CONTA: Record<string, string> = {
 // ------------------------------------------------------------------ lançamentos
 
 export type Lado = 'D' | 'C';
-export type OrigemDoLancamento = 'MANUAL' | 'FATURAMENTO' | 'RECEBIMENTO' | 'DESPESA' | 'PAGAMENTO' | 'ESTORNO';
+export type OrigemDoLancamento =
+  | 'MANUAL'
+  | 'FATURAMENTO'
+  | 'RECEBIMENTO'
+  | 'DESPESA'
+  | 'PAGAMENTO'
+  | 'ESTORNO'
+  | 'PERDA'
+  | 'ENCERRAMENTO';
 
 export const ORIGENS_DO_LANCAMENTO: Record<OrigemDoLancamento, string> = {
   MANUAL: 'Manual',
@@ -108,6 +116,8 @@ export const ORIGENS_DO_LANCAMENTO: Record<OrigemDoLancamento, string> = {
   DESPESA: 'Despesa',
   PAGAMENTO: 'Pagamento',
   ESTORNO: 'Estorno',
+  PERDA: 'Perda com cliente',
+  ENCERRAMENTO: 'Encerramento do exercício',
 };
 
 export interface Partida {
@@ -143,7 +153,7 @@ export interface NovoLancamento {
 
 // ------------------------------------------------------------------ receitas (cobranças)
 
-export type StatusDaCobranca = 'PENDENTE' | 'VENCIDA' | 'RECEBIDA' | 'CANCELADA';
+export type StatusDaCobranca = 'PENDENTE' | 'VENCIDA' | 'RECEBIDA' | 'CANCELADA' | 'PERDIDA';
 export type FormaDePagamento = 'BOLETO' | 'PIX' | 'CARTAO' | 'INDEFINIDA';
 
 export const STATUS_COBRANCA: Record<StatusDaCobranca, string> = {
@@ -151,6 +161,7 @@ export const STATUS_COBRANCA: Record<StatusDaCobranca, string> = {
   VENCIDA: 'Vencida',
   RECEBIDA: 'Recebida',
   CANCELADA: 'Cancelada',
+  PERDIDA: 'Baixada como perda',
 };
 
 export const FORMAS: Record<FormaDePagamento, string> = {
@@ -193,6 +204,132 @@ export interface Cobranca {
   lancamentoBaixaId: string | null;
   criadoEm: string;
   versao: number;
+  /** Já recebido em baixas parciais. */
+  valorBaixado: number;
+  /** O que falta receber. */
+  saldo: number;
+  nota: NotaResumo | null;
+}
+
+// ------------------------------------------------------------------ notas fiscais (NFS-e)
+
+export type StatusDaNota = 'AGENDADA' | 'AUTORIZADA' | 'ERRO' | 'CANCELANDO' | 'CANCELADA';
+
+export const STATUS_NOTA: Record<StatusDaNota, string> = {
+  AGENDADA: 'Na prefeitura',
+  AUTORIZADA: 'Autorizada',
+  ERRO: 'Com erro',
+  CANCELANDO: 'Cancelando',
+  CANCELADA: 'Cancelada',
+};
+
+export interface NotaResumo {
+  id: string;
+  status: StatusDaNota;
+  numero: string | null;
+  emitidaEm: string | null;
+  pdfUrl: string | null;
+  erro: string | null;
+}
+
+export interface NotaFiscal {
+  id: string;
+  cobrancaId: string;
+  empresaId: string;
+  empresaNome: string | null;
+  status: StatusDaNota;
+  valor: number;
+  descricao: string;
+  competencia: string;
+  gateway: 'MANUAL' | 'ASAAS';
+  idExterno: string | null;
+  numero: string | null;
+  codigoVerificacao: string | null;
+  pdfUrl: string | null;
+  xmlUrl: string | null;
+  emitidaEm: string | null;
+  erro: string | null;
+  motivoCancelamento: string | null;
+  lancamentoTributosId: string | null;
+  criadoEm: string;
+  criadoPor: string;
+  atualizadoEm: string;
+}
+
+export type MomentoDaNota = 'EMISSAO' | 'RECEBIMENTO' | 'MANUAL';
+
+export const MOMENTOS_DA_NOTA: Record<MomentoDaNota, string> = {
+  RECEBIMENTO: 'Quando a cobrança é paga',
+  EMISSAO: 'Quando a cobrança é gerada',
+  MANUAL: 'Só quando alguém pedir',
+};
+
+export interface ConfiguracaoNfse {
+  ativa: boolean;
+  emitirQuando: MomentoDaNota;
+  emitirDesde: string;
+  servicoMunicipalId: string | null;
+  servicoMunicipalCodigo: string | null;
+  servicoMunicipalNome: string | null;
+  descricaoServico: string;
+  observacoes: string | null;
+  iss: number;
+  pis: number;
+  cofins: number;
+  csll: number;
+  ir: number;
+  inss: number;
+  nbsCodigo: string | null;
+  situacaoTributaria: string | null;
+  classificacaoTributaria: string | null;
+  indicadorOperacao: string | null;
+  provisionarTributos: boolean;
+  aliquotaProvisao: number;
+  emissorConfigurado: boolean;
+  atualizadoEm: string | null;
+  atualizadoPor: string | null;
+  versao: number;
+}
+
+// ------------------------------------------------------------------ fechamento
+
+export type SituacaoDoExercicio = 'ABERTO' | 'ENCERRADO' | 'REABERTO';
+
+export interface Exercicio {
+  ano: number;
+  situacao: SituacaoDoExercicio;
+  resultado: number;
+  registro: {
+    encerradoEm: string | null;
+    encerradoPor: string | null;
+    reabertoEm: string | null;
+    reabertoPor: string | null;
+    motivoReabertura: string | null;
+    lancamentoId: string | null;
+  } | null;
+  podeEncerrar: boolean;
+  podeReabrir: boolean;
+  motivoSemEncerrar: string | null;
+}
+
+export interface Fechamento {
+  bloqueadoAte: string | null;
+  exercicios: Exercicio[];
+}
+
+/** Fatura vista pelo cliente no Smart Cloud. */
+export interface Fatura {
+  id: string;
+  descricao: string;
+  competencia: string;
+  vencimento: string;
+  valor: number;
+  saldo: number;
+  status: 'PENDENTE' | 'VENCIDA' | 'RECEBIDA';
+  diasDeAtraso: number;
+  linkPagamento: string | null;
+  pagaEm: string | null;
+  nota: { numero: string | null; emitidaEm: string | null; codigoVerificacao: string | null; pdfUrl: string | null; xmlUrl: string | null } | null;
 }
 
 export interface NovaCobranca {
@@ -234,6 +371,8 @@ export interface ResumoDaRotina {
   canceladas: number;
   vencidas: number;
   bancoConfigurado: boolean;
+  notasEmitidas: number;
+  notasComErro: number;
 }
 
 // ------------------------------------------------------------------ despesas
@@ -262,6 +401,7 @@ export interface Despesa {
   pagaEm: string | null;
   contaPagamentoId: string | null;
   observacoes: string | null;
+  lancamentoPagamentoId?: string | null;
   criadoEm: string;
   versao: number;
 }
@@ -496,6 +636,58 @@ export class FinanceiroApi {
     return this.http.post<Cobranca>(`${this.base}/cobrancas/${id}/acoes/cancelar`, { motivo });
   }
 
+  receberParcial(id: string, r: Recebimento): Observable<Cobranca> {
+    return this.http.post<Cobranca>(`${this.base}/cobrancas/${id}/acoes/receber-parcial`, r);
+  }
+
+  desfazerRecebimento(id: string, motivo: string): Observable<Cobranca> {
+    return this.http.post<Cobranca>(`${this.base}/cobrancas/${id}/acoes/desfazer-recebimento`, { motivo });
+  }
+
+  baixarComoPerda(id: string, motivo: string): Observable<Cobranca> {
+    return this.http.post<Cobranca>(`${this.base}/cobrancas/${id}/acoes/baixar-perda`, { motivo });
+  }
+
+  emitirNota(id: string): Observable<Cobranca> {
+    return this.http.post<Cobranca>(`${this.base}/cobrancas/${id}/acoes/emitir-nota`, {});
+  }
+
+  notas(filtro: { status?: StatusDaNota | null; empresaId?: string; de?: string; ate?: string } = {}): Observable<NotaFiscal[]> {
+    return this.http.get<NotaFiscal[]>(`${this.base}/notas-fiscais`, { params: parametros(filtro) });
+  }
+
+  cancelarNota(id: string, motivo: string): Observable<NotaFiscal> {
+    return this.http.post<NotaFiscal>(`${this.base}/notas-fiscais/${id}/acoes/cancelar`, { motivo });
+  }
+
+  sincronizarNotas(): Observable<void> {
+    return this.http.post<void>(`${this.base}/notas-fiscais/acoes/sincronizar`, {});
+  }
+
+  configuracaoNfse(): Observable<ConfiguracaoNfse> {
+    return this.http.get<ConfiguracaoNfse>(`${this.base}/configuracao/nfse`);
+  }
+
+  salvarConfiguracaoNfse(c: ConfiguracaoNfse): Observable<ConfiguracaoNfse> {
+    return this.http.put<ConfiguracaoNfse>(`${this.base}/configuracao/nfse`, c, versao(c.versao));
+  }
+
+  fechamento(): Observable<Fechamento> {
+    return this.http.get<Fechamento>(`${this.base}/fechamento`);
+  }
+
+  bloquearAte(ate: string | null): Observable<Fechamento> {
+    return this.http.put<Fechamento>(`${this.base}/fechamento/bloqueio`, { ate });
+  }
+
+  encerrarExercicio(ano: number): Observable<Exercicio> {
+    return this.http.post<Exercicio>(`${this.base}/fechamento/exercicios/${ano}/acoes/encerrar`, {});
+  }
+
+  reabrirExercicio(ano: number, motivo: string): Observable<Exercicio> {
+    return this.http.post<Exercicio>(`${this.base}/fechamento/exercicios/${ano}/acoes/reabrir`, { motivo });
+  }
+
   enviarAoBanco(id: string): Observable<Cobranca> {
     return this.http.post<Cobranca>(`${this.base}/cobrancas/${id}/acoes/enviar`, {});
   }
@@ -519,6 +711,10 @@ export class FinanceiroApi {
 
   pagar(id: string, data: string, contaId: string | null): Observable<Despesa> {
     return this.http.post<Despesa>(`${this.base}/despesas/${id}/acoes/pagar`, { data, contaId });
+  }
+
+  desfazerPagamento(id: string, motivo: string): Observable<Despesa> {
+    return this.http.post<Despesa>(`${this.base}/despesas/${id}/acoes/desfazer-pagamento`, { motivo });
   }
 
   cancelarDespesa(id: string): Observable<Despesa> {
@@ -559,6 +755,16 @@ export class FinanceiroApi {
 
   fluxoDeCaixa(de: string, ate: string): Observable<FluxoDeCaixa> {
     return this.http.get<FluxoDeCaixa>(`${this.base}/relatorios/fluxo-de-caixa`, { params: parametros({ de, ate }) });
+  }
+}
+
+/** Faturas e notas da própria empresa (Smart Cloud). */
+@Injectable({ providedIn: 'root' })
+export class MinhasFaturasApi {
+  private readonly http = inject(HttpClient);
+
+  listar(): Observable<Fatura[]> {
+    return this.http.get<Fatura[]>('/api/v1/minha-empresa/faturas');
   }
 }
 

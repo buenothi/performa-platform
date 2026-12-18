@@ -60,11 +60,12 @@ clientes ainda não têm tela de convite; até ela chegar, crie um para testar o
 | Service Manager | Empresas | Lista com busca por nome ou CNPJ/CPF e filtro por estágio |
 | Service Manager | Nova empresa | Digita o CNPJ, busca os dados na Receita (BrasilAPI) e completa a ficha |
 | Service Manager | Agenda | Cada pessoa conecta o Google Agenda ou o Outlook (conta pessoal ou M365) e vê a semana ([docs](docs/agenda.md)) |
-| Service Manager | Financeiro | Plano de contas livre, lançamentos em partidas dobradas, faturamento dos contratos ativos com cobrança no Asaas, adimplência, despesas, livro-caixa, balancete, balanço, DRE e fluxo de caixa ([docs](docs/financeiro.md)) |
+| Service Manager | Financeiro | Plano de contas livre, lançamentos em partidas dobradas, faturamento dos contratos ativos com cobrança no Asaas, adimplência, despesas, NFS-e pelo Asaas (Paulistana ou Emissor Nacional), encerramento do exercício e fechamento do período, livro-caixa, balancete, balanço, DRE e fluxo de caixa ([docs](docs/financeiro.md)) |
 | Service Manager | Ficha da empresa | Estágio no ciclo de vida, pendências "Antes do contrato", abas Resumo, Contatos, Faturamento, Contratos e Histórico |
 | Service Manager | Editar cadastro | Inscrições, porte, origem, endereços da sede e de cobrança (o CEP traz o código IBGE) |
 | Smart Cloud | Início | Progresso do cadastro e um cartão por pendência, pensado para o celular |
 | Smart Cloud | Minha empresa e Contatos | O cliente completa a própria ficha e cadastra os contatos |
+| Smart Cloud | Faturas | O cliente paga as faturas em aberto (boleto, Pix ou cartão) e baixa a NFS-e das pagas |
 
 Faturamento e Contratos aparecem na ficha como abas vazias até os módulos chegarem.
 

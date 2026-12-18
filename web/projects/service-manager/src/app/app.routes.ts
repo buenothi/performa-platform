@@ -135,6 +135,8 @@ export const routes: Routes = [
         loadComponent: () => import('./financeiro/visao-geral').then((m) => m.VisaoGeralFinanceira),
       },
       { path: 'receitas', title: 'Receitas' + FIN, loadComponent: () => import('./financeiro/receitas').then((m) => m.Receitas) },
+      { path: 'notas-fiscais', title: 'Notas fiscais' + FIN, loadComponent: () => import('./financeiro/notas-fiscais').then((m) => m.NotasFiscais) },
+      { path: 'fechamento', title: 'Fechamento' + FIN, loadComponent: () => import('./financeiro/fechamento').then((m) => m.Fechamento) },
       { path: 'despesas', title: 'Despesas' + FIN, loadComponent: () => import('./financeiro/despesas').then((m) => m.Despesas) },
       {
         path: 'ativo',

@@ -33,5 +33,10 @@ export const routes: Routes = [
     title: 'Contrato · Performa Smart Cloud',
     loadComponent: () => import('./contratos/meu-contrato').then((m) => m.MeuContrato),
   },
+  {
+    path: 'faturas',
+    title: 'Faturas · Performa Smart Cloud',
+    loadComponent: () => import('./faturas/minhas-faturas').then((m) => m.MinhasFaturas),
+  },
   { path: '**', redirectTo: '' },
 ];
