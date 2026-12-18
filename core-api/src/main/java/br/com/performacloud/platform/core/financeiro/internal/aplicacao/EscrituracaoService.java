@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -12,11 +13,13 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Conta;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.ContaRepositorio;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.ExercicioRepositorio;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Lancamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.LancamentoRepositorio;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.NaoEncontradoException;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.OrigemDoLancamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Partida;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.RegraContabilException;
 
 /** O livro: lançamentos manuais e automáticos, sempre por aqui, e estornos. */
 @Service
@@ -27,12 +30,30 @@ public class EscrituracaoService {
 
     private final LancamentoRepositorio lancamentos;
     private final ContaRepositorio contas;
+    private final ExercicioRepositorio exercicios;
     private final Clock clock;
 
-    EscrituracaoService(LancamentoRepositorio lancamentos, ContaRepositorio contas, Clock clock) {
+    EscrituracaoService(LancamentoRepositorio lancamentos, ContaRepositorio contas, ExercicioRepositorio exercicios,
+                        Clock clock) {
         this.lancamentos = lancamentos;
         this.contas = contas;
+        this.exercicios = exercicios;
         this.clock = clock;
+    }
+
+    /** Até quando o período está fechado (encerramento do exercício ou fechamento do mês). */
+    @Transactional(readOnly = true)
+    public Optional<LocalDate> bloqueadoAte() {
+        return exercicios.bloqueadoAte();
+    }
+
+    /**
+     * A data que a automação usa: a pedida, ou o primeiro dia aberto se ela cai num período fechado (ex.: uma
+     * mensalidade de competência já encerrada entra no primeiro dia depois do fechamento).
+     */
+    @Transactional(readOnly = true)
+    public LocalDate dataAberta(LocalDate data) {
+        return exercicios.bloqueadoAte().filter(limite -> !data.isAfter(limite)).map(l -> l.plusDays(1)).orElse(data);
     }
 
     /** Lançamento feito à mão pelo time (ex.: integralização de capital, compra de um bem, empréstimo). */
@@ -51,6 +72,7 @@ public class EscrituracaoService {
                 c.exigirLancavel();
             }
         }
+        exigirPeriodoAberto(data, origem);
         Instant agora = clock.instant();
         return lancamentos.salvar(Lancamento.novo(Ids.novo(agora), data, historico, documento, origem, origemId, null,
                 partidas, autor, agora));
@@ -62,7 +84,7 @@ public class EscrituracaoService {
      */
     public Lancamento estornarManual(UUID id, LocalDate data, String motivo, String autor) {
         if (buscar(id).origem() != OrigemDoLancamento.MANUAL) {
-            throw new br.com.performacloud.platform.core.financeiro.internal.dominio.RegraContabilException("Este lançamento foi feito pela automação; cancele a cobrança ou a"
+            throw new RegraContabilException("Este lançamento foi feito pela automação; cancele a cobrança ou a"
                     + " despesa de origem para desfazê-lo");
         }
         return estornar(id, data, motivo, autor);
@@ -76,9 +98,20 @@ public class EscrituracaoService {
         if (quando.isBefore(original.data())) {
             quando = original.data();
         }
+        quando = dataAberta(quando);
+        exigirPeriodoAberto(quando, OrigemDoLancamento.ESTORNO);
         Lancamento estorno = lancamentos.salvar(original.estorno(Ids.novo(agora), quando, motivo, autor, agora));
         lancamentos.marcarEstornado(original.id(), estorno.id());
         return estorno;
+    }
+
+    private void exigirPeriodoAberto(LocalDate data, OrigemDoLancamento origem) {
+        Optional<LocalDate> limite = exercicios.bloqueadoAte();
+        if (data != null && limite.isPresent() && !data.isAfter(limite.get())) {
+            throw new RegraContabilException("O período está fechado até "
+                    + limite.get().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + (origem == OrigemDoLancamento.MANUAL ? ": lance numa data posterior ou reabra o período" : ""));
+        }
     }
 
     @Transactional(readOnly = true)

@@ -9,12 +9,15 @@ import java.util.UUID;
 
 import org.springframework.security.oauth2.jwt.Jwt;
 
+import br.com.performacloud.platform.core.financeiro.internal.aplicacao.ExercicioService;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.AtividadeDoFluxo;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.ClasseDre;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Cobranca;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.ConfiguracaoNfse;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Conta;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Despesa;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Lancamento;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.NotaFiscal;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Partida;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.PlanoDeContas;
 
@@ -144,14 +147,84 @@ final class Json {
                             String status, long diasDeAtraso, String forma, String gateway, String idExterno,
                             String linkPagamento, Instant enviadaEm, String erroEnvio, LocalDate recebidaEm,
                             BigDecimal valorRecebido, BigDecimal tarifa, String motivoCancelamento,
-                            UUID lancamentoEmissaoId, UUID lancamentoBaixaId, Instant criadoEm, long versao) {
+                            UUID lancamentoEmissaoId, UUID lancamentoBaixaId, Instant criadoEm, long versao,
+                            BigDecimal valorBaixado, BigDecimal saldo, NotaResumo nota) {
 
         static CobrancaResponse de(Cobranca c, String empresaNome, LocalDate hoje) {
+            return de(c, empresaNome, hoje, null);
+        }
+
+        static CobrancaResponse de(Cobranca c, String empresaNome, LocalDate hoje, NotaFiscal nota) {
             return new CobrancaResponse(c.id(), c.empresaId(), empresaNome, c.contratoId(), c.contratoNumero(),
                     c.tipo().name(), c.competencia(), c.descricao(), c.valor(), c.vencimento(), c.status().name(),
                     c.diasDeAtraso(hoje), c.forma().name(), c.gateway().name(), c.idExterno(), c.linkPagamento(),
                     c.enviadaEm(), c.erroEnvio(), c.recebidaEm(), c.valorRecebido(), c.tarifa(),
-                    c.motivoCancelamento(), c.lancamentoEmissaoId(), c.lancamentoBaixaId(), c.criadoEm(), c.versao());
+                    c.motivoCancelamento(), c.lancamentoEmissaoId(), c.lancamentoBaixaId(), c.criadoEm(), c.versao(),
+                    c.valorBaixado(), c.saldo(), NotaResumo.de(nota));
+        }
+    }
+
+    /** A nota que acompanha a cobrança (a que não foi cancelada). */
+    record NotaResumo(UUID id, String status, String numero, LocalDate emitidaEm, String pdfUrl, String erro) {
+
+        static NotaResumo de(NotaFiscal n) {
+            return n == null ? null
+                    : new NotaResumo(n.id(), n.status().name(), n.numero(), n.emitidaEm(), n.pdfUrl(), n.erro());
+        }
+    }
+
+    // ---------------------------------------------------------------- notas fiscais
+
+    record NotaFiscalResponse(UUID id, UUID cobrancaId, UUID empresaId, String empresaNome, String status,
+                              BigDecimal valor, String descricao, LocalDate competencia, String gateway,
+                              String idExterno, String numero, String codigoVerificacao, String pdfUrl, String xmlUrl,
+                              LocalDate emitidaEm, String erro, String motivoCancelamento, UUID lancamentoTributosId,
+                              Instant criadoEm, String criadoPor, Instant atualizadoEm) {
+
+        static NotaFiscalResponse de(NotaFiscal n, String empresaNome) {
+            return new NotaFiscalResponse(n.id(), n.cobrancaId(), n.empresaId(), empresaNome, n.status().name(),
+                    n.valor(), n.descricao(), n.competencia(), n.gateway().name(), n.idExterno(), n.numero(),
+                    n.codigoVerificacao(), n.pdfUrl(), n.xmlUrl(), n.emitidaEm(), n.erro(), n.motivoCancelamento(),
+                    n.lancamentoTributosId(), n.criadoEm(), n.criadoPor(), n.atualizadoEm());
+        }
+    }
+
+    record ConfiguracaoNfseJson(Boolean ativa, String emitirQuando, LocalDate emitirDesde, String servicoMunicipalId,
+                                String servicoMunicipalCodigo, String servicoMunicipalNome, String descricaoServico,
+                                String observacoes, BigDecimal iss, BigDecimal pis, BigDecimal cofins, BigDecimal csll,
+                                BigDecimal ir, BigDecimal inss, String nbsCodigo, String situacaoTributaria,
+                                String classificacaoTributaria, String indicadorOperacao, Boolean provisionarTributos,
+                                BigDecimal aliquotaProvisao, Boolean emissorConfigurado, Instant atualizadoEm,
+                                String atualizadoPor, Long versao) {
+
+        static ConfiguracaoNfseJson de(ConfiguracaoNfse c, boolean emissor) {
+            return new ConfiguracaoNfseJson(c.ativa(), c.emitirQuando().name(), c.emitirDesde(),
+                    c.servicoMunicipalId(), c.servicoMunicipalCodigo(), c.servicoMunicipalNome(), c.descricaoServico(),
+                    c.observacoes(), c.iss(), c.pis(), c.cofins(), c.csll(), c.ir(), c.inss(), c.nbsCodigo(),
+                    c.situacaoTributaria(), c.classificacaoTributaria(), c.indicadorOperacao(),
+                    c.provisionarTributos(), c.aliquotaProvisao(), emissor, c.atualizadoEm(), c.atualizadoPor(),
+                    c.versao());
+        }
+
+        ConfiguracaoNfse configuracao(long versao) {
+            return new ConfiguracaoNfse(Boolean.TRUE.equals(ativa),
+                    enumeracao(ConfiguracaoNfse.MomentoDaNota.class, emitirQuando, "Quando emitir"), emitirDesde,
+                    servicoMunicipalId, servicoMunicipalCodigo, servicoMunicipalNome, descricaoServico, observacoes,
+                    iss, pis, cofins, csll, ir, inss, nbsCodigo, situacaoTributaria, classificacaoTributaria,
+                    indicadorOperacao, Boolean.TRUE.equals(provisionarTributos), aliquotaProvisao, null, null,
+                    versao);
+        }
+    }
+
+    // ---------------------------------------------------------------- fechamento
+
+    record BloqueioRequest(LocalDate ate) {
+    }
+
+    record FechamentoResponse(LocalDate bloqueadoAte, List<ExercicioService.SituacaoDoExercicio> exercicios) {
+
+        static FechamentoResponse de(ExercicioService.Fechamento f) {
+            return new FechamentoResponse(f.bloqueadoAte().orElse(null), f.exercicios());
         }
     }
 

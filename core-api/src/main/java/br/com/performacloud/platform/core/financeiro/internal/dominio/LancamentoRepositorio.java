@@ -30,5 +30,11 @@ public interface LancamentoRepositorio {
     /** Débitos e créditos por conta analítica, com data no intervalo (limites nulos = sem limite). */
     Map<UUID, Movimento> movimentos(LocalDate de, LocalDate ate);
 
+    /**
+     * Como {@link #movimentos}, sem o encerramento do exercício (nem o estorno dele): é o que a DRE e o resultado do
+     * mês mostram, já que o encerramento zera as contas de resultado.
+     */
+    Map<UUID, Movimento> movimentosSemEncerramento(LocalDate de, LocalDate ate);
+
     boolean contaTemPartidas(UUID contaId);
 }

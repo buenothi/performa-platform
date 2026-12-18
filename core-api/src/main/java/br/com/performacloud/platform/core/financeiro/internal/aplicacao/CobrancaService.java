@@ -35,11 +35,13 @@ import br.com.performacloud.platform.core.financeiro.internal.dominio.Conta;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Dinheiro;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.FormaDePagamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Gateway;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.GrupoContabil;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Lancamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.NaoEncontradoException;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.OrigemDoLancamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.PapelDaConta;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Partida;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.RegraContabilException;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.StatusDaCobranca;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.TipoDeCobranca;
 
@@ -160,8 +162,8 @@ public class CobrancaService {
                 descricao, valor, vencimento, forma == null ? configuracao.carregar().forma() : forma,
                 enviarAoBanco ? Gateway.ASAAS : Gateway.MANUAL, autor, agora);
         Conta receita = contaReceitaId == null ? plano.doPapel(PapelDaConta.RECEITA_AVULSA) : plano.buscar(contaReceitaId);
-        if (receita.grupo() != br.com.performacloud.platform.core.financeiro.internal.dominio.GrupoContabil.RECEITA) {
-            throw new br.com.performacloud.platform.core.financeiro.internal.dominio.RegraContabilException("A conta da cobrança precisa ser de receita");
+        if (receita.grupo() != GrupoContabil.RECEITA) {
+            throw new RegraContabilException("A conta da cobrança precisa ser de receita");
         }
         return emitir(cobranca, receita, autor);
     }
@@ -173,7 +175,7 @@ public class CobrancaService {
     /** Reconhece a receita na competência: Clientes a receber (D) contra a receita (C). */
     private Cobranca emitir(Cobranca cobranca, Conta receita, String autor) {
         Conta clientes = plano.doPapel(PapelDaConta.CLIENTES);
-        Lancamento l = escrituracao.lancar(cobranca.competencia(), cobranca.descricao(),
+        Lancamento l = escrituracao.lancar(escrituracao.dataAberta(cobranca.competencia()), cobranca.descricao(),
                 cobranca.contratoNumero(), OrigemDoLancamento.FATURAMENTO, cobranca.id(),
                 List.of(Partida.debito(clientes.id(), cobranca.valor()),
                         Partida.credito(receita.id(), cobranca.valor())), autor);
@@ -233,10 +235,13 @@ public class CobrancaService {
         if (c.idExterno() != null) {
             throw new IllegalStateException("Esta cobrança já está no banco");
         }
+        if (c.valorBaixado().signum() > 0) {
+            throw new RegraContabilException("Esta cobrança já tem baixa parcial: o banco cobraria o valor cheio");
+        }
         Cobranca nova = new Cobranca(c.id(), c.empresaId(), c.contratoId(), c.contratoNumero(), c.tipo(),
                 c.competencia(), c.descricao(), c.valor(), c.vencimento(), c.status(), c.forma(), gateway, null, null,
-                null, null, null, null, null, null, c.lancamentoEmissaoId(), null, c.criadoEm(), c.criadoPor(),
-                clock.instant(), "sistema", c.versao());
+                null, null, null, null, null, null, c.lancamentoEmissaoId(), null, c.valorBaixado(), c.criadoEm(),
+                c.criadoPor(), clock.instant(), "sistema", c.versao());
         return cobrancas.salvar(nova, false);
     }
 
@@ -251,13 +256,75 @@ public class CobrancaService {
     public Cobranca receber(UUID id, LocalDate data, BigDecimal valorRecebido, BigDecimal tarifa, UUID contaId,
                             String autor) {
         Cobranca c = buscar(id);
+        return baixar(c, data == null ? CalendarioDeFaturamento.hoje(clock) : data,
+                valorRecebido == null ? c.saldo() : valorRecebido, tarifa, destino(c, contaId), autor);
+    }
+
+    /**
+     * Baixa parcial: entrou só uma parte (acordo, pagamento a menor que vai ser completado). Banco (D) e Clientes (C)
+     * pelo que entrou; a cobrança fica em aberto pelo saldo.
+     */
+    public Cobranca receberParcial(UUID id, LocalDate data, BigDecimal valor, BigDecimal tarifa, UUID contaId,
+                                   String autor) {
+        Cobranca c = buscar(id);
+        Conta banco = destino(c, contaId);
+        BigDecimal v = Dinheiro.positivo(valor, "Valor recebido");
+        BigDecimal t = tarifa == null ? Dinheiro.ZERO : Dinheiro.naoNegativo(tarifa, "Tarifa");
+        if (t.compareTo(v) >= 0) {
+            throw new IllegalArgumentException("A tarifa precisa ser menor que o valor recebido");
+        }
+        c.receberParcial(v, autor, clock.instant());
+        List<Partida> partidas = new ArrayList<>();
+        partidas.add(Partida.debito(banco.id(), v.subtract(t)));
+        if (t.signum() > 0) {
+            partidas.add(Partida.debito(plano.doPapel(PapelDaConta.TARIFAS).id(), t));
+        }
+        partidas.add(Partida.credito(plano.doPapel(PapelDaConta.CLIENTES).id(), v));
+        escrituracao.lancar(data == null ? CalendarioDeFaturamento.hoje(clock) : data,
+                "Recebimento parcial: " + c.descricao(), c.contratoNumero(), OrigemDoLancamento.RECEBIMENTO, c.id(),
+                partidas, autor);
+        return cobrancas.salvar(c, false);
+    }
+
+    /** Desfaz um recebimento lançado à mão por engano: estorna a baixa e a cobrança volta a ficar em aberto. */
+    public Cobranca desfazerRecebimento(UUID id, String motivo, String autor) {
+        Cobranca c = buscar(id);
+        String m = motivo == null || motivo.isBlank() ? null : motivo.strip();
+        if (m == null) {
+            throw new IllegalArgumentException("Conte por que o recebimento está sendo desfeito");
+        }
+        UUID baixa = c.desfazerRecebimento(CalendarioDeFaturamento.hoje(clock), autor, clock.instant());
+        if (baixa != null) {
+            escrituracao.estornar(baixa, null, "recebimento desfeito: " + m, autor);
+        }
+        return cobrancas.salvar(c, false);
+    }
+
+    /**
+     * Perda com cliente inadimplente: o saldo vai de Clientes a receber (C) para Perdas com clientes (D). A receita
+     * reconhecida fica (o serviço foi prestado); a perda entra como despesa. A chamada ao banco é feita antes.
+     */
+    public Cobranca baixarComoPerda(UUID id, String motivo, String autor) {
+        Cobranca c = buscar(id);
+        LocalDate hoje = CalendarioDeFaturamento.hoje(clock);
+        if (c.status() == StatusDaCobranca.PENDENTE) {
+            c.conferirVencimento(hoje, clock.instant());
+        }
+        Lancamento l = escrituracao.lancar(hoje, "Perda com cliente: " + c.descricao(), c.contratoNumero(),
+                OrigemDoLancamento.PERDA, c.id(),
+                List.of(Partida.debito(plano.doPapel(PapelDaConta.PERDAS_COM_CLIENTES).id(), c.saldo()),
+                        Partida.credito(plano.doPapel(PapelDaConta.CLIENTES).id(), c.saldo())), autor);
+        c.baixarComoPerda(hoje, motivo, l.id(), autor, clock.instant());
+        return cobrancas.salvar(c, false);
+    }
+
+    private Conta destino(Cobranca c, UUID contaId) {
         Conta destino = contaId == null ? plano.doPapel(c.gateway() == Gateway.ASAAS ? PapelDaConta.BANCO_COBRANCA
                 : PapelDaConta.BANCO_PADRAO) : plano.buscar(contaId);
         if (!destino.disponibilidade()) {
-            throw new br.com.performacloud.platform.core.financeiro.internal.dominio.RegraContabilException("O recebimento precisa entrar numa conta de caixa ou banco");
+            throw new RegraContabilException("O recebimento precisa entrar numa conta de caixa ou banco");
         }
-        return baixar(c, data == null ? CalendarioDeFaturamento.hoje(clock) : data,
-                valorRecebido == null ? c.valor() : valorRecebido, tarifa, destino, autor);
+        return destino;
     }
 
     private Cobranca baixar(Cobranca c, LocalDate data, BigDecimal recebido, BigDecimal tarifa, Conta destino,
@@ -275,8 +342,8 @@ public class CobrancaService {
         if (t.signum() > 0) {
             partidas.add(Partida.debito(plano.doPapel(PapelDaConta.TARIFAS).id(), t));
         }
-        partidas.add(Partida.credito(plano.doPapel(PapelDaConta.CLIENTES).id(), c.valor()));
-        BigDecimal diferenca = valorRecebido.subtract(c.valor());
+        partidas.add(Partida.credito(plano.doPapel(PapelDaConta.CLIENTES).id(), c.saldo()));
+        BigDecimal diferenca = valorRecebido.subtract(c.saldo());
         if (diferenca.signum() > 0) {
             partidas.add(Partida.credito(plano.doPapel(PapelDaConta.JUROS_RECEBIDOS).id(), diferenca));
         } else if (diferenca.signum() < 0) {
@@ -296,7 +363,8 @@ public class CobrancaService {
         Cobranca c = buscar(id);
         c.cancelar(motivo, autor, clock.instant());
         if (c.lancamentoEmissaoId() != null) {
-            escrituracao.estornar(c.lancamentoEmissaoId(), CalendarioDeFaturamento.hoje(clock), "cobrança cancelada: " + motivo, autor);
+            escrituracao.estornar(c.lancamentoEmissaoId(), CalendarioDeFaturamento.hoje(clock),
+                    "cobrança cancelada: " + motivo, autor);
         }
         return cobrancas.salvar(c, false);
     }
@@ -312,7 +380,10 @@ public class CobrancaService {
                 BigDecimal pago = s.valorPago() == null ? c.valor() : s.valorPago();
                 BigDecimal liquido = s.valorLiquido() == null ? pago : s.valorLiquido();
                 BigDecimal tarifa = pago.subtract(liquido).max(BigDecimal.ZERO);
-                baixar(c, s.pagoEm() == null ? CalendarioDeFaturamento.hoje(clock) : s.pagoEm(), pago, Dinheiro.duasCasas(tarifa),
+                // Pagamento avisado depois do fechamento do período entra no primeiro dia aberto.
+                LocalDate pagoEm = escrituracao.dataAberta(s.pagoEm() == null ? CalendarioDeFaturamento.hoje(clock)
+                        : s.pagoEm());
+                baixar(c, pagoEm, pago, Dinheiro.duasCasas(tarifa),
                         plano.doPapel(PapelDaConta.BANCO_COBRANCA), "sistema");
                 return Optional.of(StatusDaCobranca.RECEBIDA);
             }
@@ -391,10 +462,10 @@ public class CobrancaService {
             LocalDate ultimo = null;
             for (Cobranca c : cs) {
                 if (c.status().emAberto()) {
-                    aberto = aberto.add(c.valor());
+                    aberto = aberto.add(c.saldo());
                     long atraso = c.diasDeAtraso(hoje);
                     if (atraso > 0) {
-                        vencido = vencido.add(c.valor());
+                        vencido = vencido.add(c.saldo());
                         qtdVencidas++;
                         maiorAtraso = Math.max(maiorAtraso, atraso);
                     } else if (proximo == null || c.vencimento().isBefore(proximo)) {
@@ -402,7 +473,7 @@ public class CobrancaService {
                     }
                 } else if (c.status() == StatusDaCobranca.RECEBIDA) {
                     if (c.recebidaEm() != null && !c.recebidaEm().isBefore(hoje.minusMonths(12))) {
-                        recebido = recebido.add(c.valorRecebido());
+                        recebido = recebido.add(c.valorRecebido()).add(c.valorBaixado());
                     }
                     if (ultimo == null || (c.recebidaEm() != null && c.recebidaEm().isAfter(ultimo))) {
                         ultimo = c.recebidaEm();

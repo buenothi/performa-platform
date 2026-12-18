@@ -30,8 +30,8 @@ class CobrancaJdbc implements CobrancaRepositorio {
     private static final String SELECT = """
             select id, empresa_id, contrato_id, contrato_numero, tipo, competencia, descricao, valor, vencimento, status,
                    forma_pagamento, gateway, id_externo, link_pagamento, enviada_em, erro_envio, recebida_em,
-                   valor_recebido, tarifa, motivo_cancelamento, lancamento_emissao_id, lancamento_baixa_id, criado_em,
-                   criado_por, atualizado_em, atualizado_por, versao
+                   valor_recebido, tarifa, motivo_cancelamento, lancamento_emissao_id, lancamento_baixa_id, valor_baixado,
+                   criado_em, criado_por, atualizado_em, atualizado_por, versao
               from financeiro.cobranca
             """;
 
@@ -47,16 +47,17 @@ class CobrancaJdbc implements CobrancaRepositorio {
                 insert into financeiro.cobranca (id, empresa_id, contrato_id, contrato_numero, tipo, competencia,
                     descricao, valor, vencimento, status, forma_pagamento, gateway, id_externo, link_pagamento,
                     enviada_em, erro_envio, recebida_em, valor_recebido, tarifa, motivo_cancelamento,
-                    lancamento_emissao_id, lancamento_baixa_id, criado_em, criado_por, atualizado_em, atualizado_por,
-                    versao)
+                    lancamento_emissao_id, lancamento_baixa_id, valor_baixado, criado_em, criado_por, atualizado_em,
+                    atualizado_por, versao)
                 values (:id, :empresa, :contrato, :numero, :tipo, :competencia, :descricao, :valor, :vencimento, :status,
                     :forma, :gateway, :externo, :link, :enviada, :erro, :recebida, :recebido, :tarifa, :motivo,
-                    :emissao, :baixa, :criadoEm, :criadoPor, :em, :por, 0)
+                    :emissao, :baixa, :baixado, :criadoEm, :criadoPor, :em, :por, 0)
                 """ : """
                 update financeiro.cobranca set status = :status, gateway = :gateway, id_externo = :externo,
                     link_pagamento = :link, enviada_em = :enviada, erro_envio = :erro, recebida_em = :recebida,
                     valor_recebido = :recebido, tarifa = :tarifa, motivo_cancelamento = :motivo,
-                    lancamento_emissao_id = :emissao, lancamento_baixa_id = :baixa, atualizado_em = :em,
+                    lancamento_emissao_id = :emissao, lancamento_baixa_id = :baixa, valor_baixado = :baixado,
+                    atualizado_em = :em,
                     atualizado_por = :por, versao = versao + 1
                  where id = :id and versao = :versao
                 """;
@@ -69,6 +70,7 @@ class CobrancaJdbc implements CobrancaRepositorio {
                 .param("recebida", data(c.recebidaEm())).param("recebido", c.valorRecebido())
                 .param("tarifa", c.tarifa()).param("motivo", c.motivoCancelamento())
                 .param("emissao", c.lancamentoEmissaoId()).param("baixa", c.lancamentoBaixaId())
+                .param("baixado", c.valorBaixado())
                 .param("criadoEm", ts(c.criadoEm())).param("criadoPor", c.criadoPor())
                 .param("em", ts(c.atualizadoEm())).param("por", c.atualizadoPor()).param("versao", c.versao())
                 .update();
@@ -147,7 +149,8 @@ class CobrancaJdbc implements CobrancaRepositorio {
                 enumeracao(Gateway.class, rs, "gateway"), rs.getString("id_externo"), rs.getString("link_pagamento"),
                 instante(rs, "enviada_em"), rs.getString("erro_envio"), data(rs, "recebida_em"),
                 rs.getBigDecimal("valor_recebido"), rs.getBigDecimal("tarifa"), rs.getString("motivo_cancelamento"),
-                uuid(rs, "lancamento_emissao_id"), uuid(rs, "lancamento_baixa_id"), instante(rs, "criado_em"),
+                uuid(rs, "lancamento_emissao_id"), uuid(rs, "lancamento_baixa_id"), rs.getBigDecimal("valor_baixado"),
+                instante(rs, "criado_em"),
                 rs.getString("criado_por"), instante(rs, "atualizado_em"), rs.getString("atualizado_por"),
                 rs.getLong("versao"));
     }

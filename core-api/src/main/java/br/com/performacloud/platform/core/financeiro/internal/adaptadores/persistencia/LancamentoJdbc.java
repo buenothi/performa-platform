@@ -111,6 +111,15 @@ class LancamentoJdbc implements LancamentoRepositorio {
 
     @Override
     public Map<UUID, Movimento> movimentos(LocalDate de, LocalDate ate) {
+        return movimentos(de, ate, false);
+    }
+
+    @Override
+    public Map<UUID, Movimento> movimentosSemEncerramento(LocalDate de, LocalDate ate) {
+        return movimentos(de, ate, true);
+    }
+
+    private Map<UUID, Movimento> movimentos(LocalDate de, LocalDate ate, boolean semEncerramento) {
         Map<UUID, Movimento> m = new HashMap<>();
         jdbc.sql("""
                 select p.conta_id,
@@ -120,8 +129,10 @@ class LancamentoJdbc implements LancamentoRepositorio {
                   join financeiro.lancamento l on l.id = p.lancamento_id
                  where (cast(:de as date) is null or l.data >= :de)
                    and (cast(:ate as date) is null or l.data <= :ate)
+                   and (not :sem or (l.origem <> 'ENCERRAMENTO' and not exists (select 1 from financeiro.lancamento o
+                        where o.id = l.estorno_de and o.origem = 'ENCERRAMENTO')))
                  group by p.conta_id
-                """).param("de", data(de)).param("ate", data(ate)).query(rs -> {
+                """).param("de", data(de)).param("ate", data(ate)).param("sem", semEncerramento).query(rs -> {
                     m.put(uuid(rs, "conta_id"), new Movimento(rs.getBigDecimal("debitos").setScale(2),
                             rs.getBigDecimal("creditos").setScale(2)));
                 });

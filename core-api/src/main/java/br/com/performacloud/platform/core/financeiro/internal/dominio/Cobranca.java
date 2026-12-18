@@ -35,6 +35,8 @@ public final class Cobranca {
     private String motivoCancelamento;
     private UUID lancamentoEmissaoId;
     private UUID lancamentoBaixaId;
+    /** Parte do principal já recebida em baixas parciais (o título continua em aberto pelo saldo). */
+    private BigDecimal valorBaixado;
     private final Instant criadoEm;
     private final String criadoPor;
     private Instant atualizadoEm;
@@ -46,8 +48,8 @@ public final class Cobranca {
                     StatusDaCobranca status, FormaDePagamento forma, Gateway gateway, String idExterno,
                     String linkPagamento, Instant enviadaEm, String erroEnvio, LocalDate recebidaEm,
                     BigDecimal valorRecebido, BigDecimal tarifa, String motivoCancelamento, UUID lancamentoEmissaoId,
-                    UUID lancamentoBaixaId, Instant criadoEm, String criadoPor, Instant atualizadoEm,
-                    String atualizadoPor, long versao) {
+                    UUID lancamentoBaixaId, BigDecimal valorBaixado, Instant criadoEm, String criadoPor,
+                    Instant atualizadoEm, String atualizadoPor, long versao) {
         this.id = id;
         this.empresaId = empresaId;
         this.contratoId = contratoId;
@@ -70,6 +72,7 @@ public final class Cobranca {
         this.motivoCancelamento = motivoCancelamento;
         this.lancamentoEmissaoId = lancamentoEmissaoId;
         this.lancamentoBaixaId = lancamentoBaixaId;
+        this.valorBaixado = valorBaixado == null ? Dinheiro.ZERO : valorBaixado;
         this.criadoEm = criadoEm;
         this.criadoPor = criadoPor;
         this.atualizadoEm = atualizadoEm;
@@ -90,7 +93,7 @@ public final class Cobranca {
                 Textos.obrigatorio(descricao, "Descrição", 300), Dinheiro.positivo(valor, "Valor"), vencimento,
                 StatusDaCobranca.PENDENTE, forma == null ? FormaDePagamento.INDEFINIDA : forma,
                 gateway == null ? Gateway.MANUAL : gateway, null, null, null, null, null, null, null, null, null,
-                null, agora, autor, agora, autor, 0);
+                null, Dinheiro.ZERO, agora, autor, agora, autor, 0);
     }
 
     public void registrarEmissao(UUID lancamentoId) {
@@ -159,9 +162,78 @@ public final class Cobranca {
         this.atualizadoPor = autor;
     }
 
+    /** O que falta receber do principal. */
+    public BigDecimal saldo() {
+        return valor.subtract(valorBaixado);
+    }
+
+    /**
+     * Baixa parcial: entrou parte do principal e o título segue em aberto pelo saldo. Só para cobrança controlada à
+     * mão: a do banco tem o valor cheio lá e seria paga de novo.
+     */
+    public void receberParcial(BigDecimal valorPrincipal, String autor, Instant agora) {
+        if (!status.emAberto()) {
+            throw new IllegalStateException("A cobrança está " + status.name().toLowerCase()
+                    + " e não pode ser recebida");
+        }
+        if (idExterno != null) {
+            throw new RegraContabilException("Esta cobrança está no banco pelo valor cheio: cancele lá antes de "
+                    + "receber uma parte à mão");
+        }
+        BigDecimal v = Dinheiro.positivo(valorPrincipal, "Valor recebido");
+        if (v.compareTo(saldo()) >= 0) {
+            throw new IllegalArgumentException("Uma baixa parcial precisa ser menor que o saldo de " + saldo());
+        }
+        this.valorBaixado = valorBaixado.add(v);
+        this.atualizadoEm = agora;
+        this.atualizadoPor = autor;
+    }
+
+    /**
+     * Desfaz o recebimento integral lançado por engano (o lançamento da baixa é estornado por quem chama). Volta a
+     * pendente ou vencida conforme o vencimento.
+     */
+    public UUID desfazerRecebimento(LocalDate hoje, String autor, Instant agora) {
+        if (status != StatusDaCobranca.RECEBIDA) {
+            throw new IllegalStateException("Só uma cobrança recebida tem recebimento para desfazer");
+        }
+        if (gateway == Gateway.ASAAS && idExterno != null) {
+            throw new RegraContabilException("O recebimento veio do banco de cobrança: desfaça lá (estorno do "
+                    + "pagamento), não aqui");
+        }
+        UUID lancamento = lancamentoBaixaId;
+        this.status = vencimento.isBefore(hoje) ? StatusDaCobranca.VENCIDA : StatusDaCobranca.PENDENTE;
+        this.recebidaEm = null;
+        this.valorRecebido = null;
+        this.tarifa = null;
+        this.lancamentoBaixaId = null;
+        this.atualizadoEm = agora;
+        this.atualizadoPor = autor;
+        return lancamento;
+    }
+
+    /**
+     * Perda com cliente inadimplente: o saldo sai de Clientes a receber para a despesa de perdas. Só vencida; o
+     * motivo fica registrado.
+     */
+    public void baixarComoPerda(LocalDate data, String motivo, UUID lancamentoId, String autor, Instant agora) {
+        if (status != StatusDaCobranca.VENCIDA) {
+            throw new IllegalStateException("Só uma cobrança vencida pode ser baixada como perda");
+        }
+        this.motivoCancelamento = Textos.obrigatorio(motivo, "Motivo da perda", 500);
+        this.status = StatusDaCobranca.PERDIDA;
+        this.recebidaEm = data;
+        this.lancamentoBaixaId = lancamentoId;
+        this.atualizadoEm = agora;
+        this.atualizadoPor = autor;
+    }
+
     public void cancelar(String motivo, String autor, Instant agora) {
         if (!status.emAberto()) {
             throw new IllegalStateException("Só cobranças pendentes ou vencidas podem ser canceladas");
+        }
+        if (valorBaixado.signum() > 0) {
+            throw new RegraContabilException("Esta cobrança já tem baixa parcial: receba o saldo ou baixe como perda");
         }
         this.motivoCancelamento = Textos.obrigatorio(motivo, "Motivo do cancelamento", 500);
         this.status = StatusDaCobranca.CANCELADA;
@@ -197,6 +269,7 @@ public final class Cobranca {
     public String motivoCancelamento() { return motivoCancelamento; }
     public UUID lancamentoEmissaoId() { return lancamentoEmissaoId; }
     public UUID lancamentoBaixaId() { return lancamentoBaixaId; }
+    public BigDecimal valorBaixado() { return valorBaixado; }
     public Instant criadoEm() { return criadoEm; }
     public String criadoPor() { return criadoPor; }
     public Instant atualizadoEm() { return atualizadoEm; }

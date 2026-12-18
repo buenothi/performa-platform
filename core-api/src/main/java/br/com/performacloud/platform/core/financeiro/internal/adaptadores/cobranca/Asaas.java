@@ -144,6 +144,17 @@ class Asaas implements GatewayDeCobranca {
         return new Situacao(s, pagoEm, numero(pagamento.get("value")), numero(pagamento.get("netValue")));
     }
 
+    /** GET num caminho da API (para o emissor de notas, que usa a mesma conta). */
+    Map<String, Object> get(String caminho, Object... variaveis) {
+        return chamar(() -> http.get().uri(url() + caminho, variaveis).header("access_token", chave()).retrieve()
+                .body(MAPA));
+    }
+
+    Map<String, Object> post(String caminho, Map<String, Object> corpo, Object... variaveis) {
+        return chamar(() -> http.post().uri(url() + caminho, variaveis).header("access_token", chave())
+                .contentType(MediaType.APPLICATION_JSON).body(corpo).retrieve().body(MAPA));
+    }
+
     private Map<String, Object> post(String caminho, Map<String, Object> corpo) {
         return chamar(() -> http.post().uri(url() + caminho).header("access_token", chave())
                 .contentType(MediaType.APPLICATION_JSON).body(corpo).retrieve().body(MAPA));

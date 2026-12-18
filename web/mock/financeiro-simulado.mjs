@@ -53,6 +53,10 @@ function lancar(data, historico, origem, partidas, { origemId = null, documento 
   const c = centavos(partidas.filter((p) => p.lado === 'C').reduce((s, p) => s + p.valor, 0));
   if (!partidas.some((p) => p.lado === 'D') || !partidas.some((p) => p.lado === 'C')) throw new Error('O lançamento precisa de ao menos um débito e um crédito');
   if (d !== c) throw new Error(`Débitos (${d.toFixed(2)}) e créditos (${c.toFixed(2)}) não fecham`);
+  if (bloqueadoAte && data <= bloqueadoAte && !['ENCERRAMENTO'].includes(origem)) {
+    if (origem === 'MANUAL') throw new Error(`O período está fechado até ${bloqueadoAte.split('-').reverse().join('/')}: lance numa data posterior ou reabra o período`);
+    data = somarDias(bloqueadoAte, 1);
+  }
   for (const p of partidas) {
     const conta = porId(p.contaId);
     if (!conta) throw new Error('Conta não encontrada');
@@ -107,6 +111,75 @@ const config = { diaVencimento: 10, antecedenciaDias: 10, forma: 'INDEFINIDA', m
   faturarDesde: mes(-3, 1).slice(0, 7), envioAutomatico: true, atualizadoEm: null, atualizadoPor: null, versao: 0 };
 const cobrancas = [];
 const despesas = [];
+const notas = [];
+let numeroDaNota = 1040;
+const nfse = { ativa: true, emitirQuando: 'RECEBIMENTO', emitirDesde: mes(-3, 1), servicoMunicipalId: null,
+  servicoMunicipalCodigo: '01.07', servicoMunicipalNome: 'Suporte técnico em informática',
+  descricaoServico: '{{descricao}} - competência {{competencia}}', observacoes: null, iss: 2, pis: 0, cofins: 0, csll: 0, ir: 0,
+  inss: 0, nbsCodigo: null, situacaoTributaria: null, classificacaoTributaria: null, indicadorOperacao: null,
+  provisionarTributos: true, aliquotaProvisao: 6, emissorConfigurado: true, atualizadoEm: null, atualizadoPor: null, versao: 0 };
+const exercicios = new Map();
+let bloqueadoAte = null;
+
+/** Emite a nota (simulação: a prefeitura autoriza na hora) e provisiona os tributos. */
+function emitirNota(c, autor = 'sistema') {
+  if (c.status === 'CANCELADA') throw new Error('Cobrança cancelada não tem nota');
+  const viva = notaViva(c);
+  if (viva && viva.status !== 'ERRO') throw new Error('Esta cobrança já tem nota. Para emitir outra, cancele a atual');
+  if (viva) viva.status = 'CANCELADA';
+  const numero = String(++numeroDaNota);
+  const data = c.recebidaEm ?? hoje();
+  const n = { id: randomUUID(), cobrancaId: c.id, empresaId: c.empresaId, empresaNome: c.empresaNome, status: 'AUTORIZADA',
+    valor: c.valor, descricao: `${c.descricao} - competência ${c.competencia.slice(5, 7)}/${c.competencia.slice(0, 4)}`,
+    competencia: c.competencia + '-01', gateway: 'ASAAS', idExterno: 'inv_' + numero, numero, codigoVerificacao: 'SIM-' + numero,
+    pdfUrl: 'https://nfe.prefeitura.sp.gov.br/simulacao/' + numero + '.pdf', xmlUrl: null, emitidaEm: data, erro: null,
+    motivoCancelamento: null, lancamentoTributosId: null, criadoEm: agora(), criadoPor: autor, atualizadoEm: agora() };
+  if (nfse.provisionarTributos) {
+    const v = centavos(c.valor * nfse.aliquotaProvisao / 100);
+    n.lancamentoTributosId = lancar(data, `Tributos da NFS-e nº ${numero} - ${n.descricao}`, 'FATURAMENTO', [
+      { contaId: porPapel('TRIBUTOS_SOBRE_RECEITA')?.id ?? porCodigo('3.2.1.01').id, lado: 'D', valor: v },
+      { contaId: porPapel('TRIBUTOS_A_RECOLHER')?.id ?? porCodigo('2.1.3.01').id, lado: 'C', valor: v },
+    ], { origemId: n.id, documento: numero }).id;
+  }
+  notas.push(n);
+  return n;
+}
+
+/** Faturas de uma empresa, como o Smart Cloud vê. */
+export function faturasDaEmpresa(empresaId, empresas) {
+  semear(empresas);
+  return cobrancas.filter((c) => c.empresaId === empresaId && c.status !== 'CANCELADA')
+    .sort((a, b) => b.vencimento.localeCompare(a.vencimento))
+    .map((c) => {
+      const j = cobrancaJson(c);
+      const n = notaViva(c);
+      const aberta = ['PENDENTE', 'VENCIDA', 'PERDIDA'].includes(c.status);
+      return { id: c.id, descricao: c.descricao, competencia: c.competencia + '-01', vencimento: c.vencimento, valor: c.valor,
+        saldo: aberta ? j.saldo : 0, status: c.status === 'PERDIDA' ? 'VENCIDA' : c.status,
+        diasDeAtraso: aberta ? Math.max(0, diasEntre(c.vencimento, hoje())) : 0,
+        linkPagamento: ['PENDENTE', 'VENCIDA'].includes(c.status) ? 'https://sandbox.asaas.com/i/simulacao' : null,
+        pagaEm: c.status === 'RECEBIDA' ? c.recebidaEm : null,
+        nota: n && n.status === 'AUTORIZADA' ? { numero: n.numero, emitidaEm: n.emitidaEm, codigoVerificacao: n.codigoVerificacao,
+          pdfUrl: n.pdfUrl, xmlUrl: n.xmlUrl } : null };
+    });
+}
+
+function fechamento() {
+  const atual = Number(hoje().slice(0, 4));
+  const primeiro = Math.min(atual, ...lancamentos.map((l) => Number(l.data.slice(0, 4))));
+  const lista = [];
+  let anterioresEncerrados = true;
+  const ultimo = Math.max(0, ...[...exercicios.values()].filter((e) => e.situacao === 'ENCERRADO').map((e) => e.ano));
+  for (let ano = primeiro; ano <= atual; ano++) {
+    const e = exercicios.get(ano);
+    const encerrado = e?.situacao === 'ENCERRADO';
+    const motivo = encerrado ? null : ano >= atual ? `O exercício só pode ser encerrado depois de 31/12/${ano}` : !anterioresEncerrados ? 'Encerre antes os exercícios anteriores' : null;
+    lista.push({ ano, situacao: e?.situacao ?? 'ABERTO', resultado: encerrado ? e.resultado : dre(`${ano}-01-01`, `${ano}-12-31`).resultadoLiquido,
+      registro: e ?? null, podeEncerrar: !encerrado && !motivo, podeReabrir: encerrado && ano === ultimo, motivoSemEncerrar: motivo });
+    anterioresEncerrados = anterioresEncerrados && encerrado;
+  }
+  return { bloqueadoAte, exercicios: lista.reverse() };
+}
 let semeado = false;
 let empresasRef = [];
 
@@ -117,7 +190,7 @@ function emitir({ empresaId, contratoId = null, contratoNumero = null, tipo, com
   const c = { id: randomUUID(), empresaId, empresaNome: empresa?.nomeFantasia ?? empresa?.razaoSocial ?? null, contratoId, contratoNumero,
     tipo, competencia, descricao, valor: centavos(valor), vencimento, status: 'PENDENTE', forma: forma ?? config.forma,
     gateway: 'MANUAL', idExterno: null, linkPagamento: null, enviadaEm: null, erroEnvio: null, recebidaEm: null,
-    valorRecebido: null, tarifa: null, motivoCancelamento: null, lancamentoBaixaId: null, criadoEm: agora(), versao: 0 };
+    valorRecebido: null, tarifa: null, motivoCancelamento: null, lancamentoBaixaId: null, valorBaixado: 0, criadoEm: agora(), versao: 0 };
   const l = lancar(competencia + '-01' > vencimento ? vencimento : competencia + '-01', `${descricao} - ${c.empresaNome}`, 'FATURAMENTO', [
     { contaId: porPapel('CLIENTES').id, lado: 'D', valor: c.valor },
     { contaId: contaReceitaId ?? porPapel(RECEITA_DO_TIPO[tipo]).id, lado: 'C', valor: c.valor },
@@ -130,15 +203,16 @@ function emitir({ empresaId, contratoId = null, contratoNumero = null, tipo, com
 function receber(c, { data, valorRecebido, tarifa, contaId }, autor = 'sistema') {
   if (c.status === 'RECEBIDA') throw new Error('Esta cobrança já foi recebida');
   if (c.status === 'CANCELADA') throw new Error('Esta cobrança foi cancelada');
-  const recebido = centavos(valorRecebido ?? c.valor);
+  const saldo = centavos(c.valor - (c.valorBaixado ?? 0));
+  const recebido = centavos(valorRecebido ?? saldo);
   const t = centavos(tarifa ?? 0);
   const banco = contaId ?? porPapel(c.gateway === 'ASAAS' ? 'BANCO_COBRANCA' : 'BANCO_PADRAO').id;
   const partidas = [
     { contaId: banco, lado: 'D', valor: centavos(recebido - t) },
-    { contaId: porPapel('CLIENTES').id, lado: 'C', valor: c.valor },
+    { contaId: porPapel('CLIENTES').id, lado: 'C', valor: saldo },
   ];
   if (t > 0) partidas.push({ contaId: porPapel('TARIFAS').id, lado: 'D', valor: t });
-  const dif = centavos(recebido - c.valor);
+  const dif = centavos(recebido - saldo);
   if (dif > 0) partidas.push({ contaId: porPapel('JUROS_RECEBIDOS').id, lado: 'C', valor: dif });
   if (dif < 0) partidas.push({ contaId: porPapel('DESCONTOS').id, lado: 'D', valor: -dif });
   const l = lancar(data, `Recebimento: ${c.descricao} - ${c.empresaNome}`, 'RECEBIMENTO', partidas.filter((p) => p.valor > 0),
@@ -247,6 +321,10 @@ function semear(empresas) {
   registrarDespesa({ descricao: 'Licenças Microsoft 365', fornecedor: 'Microsoft', contaId: conta('4.1.1.02'), vencimento: somarDias(hoje(), -2),
     valor: 459.9 });
   conferirVencimentos();
+  for (const c of cobrancas.filter((x) => x.status === 'RECEBIDA' && x.competencia + '-01' >= nfse.emitirDesde)) emitirNota(c);
+  const comErro = cobrancas.find((x) => x.status === 'RECEBIDA' && notaViva(x));
+  if (comErro) Object.assign(notaViva(comErro), { status: 'ERRO', numero: null, pdfUrl: null, emitidaEm: null,
+    erro: 'Inscrição municipal do tomador não encontrada na prefeitura (simulação)' });
 }
 
 // ------------------------------------------------------------------ relatórios
@@ -427,7 +505,10 @@ function contaJson(c, mov) {
     classeDreEfetiva: ['RECEITA', 'DESPESA'].includes(c.grupo) ? herdado(c, 'classeDre') : null,
     atividadeFluxoEfetiva: herdado(c, 'atividadeFluxo') ?? 'OPERACIONAL', saldo: mov ? saldo(c, mov) : null };
 }
-const cobrancaJson = (c) => ({ ...c, diasDeAtraso: ['PENDENTE', 'VENCIDA'].includes(c.status) ? Math.max(0, diasEntre(c.vencimento, hoje())) : 0 });
+const notaViva = (c) => notas.find((n) => n.cobrancaId === c.id && n.status !== 'CANCELADA') ?? null;
+const notaResumo = (n) => (n ? { id: n.id, status: n.status, numero: n.numero, emitidaEm: n.emitidaEm, pdfUrl: n.pdfUrl, erro: n.erro } : null);
+const cobrancaJson = (c) => ({ ...c, saldo: centavos(c.valor - (c.valorBaixado ?? 0)), nota: notaResumo(notaViva(c)),
+  diasDeAtraso: ['PENDENTE', 'VENCIDA'].includes(c.status) ? Math.max(0, diasEntre(c.vencimento, hoje())) : 0 });
 const despesaJson = (d) => { const c = porId(d.contaId); return { ...d, contaCodigo: c?.codigo ?? null, contaNome: c?.nome ?? null,
   atrasada: d.status === 'PENDENTE' && d.vencimento < hoje() }; };
 const configJson = () => ({ ...config, bancoConfigurado: false });
@@ -548,8 +629,41 @@ export function rotasDoFinanceiro({ req, res, corpo, ator, url, json, problema, 
       if (m[2] === 'cancelar') {
         if (c.status === 'RECEBIDA') return problema(res, 422, 'Uma cobrança recebida não se cancela'), true;
         if (c.status === 'CANCELADA') return problema(res, 422, 'Esta cobrança já foi cancelada'), true;
+        if (c.valorBaixado > 0) return problema(res, 422, 'Esta cobrança já tem baixa parcial: receba o saldo ou baixe como perda'), true;
         estornar(lancamentos.find((l) => l.id === c.lancamentoEmissaoId), `cobrança cancelada: ${corpo.motivo}`, hoje(), autor);
         Object.assign(c, { status: 'CANCELADA', motivoCancelamento: corpo.motivo, versao: c.versao + 1 });
+        return json(res, cobrancaJson(c)), true;
+      }
+      if (m[2] === 'receber-parcial') {
+        const v = centavos(Number(corpo.valorRecebido));
+        const saldo = centavos(c.valor - c.valorBaixado);
+        if (!(v > 0) || v >= saldo) return problema(res, 400, `Uma baixa parcial precisa ser menor que o saldo de ${saldo}`), true;
+        lancar(corpo.data || hoje(), `Recebimento parcial: ${c.descricao}`, 'RECEBIMENTO', [
+          { contaId: corpo.contaId ?? porPapel('BANCO_PADRAO').id, lado: 'D', valor: v }, { contaId: porPapel('CLIENTES').id, lado: 'C', valor: v },
+        ], { origemId: c.id, autor });
+        Object.assign(c, { valorBaixado: centavos(c.valorBaixado + v), versao: c.versao + 1 });
+        return json(res, cobrancaJson(c)), true;
+      }
+      if (m[2] === 'desfazer-recebimento') {
+        if (!corpo?.motivo?.trim()) return problema(res, 400, 'Conte por que o recebimento está sendo desfeito'), true;
+        if (c.status !== 'RECEBIDA') return problema(res, 409, 'Só um recebimento registrado pode ser desfeito'), true;
+        estornar(lancamentos.find((l) => l.id === c.lancamentoBaixaId), `recebimento desfeito: ${corpo.motivo}`, hoje(), autor);
+        Object.assign(c, { status: c.vencimento < hoje() ? 'VENCIDA' : 'PENDENTE', recebidaEm: null, valorRecebido: null, tarifa: null,
+          lancamentoBaixaId: null, versao: c.versao + 1 });
+        return json(res, cobrancaJson(c)), true;
+      }
+      if (m[2] === 'baixar-perda') {
+        if (c.vencimento >= hoje() || !['PENDENTE', 'VENCIDA'].includes(c.status)) return problema(res, 409, 'Só cobrança vencida pode ser baixada como perda'), true;
+        const saldo = centavos(c.valor - c.valorBaixado);
+        const l = lancar(hoje(), `Perda com cliente: ${c.descricao}`, 'PERDA', [
+          { contaId: porPapel('PERDAS_COM_CLIENTES')?.id ?? porCodigo('4.2.2.03').id, lado: 'D', valor: saldo },
+          { contaId: porPapel('CLIENTES').id, lado: 'C', valor: saldo },
+        ], { origemId: c.id, autor });
+        Object.assign(c, { status: 'PERDIDA', motivoCancelamento: corpo.motivo, lancamentoBaixaId: l.id, versao: c.versao + 1 });
+        return json(res, cobrancaJson(c)), true;
+      }
+      if (m[2] === 'emitir-nota') {
+        emitirNota(c, autor);
         return json(res, cobrancaJson(c)), true;
       }
       if (m[2] === 'enviar') {
@@ -560,7 +674,59 @@ export function rotasDoFinanceiro({ req, res, corpo, ator, url, json, problema, 
     if (r === '/faturamento/acoes/executar' && metodo === 'POST') {
       const geradas = faturar();
       return json(res, { geradas, enviadas: 0, errosDeEnvio: 0, recebidas: 0, canceladas: 0, vencidas: conferirVencimentos(),
-        bancoConfigurado: false }), true;
+        bancoConfigurado: false, notasEmitidas: 0, notasComErro: 0 }), true;
+    }
+
+    // notas fiscais
+    if (r === '/notas-fiscais' && metodo === 'GET') {
+      return json(res, notas.filter((n) => (!q('status') || n.status === q('status')) && (!q('empresaId') || n.empresaId === q('empresaId')))
+        .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm) || (b.numero ?? '').localeCompare(a.numero ?? ''))), true;
+    }
+    if (r === '/notas-fiscais/acoes/sincronizar' && metodo === 'POST') return res.writeHead(204).end(), true;
+    if ((m = r.match(/^\/notas-fiscais\/([^/]+)(\/acoes\/cancelar)?$/))) {
+      const n = notas.find((x) => x.id === m[1]);
+      if (!n) return problema(res, 404, 'Nota fiscal não encontrada'), true;
+      if (!m[2]) return json(res, n), true;
+      if (!corpo?.motivo?.trim()) return problema(res, 400, 'Motivo do cancelamento obrigatório'), true;
+      if (['CANCELADA', 'CANCELANDO'].includes(n.status)) return problema(res, 409, 'A nota já está cancelada ou em cancelamento'), true;
+      if (n.lancamentoTributosId) estornar(lancamentos.find((l) => l.id === n.lancamentoTributosId), 'nota fiscal cancelada', hoje(), autor);
+      Object.assign(n, { status: 'CANCELADA', motivoCancelamento: corpo.motivo, atualizadoEm: agora() });
+      return json(res, n), true;
+    }
+    if (r === '/configuracao/nfse' && metodo === 'GET') return json(res, nfse, 200, { ETag: `"${nfse.versao}"` }), true;
+    if (r === '/configuracao/nfse' && metodo === 'PUT') {
+      if (versaoPedida !== nfse.versao) return problema(res, 412, 'Outra pessoa alterou as regras. Recarregue e tente de novo.'), true;
+      if (corpo.iss < 0 || corpo.iss > 5) return problema(res, 400, 'ISS deve ficar entre 0% e 5%'), true;
+      if (corpo.ativa && !corpo.servicoMunicipalId && !corpo.servicoMunicipalCodigo) return problema(res, 400, 'Para emitir notas, informe o serviço municipal (id da lista do Asaas ou código do serviço)'), true;
+      Object.assign(nfse, corpo, { emissorConfigurado: true, atualizadoEm: agora(), atualizadoPor: autor, versao: nfse.versao + 1 });
+      return json(res, nfse, 200, { ETag: `"${nfse.versao}"` }), true;
+    }
+
+    // fechamento
+    if (r === '/fechamento' && metodo === 'GET') return json(res, fechamento()), true;
+    if (r === '/fechamento/bloqueio' && metodo === 'PUT') {
+      const minimo = Math.max(0, ...[...exercicios.values()].filter((e) => e.situacao === 'ENCERRADO').map((e) => e.ano));
+      if (minimo && (!corpo.ate || corpo.ate < `${minimo}-12-31`)) return problema(res, 422, `O exercício de ${minimo} está encerrado: para lançar antes de 01/01/${minimo + 1}, reabra o exercício`), true;
+      if (corpo.ate && corpo.ate > hoje()) return problema(res, 400, 'Não dá para fechar um período que ainda não terminou'), true;
+      bloqueadoAte = corpo.ate || null;
+      return json(res, fechamento()), true;
+    }
+    if ((m = r.match(/^\/fechamento\/exercicios\/(\d{4})\/acoes\/(encerrar|reabrir)$/))) {
+      const ano = Number(m[1]);
+      const linha = fechamento().exercicios.find((e) => e.ano === ano);
+      if (!linha) return problema(res, 422, `Não há lançamentos em ${ano}`), true;
+      if (m[2] === 'encerrar') {
+        if (!linha.podeEncerrar) return problema(res, 422, linha.motivoSemEncerrar ?? `O exercício de ${ano} já está encerrado`), true;
+        exercicios.set(ano, { ano, situacao: 'ENCERRADO', resultado: linha.resultado, encerradoEm: agora(), encerradoPor: autor,
+          reabertoEm: null, reabertoPor: null, motivoReabertura: null, lancamentoId: null });
+        if (!bloqueadoAte || bloqueadoAte < `${ano}-12-31`) bloqueadoAte = `${ano}-12-31`;
+      } else {
+        if (!corpo?.motivo?.trim()) return problema(res, 400, 'Conte por que o exercício está sendo reaberto'), true;
+        if (!linha.podeReabrir) return problema(res, 422, `Só o último exercício encerrado pode ser reaberto`), true;
+        Object.assign(exercicios.get(ano), { situacao: 'REABERTO', reabertoEm: agora(), reabertoPor: autor, motivoReabertura: corpo.motivo });
+        if (bloqueadoAte && bloqueadoAte >= `${ano}-01-01`) bloqueadoAte = `${ano - 1}-12-31`;
+      }
+      return json(res, fechamento().exercicios.find((e) => e.ano === ano)), true;
     }
     if (r === '/adimplencia') return json(res, adimplencia()), true;
 
@@ -570,9 +736,17 @@ export function rotasDoFinanceiro({ req, res, corpo, ator, url, json, problema, 
         (!q('ate') || d.vencimento <= q('ate'))).sort((a, b) => b.vencimento.localeCompare(a.vencimento)).map(despesaJson)), true;
     }
     if (r === '/despesas' && metodo === 'POST') return json(res, despesaJson(registrarDespesa(corpo, autor)), 201), true;
-    if ((m = r.match(/^\/despesas\/([^/]+)\/acoes\/(pagar|cancelar)$/))) {
+    if ((m = r.match(/^\/despesas\/([^/]+)\/acoes\/(pagar|cancelar|desfazer-pagamento)$/))) {
       const d = despesas.find((x) => x.id === m[1]);
       if (!d) return problema(res, 404, 'Despesa não encontrada'), true;
+      if (m[2] === 'desfazer-pagamento') {
+        if (!corpo?.motivo?.trim()) return problema(res, 400, 'Conte por que o pagamento está sendo desfeito'), true;
+        if (d.status !== 'PAGA') return problema(res, 409, 'Só uma despesa paga pode ter o pagamento desfeito'), true;
+        const l = lancamentos.find((x) => x.origem === 'PAGAMENTO' && x.origemId === d.id && !x.estornadoPor);
+        if (l) estornar(l, `pagamento desfeito: ${corpo.motivo}`, hoje(), autor);
+        Object.assign(d, { status: 'PENDENTE', pagaEm: null, contaPagamentoId: null, versao: d.versao + 1 });
+        return json(res, despesaJson(d)), true;
+      }
       if (m[2] === 'pagar') return json(res, despesaJson(pagar(d, corpo.data, corpo.contaId, autor))), true;
       if (d.status !== 'PENDENTE') return problema(res, 422, 'Só uma despesa a pagar pode ser cancelada'), true;
       estornar(lancamentos.find((l) => l.id === d.lancamentoId), 'despesa cancelada', hoje(), autor);

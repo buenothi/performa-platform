@@ -2684,18 +2684,314 @@ paths:
               schema: { $ref: '#/components/schemas/FluxoDeCaixa' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/cobrancas/{id}/acoes/receber-parcial:
+    post:
+      tags: [Financeiro]
+      operationId: receberParteDaCobranca
+      summary: 'Baixa parcial (só cobrança fora do banco): a cobrança fica em aberto pelo saldo'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Recebimento' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/cobrancas/{id}/acoes/desfazer-recebimento:
+    post:
+      tags: [Financeiro]
+      operationId: desfazerRecebimento
+      summary: 'Estorna um recebimento lançado à mão; a cobrança volta a ficar em aberto'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { description: Ação não permitida no estado atual }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/cobrancas/{id}/acoes/baixar-perda:
+    post:
+      tags: [Financeiro]
+      operationId: baixarCobrancaComoPerda
+      summary: 'Cliente que não vai pagar: cancela no banco e lança a perda (só vencida)'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { description: Ação não permitida no estado atual }
+        '502': { description: O banco ou o emissor recusou }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/cobrancas/{id}/acoes/emitir-nota:
+    post:
+      tags: [Financeiro]
+      operationId: emitirNotaDaCobranca
+      summary: 'Emite a NFS-e da cobrança (ou tenta de novo depois de um erro); a nota vem em nota'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/notas-fiscais:
+    get:
+      tags: [Financeiro]
+      operationId: listarNotasFiscais
+      summary: 'Notas fiscais (NFS-e)'
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [AGENDADA, AUTORIZADA, ERRO, CANCELANDO, CANCELADA] } }
+        - { name: empresaId, in: query, schema: { type: string, format: uuid } }
+        - { name: de, in: query, schema: { type: string, format: date } }
+        - { name: ate, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/NotaFiscal' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/notas-fiscais/{id}:
+    get:
+      tags: [Financeiro]
+      operationId: buscarNotaFiscal
+      summary: 'Uma nota fiscal'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotaFiscal' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/notas-fiscais/{id}/acoes/cancelar:
+    post:
+      tags: [Financeiro]
+      operationId: cancelarNotaFiscal
+      summary: 'Pede o cancelamento ao emissor; a prefeitura confirma depois e a provisão dos tributos é estornada'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotaFiscal' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { description: Ação não permitida no estado atual }
+        '502': { description: O banco ou o emissor recusou }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/notas-fiscais/acoes/sincronizar:
+    post:
+      tags: [Financeiro]
+      operationId: sincronizarNotasFiscais
+      summary: 'Busca no emissor a situação das notas agendadas e em cancelamento'
+      responses:
+        '204': { description: Feito }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/configuracao/nfse:
+    get:
+      tags: [Financeiro]
+      operationId: configuracaoNfse
+      summary: 'Regras da NFS-e (serviço, alíquotas, quando emitir)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfiguracaoNfse' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    put:
+      tags: [Financeiro]
+      operationId: salvarConfiguracaoNfse
+      summary: 'Muda as regras da NFS-e (financeiro:configurar)'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfiguracaoNfse' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfiguracaoNfse' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/fechamento:
+    get:
+      tags: [Financeiro]
+      operationId: fechamento
+      summary: 'Período fechado e situação de cada exercício'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fechamento' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/fechamento/bloqueio:
+    put:
+      tags: [Financeiro]
+      operationId: bloquearPeriodo
+      summary: 'Fecha o período até a data (nula abre o que não está num exercício encerrado)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Bloqueio' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fechamento' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/fechamento/exercicios/{ano}/acoes/encerrar:
+    post:
+      tags: [Financeiro]
+      operationId: encerrarExercicio
+      summary: 'Apura o resultado em 31/12 contra lucros ou prejuízos acumulados e fecha o ano'
+      parameters:
+        - { name: ano, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercicio' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/fechamento/exercicios/{ano}/acoes/reabrir:
+    post:
+      tags: [Financeiro]
+      operationId: reabrirExercicio
+      summary: 'Estorna a apuração do último exercício encerrado e reabre o ano'
+      parameters:
+        - { name: ano, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercicio' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/despesas/{id}/acoes/desfazer-pagamento:
+    post:
+      tags: [Financeiro]
+      operationId: desfazerPagamentoDeDespesa
+      summary: 'Estorna um pagamento lançado por engano; a despesa volta a ficar a pagar'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Despesa' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/minha-empresa/faturas:
+    get:
+      tags: [Financeiro]
+      operationId: minhasFaturas
+      summary: 'Faturas da própria empresa com o link de pagamento e a NFS-e autorizada (minha-empresa:financeiro)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Fatura' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
   /api/v1/publico/financeiro/asaas:
     post:
       tags: [Financeiro]
       operationId: avisoDoAsaas
-      summary: 'Webhook de cobranças do Asaas (sem login; confere o cabeçalho asaas-access-token)'
+      summary: 'Webhook de cobranças e notas fiscais do Asaas (sem login; confere o cabeçalho asaas-access-token)'
       parameters:
         - { name: asaas-access-token, in: header, required: true, schema: { type: string } }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, description: 'Evento do Asaas (event + payment)' }
+            schema: { type: object, description: 'Evento do Asaas (event + payment, ou event + invoice)' }
       responses:
         '200': { description: Recebido }
         '401': { description: Token do webhook inválido }
@@ -3732,7 +4028,7 @@ components:
         descricao: { type: string }
         valor: { type: number }
         vencimento: { type: string, format: date }
-        status: { type: string, enum: [PENDENTE, VENCIDA, RECEBIDA, CANCELADA] }
+        status: { type: string, enum: [PENDENTE, VENCIDA, RECEBIDA, CANCELADA, PERDIDA] }
         diasDeAtraso: { type: integer }
         forma: { type: string, enum: [BOLETO, PIX, CARTAO, INDEFINIDA] }
         gateway: { type: string, enum: [MANUAL, ASAAS] }
@@ -3748,6 +4044,18 @@ components:
         lancamentoBaixaId: { type: [string, 'null'], format: uuid }
         criadoEm: { type: string, format: date-time }
         versao: { type: integer, format: int64 }
+        valorBaixado: { type: number, description: 'Já recebido em baixas parciais' }
+        saldo: { type: number, description: 'O que falta receber' }
+        nota:
+          type: [object, 'null']
+          description: A NFS-e que não foi cancelada
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [AGENDADA, AUTORIZADA, ERRO, CANCELANDO, CANCELADA] }
+            numero: { type: [string, 'null'] }
+            emitidaEm: { type: [string, 'null'], format: date }
+            pdfUrl: { type: [string, 'null'] }
+            erro: { type: [string, 'null'] }
     NovaCobranca:
       type: object
       required: [empresaId, descricao, valor, vencimento]
@@ -3792,6 +4100,8 @@ components:
         canceladas: { type: integer }
         vencidas: { type: integer }
         bancoConfigurado: { type: boolean }
+        notasEmitidas: { type: integer }
+        notasComErro: { type: integer }
     Despesa:
       type: object
       required: [id, descricao, contaId, vencimento, valor, status]
@@ -3919,3 +4229,96 @@ components:
         variacao: { type: number }
         saldoFinal: { type: number }
         meses: { type: array, items: { type: object, properties: { mes: { type: string }, entradas: { type: number }, saidas: { type: number }, saldoFinal: { type: number } } } }
+    NotaFiscal:
+      type: object
+      required: [id, cobrancaId, empresaId, status, valor, descricao, competencia]
+      properties:
+        id: { type: string, format: uuid }
+        cobrancaId: { type: string, format: uuid }
+        empresaId: { type: string, format: uuid }
+        empresaNome: { type: [string, 'null'] }
+        status: { type: string, enum: [AGENDADA, AUTORIZADA, ERRO, CANCELANDO, CANCELADA] }
+        valor: { type: number }
+        descricao: { type: string }
+        competencia: { type: string, format: date }
+        gateway: { type: string, enum: [MANUAL, ASAAS] }
+        idExterno: { type: [string, 'null'] }
+        numero: { type: [string, 'null'] }
+        codigoVerificacao: { type: [string, 'null'] }
+        pdfUrl: { type: [string, 'null'] }
+        xmlUrl: { type: [string, 'null'] }
+        emitidaEm: { type: [string, 'null'], format: date }
+        erro: { type: [string, 'null'] }
+        motivoCancelamento: { type: [string, 'null'] }
+        lancamentoTributosId: { type: [string, 'null'], format: uuid }
+        criadoEm: { type: string, format: date-time }
+        criadoPor: { type: string }
+        atualizadoEm: { type: string, format: date-time }
+    ConfiguracaoNfse:
+      type: object
+      required: [emitirQuando, emitirDesde, descricaoServico]
+      properties:
+        ativa: { type: boolean }
+        emitirQuando: { type: string, enum: [EMISSAO, RECEBIMENTO, MANUAL] }
+        emitirDesde: { type: string, format: date }
+        servicoMunicipalId: { type: [string, 'null'] }
+        servicoMunicipalCodigo: { type: [string, 'null'] }
+        servicoMunicipalNome: { type: [string, 'null'] }
+        descricaoServico: { type: string, description: 'Modelo com {{descricao}}, {{competencia}}, {{contrato}}, {{empresa}}' }
+        observacoes: { type: [string, 'null'] }
+        iss: { type: number, minimum: 0, maximum: 5 }
+        pis: { type: number }
+        cofins: { type: number }
+        csll: { type: number }
+        ir: { type: number }
+        inss: { type: number }
+        nbsCodigo: { type: [string, 'null'] }
+        situacaoTributaria: { type: [string, 'null'] }
+        classificacaoTributaria: { type: [string, 'null'] }
+        indicadorOperacao: { type: [string, 'null'] }
+        provisionarTributos: { type: boolean }
+        aliquotaProvisao: { type: number }
+        emissorConfigurado: { type: boolean, readOnly: true }
+        atualizadoEm: { type: [string, 'null'], format: date-time }
+        atualizadoPor: { type: [string, 'null'] }
+        versao: { type: integer, format: int64 }
+    Bloqueio:
+      type: object
+      properties:
+        ate: { type: [string, 'null'], format: date }
+    Exercicio:
+      type: object
+      properties:
+        ano: { type: integer }
+        situacao: { type: string, enum: [ABERTO, ENCERRADO, REABERTO] }
+        resultado: { type: number }
+        registro: { type: [object, 'null'] }
+        podeEncerrar: { type: boolean }
+        podeReabrir: { type: boolean }
+        motivoSemEncerrar: { type: [string, 'null'] }
+    Fechamento:
+      type: object
+      properties:
+        bloqueadoAte: { type: [string, 'null'], format: date }
+        exercicios: { type: array, items: { $ref: '#/components/schemas/Exercicio' } }
+    Fatura:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        descricao: { type: string }
+        competencia: { type: string, format: date }
+        vencimento: { type: string, format: date }
+        valor: { type: number }
+        saldo: { type: number }
+        status: { type: string, enum: [PENDENTE, VENCIDA, RECEBIDA] }
+        diasDeAtraso: { type: integer }
+        linkPagamento: { type: [string, 'null'] }
+        pagaEm: { type: [string, 'null'], format: date }
+        nota:
+          type: [object, 'null']
+          properties:
+            numero: { type: [string, 'null'] }
+            emitidaEm: { type: [string, 'null'], format: date }
+            codigoVerificacao: { type: [string, 'null'] }
+            pdfUrl: { type: [string, 'null'] }
+            xmlUrl: { type: [string, 'null'] }

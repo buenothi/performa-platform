@@ -9,6 +9,8 @@ import { MatSelectModule } from '@angular/material/select';
 import {
   Cobranca,
   ConfiguracaoFinanceira,
+  ConfiguracaoNfse,
+  MOMENTOS_DA_NOTA,
   Conta,
   Empresa,
   EmpresasApi,
@@ -140,10 +142,12 @@ export class DialogoCobranca {
   imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 mat-dialog-title>Registrar recebimento</h2>
+    <h2 mat-dialog-title>{{ d.parcial ? 'Receber uma parte' : 'Registrar recebimento' }}</h2>
     <form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
       <mat-dialog-content>
         <p class="info">{{ d.cobranca.empresaNome }} · {{ d.cobranca.descricao }} · {{ moeda(d.cobranca.valor) }}, vence {{ data(d.cobranca.vencimento) }}</p>
+        @if (d.cobranca.valorBaixado > 0) { <p class="info">Já recebido: {{ moeda(d.cobranca.valorBaixado) }}. Falta {{ moeda(d.cobranca.saldo) }}.</p> }
+        @if (d.parcial) { <p class="info">A cobrança continua em aberto pelo saldo. Use quando o cliente pagou só uma parte (acordo, pagamento a menor).</p> }
         @if (erro()) { <p class="alerta" role="alert">{{ erro() }}</p> }
         <div class="linha">
           <mat-form-field>
@@ -153,7 +157,7 @@ export class DialogoCobranca {
           <mat-form-field>
             <mat-label>Valor recebido (R$)</mat-label>
             <input matInput type="number" min="0.01" step="0.01" formControlName="valorRecebido" required />
-            <mat-hint>Com juros e multa, se houve</mat-hint>
+            <mat-hint>{{ d.parcial ? 'Menor que o saldo' : 'Com juros e multa, se houve' }}</mat-hint>
           </mat-form-field>
         </div>
         <div class="linha">
@@ -179,7 +183,7 @@ export class DialogoCobranca {
   styles: ESTILO,
 })
 export class DialogoReceber {
-  protected readonly d = inject<{ cobranca: Cobranca; contas: Conta[] }>(MAT_DIALOG_DATA);
+  protected readonly d = inject<{ cobranca: Cobranca; contas: Conta[]; parcial?: boolean }>(MAT_DIALOG_DATA);
   private readonly ref = inject<MatDialogRef<DialogoReceber, Cobranca>>(MatDialogRef);
   private readonly api = inject(FinanceiroApi);
   protected readonly bancos = contasLancaveis(this.d.contas).filter((c) => c.disponibilidade);
@@ -189,7 +193,7 @@ export class DialogoReceber {
   protected readonly erro = signal<string | null>(null);
   protected readonly form = inject(FormBuilder).nonNullable.group({
     data: [dataIso(), Validators.required],
-    valorRecebido: [this.d.cobranca.valor as number | null, [Validators.required, Validators.min(0.01)]],
+    valorRecebido: [(this.d.parcial ? null : this.d.cobranca.saldo ?? this.d.cobranca.valor) as number | null, [Validators.required, Validators.min(0.01)]],
     contaId: [null as string | null],
     tarifa: [null as number | null],
   });
@@ -201,8 +205,8 @@ export class DialogoReceber {
     }
     const v = this.form.getRawValue();
     this.enviando.set(true);
-    this.api
-      .receber(this.d.cobranca.id, { data: v.data, valorRecebido: Number(v.valorRecebido), tarifa: v.tarifa ? Number(v.tarifa) : null, contaId: v.contaId })
+    const r = { data: v.data, valorRecebido: Number(v.valorRecebido), tarifa: v.tarifa ? Number(v.tarifa) : null, contaId: v.contaId };
+    (this.d.parcial ? this.api.receberParcial(this.d.cobranca.id, r) : this.api.receber(this.d.cobranca.id, r))
       .subscribe({
         next: (c) => this.ref.close(c),
         error: (e) => {
@@ -303,5 +307,160 @@ export class DialogoRegras {
         this.erro.set(mensagemDeErro(e, 'Não foi possível salvar as regras.'));
       },
     });
+  }
+}
+
+/**
+ * Regras da NFS-e. A nota sai pela conta do Asaas, que já sabe se emite na Prefeitura de São Paulo (Nota Fiscal
+ * Paulistana, para Lucro Presumido ou Real) ou no Emissor Nacional (Simples Nacional desde 01/11/2026 e MEI).
+ */
+@Component({
+  selector: 'app-dialogo-nfse',
+  imports: [ReactiveFormsModule, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <h2 mat-dialog-title>Regras da NFS-e</h2>
+    <form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+      <mat-dialog-content>
+        <p class="info">
+          A nota sai pelo Asaas, na prefeitura cadastrada lá (Minha conta > Notas fiscais). Em São Paulo, Lucro Presumido ou
+          Real emite na Nota Fiscal Paulistana; Simples Nacional (desde 01/11/2026) e MEI emitem no Emissor Nacional.
+          {{ d.emissorConfigurado ? '' : 'O Asaas ainda não está ligado em Configurações > Integrações: nenhuma nota sai até lá.' }}
+        </p>
+        @if (erro()) { <p class="alerta" role="alert">{{ erro() }}</p> }
+        <mat-checkbox formControlName="ativa">Emitir notas automaticamente</mat-checkbox>
+        <div class="linha">
+          <mat-form-field>
+            <mat-label>Quando emitir</mat-label>
+            <mat-select formControlName="emitirQuando">
+              @for (m of momentos; track m[0]) { <mat-option [value]="m[0]">{{ m[1] }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>A partir da competência</mat-label>
+            <input matInput type="date" formControlName="emitirDesde" required />
+            <mat-hint>Cobranças anteriores não ganham nota automática</mat-hint>
+          </mat-form-field>
+        </div>
+        <div class="linha">
+          <mat-form-field>
+            <mat-label>Código do serviço</mat-label>
+            <input matInput formControlName="servicoMunicipalCodigo" maxlength="30" />
+            <mat-hint>Ex.: 01.07 (suporte técnico em informática)</mat-hint>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Id do serviço na lista do Asaas</mat-label>
+            <input matInput formControlName="servicoMunicipalId" maxlength="60" />
+            <mat-hint>Se a prefeitura tiver lista</mat-hint>
+          </mat-form-field>
+        </div>
+        <mat-form-field class="campo">
+          <mat-label>Nome do serviço</mat-label>
+          <input matInput formControlName="servicoMunicipalNome" maxlength="300" />
+        </mat-form-field>
+        <mat-form-field class="campo">
+          <mat-label>Texto da nota</mat-label>
+          <textarea matInput rows="2" formControlName="descricaoServico" required maxlength="1000"></textarea>
+          <mat-hint>Pode usar {{ variaveis }}</mat-hint>
+        </mat-form-field>
+        <mat-form-field class="campo">
+          <mat-label>Observações</mat-label>
+          <textarea matInput rows="2" formControlName="observacoes" maxlength="1000"></textarea>
+        </mat-form-field>
+        <div class="linha">
+          <mat-form-field><mat-label>ISS (%)</mat-label><input matInput type="number" min="0" max="5" step="0.01" formControlName="iss" /><mat-hint>São Paulo: 2% a 5%</mat-hint></mat-form-field>
+          <mat-form-field><mat-label>PIS (%)</mat-label><input matInput type="number" min="0" step="0.01" formControlName="pis" /></mat-form-field>
+          <mat-form-field><mat-label>COFINS (%)</mat-label><input matInput type="number" min="0" step="0.01" formControlName="cofins" /></mat-form-field>
+        </div>
+        <div class="linha">
+          <mat-form-field><mat-label>CSLL (%)</mat-label><input matInput type="number" min="0" step="0.01" formControlName="csll" /></mat-form-field>
+          <mat-form-field><mat-label>IR (%)</mat-label><input matInput type="number" min="0" step="0.01" formControlName="ir" /></mat-form-field>
+          <mat-form-field><mat-label>INSS (%)</mat-label><input matInput type="number" min="0" step="0.01" formControlName="inss" /></mat-form-field>
+        </div>
+        <p class="info">Reforma tributária (IBS/CBS): preencha conforme a orientação do contador.</p>
+        <div class="linha">
+          <mat-form-field><mat-label>Código NBS</mat-label><input matInput formControlName="nbsCodigo" maxlength="20" /></mat-form-field>
+          <mat-form-field><mat-label>Situação tributária</mat-label><input matInput formControlName="situacaoTributaria" maxlength="10" /></mat-form-field>
+        </div>
+        <div class="linha">
+          <mat-form-field><mat-label>Classificação tributária</mat-label><input matInput formControlName="classificacaoTributaria" maxlength="20" /></mat-form-field>
+          <mat-form-field><mat-label>Indicador da operação</mat-label><input matInput formControlName="indicadorOperacao" maxlength="10" /></mat-form-field>
+        </div>
+        <mat-checkbox formControlName="provisionarTributos">Lançar a provisão dos tributos quando a nota for autorizada</mat-checkbox>
+        @if (form.controls.provisionarTributos.value) {
+          <mat-form-field class="campo">
+            <mat-label>Alíquota provisionada (%)</mat-label>
+            <input matInput type="number" min="0.01" max="100" step="0.01" formControlName="aliquotaProvisao" />
+            <mat-hint>No Simples, a alíquota efetiva do DAS</mat-hint>
+          </mat-form-field>
+        }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button type="button" mat-dialog-close>Cancelar</button>
+        <button mat-flat-button type="submit" [disabled]="enviando()">{{ enviando() ? 'Salvando…' : 'Salvar' }}</button>
+      </mat-dialog-actions>
+    </form>
+  `,
+  styles: ESTILO + ' mat-checkbox { display: block; margin-top: 12px; }',
+})
+export class DialogoNfse {
+  protected readonly d = inject<ConfiguracaoNfse>(MAT_DIALOG_DATA);
+  private readonly ref = inject<MatDialogRef<DialogoNfse, ConfiguracaoNfse>>(MatDialogRef);
+  private readonly api = inject(FinanceiroApi);
+  protected readonly momentos = opcoes(MOMENTOS_DA_NOTA);
+  protected readonly variaveis = '{{descricao}}, {{competencia}}, {{contrato}} e {{empresa}}';
+  protected readonly enviando = signal(false);
+  protected readonly erro = signal<string | null>(null);
+  protected readonly form = inject(FormBuilder).nonNullable.group({
+    ativa: [this.d.ativa],
+    emitirQuando: [this.d.emitirQuando],
+    emitirDesde: [this.d.emitirDesde, Validators.required],
+    servicoMunicipalCodigo: [this.d.servicoMunicipalCodigo],
+    servicoMunicipalId: [this.d.servicoMunicipalId],
+    servicoMunicipalNome: [this.d.servicoMunicipalNome],
+    descricaoServico: [this.d.descricaoServico, Validators.required],
+    observacoes: [this.d.observacoes],
+    iss: [this.d.iss],
+    pis: [this.d.pis],
+    cofins: [this.d.cofins],
+    csll: [this.d.csll],
+    ir: [this.d.ir],
+    inss: [this.d.inss],
+    nbsCodigo: [this.d.nbsCodigo],
+    situacaoTributaria: [this.d.situacaoTributaria],
+    classificacaoTributaria: [this.d.classificacaoTributaria],
+    indicadorOperacao: [this.d.indicadorOperacao],
+    provisionarTributos: [this.d.provisionarTributos],
+    aliquotaProvisao: [this.d.aliquotaProvisao],
+  });
+
+  protected salvar(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const v = this.form.getRawValue();
+    const vazio = (s: string | null) => (s && s.trim() ? s.trim() : null);
+    this.enviando.set(true);
+    this.api
+      .salvarConfiguracaoNfse({
+        ...this.d,
+        ...v,
+        servicoMunicipalCodigo: vazio(v.servicoMunicipalCodigo),
+        servicoMunicipalId: vazio(v.servicoMunicipalId),
+        servicoMunicipalNome: vazio(v.servicoMunicipalNome),
+        observacoes: vazio(v.observacoes),
+        nbsCodigo: vazio(v.nbsCodigo),
+        situacaoTributaria: vazio(v.situacaoTributaria),
+        classificacaoTributaria: vazio(v.classificacaoTributaria),
+        indicadorOperacao: vazio(v.indicadorOperacao),
+      })
+      .subscribe({
+        next: (c) => this.ref.close(c),
+        error: (e) => {
+          this.enviando.set(false);
+          this.erro.set(mensagemDeErro(e, 'Não foi possível salvar as regras da NFS-e.'));
+        },
+      });
   }
 }

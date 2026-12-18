@@ -54,7 +54,8 @@ public class DespesaService {
         }
         Instant agora = clock.instant();
         Despesa d = Despesa.nova(Ids.novo(agora), dados, autor, agora);
-        Lancamento l = escrituracao.lancar(d.competencia(), historico(d), d.documento(), OrigemDoLancamento.DESPESA,
+        Lancamento l = escrituracao.lancar(escrituracao.dataAberta(d.competencia()), historico(d), d.documento(),
+                OrigemDoLancamento.DESPESA,
                 d.id(), List.of(Partida.debito(conta.id(), d.valor()),
                         Partida.credito(plano.doPapel(PapelDaConta.FORNECEDORES).id(), d.valor())), autor);
         d.registrarLancamento(l.id());
@@ -74,6 +75,19 @@ public class DespesaService {
                 List.of(Partida.debito(plano.doPapel(PapelDaConta.FORNECEDORES).id(), d.valor()),
                         Partida.credito(banco.id(), d.valor())), autor);
         d.pagar(quando, banco.id(), l.id(), autor, clock.instant());
+        return despesas.salvar(d, false);
+    }
+
+    /** Desfaz um pagamento lançado por engano: estorna o pagamento e a despesa volta a pendente. */
+    public Despesa desfazerPagamento(UUID id, String motivo, String autor) {
+        if (motivo == null || motivo.isBlank()) {
+            throw new IllegalArgumentException("Conte por que o pagamento está sendo desfeito");
+        }
+        Despesa d = buscar(id);
+        UUID pagamento = d.desfazerPagamento(autor, clock.instant());
+        if (pagamento != null) {
+            escrituracao.estornar(pagamento, null, "pagamento desfeito: " + motivo.strip(), autor);
+        }
         return despesas.salvar(d, false);
     }
 

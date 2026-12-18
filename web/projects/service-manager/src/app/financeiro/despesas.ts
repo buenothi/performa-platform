@@ -25,6 +25,7 @@ import {
   formatarMoeda,
   mensagemDeErro,
   opcoes,
+  PedirMotivo,
 } from '@performa/shared';
 
 /** Nova despesa (conta a pagar). A conta pode ser de custo/despesa ou do Ativo (compra de um bem). */
@@ -265,11 +266,15 @@ export class DialogoPagar {
               <ng-container matColumnDef="acoes">
                 <th mat-header-cell *matHeaderCellDef scope="col"><span class="sr">Ações</span></th>
                 <td mat-cell *matCellDef="let d" class="acoes-linha">
-                  @if (sessao.pode('financeiro:editar') && d.status === 'PENDENTE') {
+                  @if (sessao.pode('financeiro:editar') && d.status !== 'CANCELADA') {
                     <button mat-button type="button" [matMenuTriggerFor]="menu" [attr.aria-label]="'Ações da despesa ' + d.descricao">Ações</button>
                     <mat-menu #menu="matMenu">
-                      <button mat-menu-item type="button" (click)="pagar(d)">Pagar</button>
-                      <button mat-menu-item type="button" (click)="cancelar(d)">Cancelar despesa</button>
+                      @if (d.status === 'PENDENTE') {
+                        <button mat-menu-item type="button" (click)="pagar(d)">Pagar</button>
+                        <button mat-menu-item type="button" (click)="cancelar(d)">Cancelar despesa</button>
+                      } @else {
+                        <button mat-menu-item type="button" (click)="desfazer(d)">Desfazer pagamento</button>
+                      }
                     </mat-menu>
                   }
                 </td>
@@ -299,6 +304,7 @@ export class Despesas {
   private readonly api = inject(FinanceiroApi);
   private readonly dialogo = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
+  private readonly motivo = inject(PedirMotivo);
   protected readonly sessao = inject(Sessao);
   protected readonly lista = signal<Despesa[]>([]);
   protected readonly estado = signal<'carregando' | 'ok' | 'erro'>('carregando');
@@ -329,6 +335,22 @@ export class Despesas {
   protected pagar(d: Despesa): void {
     this.dialogo.open(DialogoPagar, { data: { despesa: d, contas: this.contas }, width: '480px', maxWidth: '96vw' })
       .afterClosed().subscribe((p) => p && this.carregar());
+  }
+
+  protected desfazer(d: Despesa): void {
+    this.motivo
+      .abrir({
+        titulo: 'Desfazer pagamento',
+        texto: `${d.descricao} (${formatarMoeda(d.valor)}): o lançamento do pagamento é estornado e a despesa volta a ficar a pagar.`,
+        rotulo: 'Motivo',
+        confirmar: 'Desfazer',
+      })
+      .subscribe((m) =>
+        this.api.desfazerPagamento(d.id, m).subscribe({
+          next: () => this.carregar(),
+          error: (e) => this.snack.open(mensagemDeErro(e, 'Não foi possível desfazer.'), 'OK'),
+        }),
+      );
   }
 
   protected cancelar(d: Despesa): void {

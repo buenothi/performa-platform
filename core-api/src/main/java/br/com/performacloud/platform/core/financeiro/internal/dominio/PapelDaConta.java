@@ -15,5 +15,11 @@ public enum PapelDaConta {
     RECEITA_AVULSA,
     DESCONTOS,
     JUROS_RECEBIDOS,
-    TARIFAS
+    TARIFAS,
+    /** Dedução da receita pelos tributos da nota (Simples Nacional, ISS, PIS/COFINS). */
+    TRIBUTOS_SOBRE_RECEITA,
+    /** Onde a provisão dos tributos da nota fica até o pagamento da guia. */
+    TRIBUTOS_A_RECOLHER,
+    /** Perda com cliente inadimplente (baixa do título incobrável). */
+    PERDAS_COM_CLIENTES
 }
