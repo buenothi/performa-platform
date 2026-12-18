@@ -9,6 +9,12 @@ const podeVender: CanActivateFn = () => inject(Sessao).pode('vendas:ler') || inj
 const podeConfigurar: CanActivateFn = () =>
   inject(Sessao).pode('configuracoes:ler') || inject(Router).createUrlTree(['/empresas']);
 
+/** Financeiro é do administrador e do financeiro; quem abrir o link sem permissão volta para o Início. */
+const podeFinanceiro: CanActivateFn = () =>
+  inject(Sessao).pode('financeiro:ler') || inject(Router).createUrlTree(['/']);
+
+const FIN = ' · Financeiro · Performa Service Manager';
+
 export const routes: Routes = [
   {
     path: '',
@@ -116,6 +122,44 @@ export const routes: Routes = [
     path: 'agenda',
     title: 'Agenda · Performa Service Manager',
     loadComponent: () => import('./agenda/agenda').then((m) => m.Agenda),
+  },
+  {
+    path: 'financeiro',
+    loadComponent: () => import('./financeiro/modulo-financeiro').then((m) => m.ModuloFinanceiro),
+    canActivate: [podeFinanceiro],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Financeiro · Performa Service Manager',
+        loadComponent: () => import('./financeiro/visao-geral').then((m) => m.VisaoGeralFinanceira),
+      },
+      { path: 'receitas', title: 'Receitas' + FIN, loadComponent: () => import('./financeiro/receitas').then((m) => m.Receitas) },
+      { path: 'despesas', title: 'Despesas' + FIN, loadComponent: () => import('./financeiro/despesas').then((m) => m.Despesas) },
+      {
+        path: 'ativo',
+        title: 'Ativo' + FIN,
+        data: { grupos: ['ATIVO'] },
+        loadComponent: () => import('./financeiro/contas-do-grupo').then((m) => m.ContasDoGrupo),
+      },
+      {
+        path: 'passivo',
+        title: 'Passivo' + FIN,
+        data: { grupos: ['PASSIVO', 'PATRIMONIO_LIQUIDO'] },
+        loadComponent: () => import('./financeiro/contas-do-grupo').then((m) => m.ContasDoGrupo),
+      },
+      { path: 'lancamentos', title: 'Lançamentos' + FIN, loadComponent: () => import('./financeiro/lancamentos').then((m) => m.Lancamentos) },
+      {
+        path: 'relatorios',
+        title: 'Relatórios' + FIN,
+        loadComponent: () => import('./financeiro/relatorios').then((m) => m.RelatoriosFinanceiros),
+      },
+      {
+        path: 'plano-de-contas',
+        title: 'Plano de contas' + FIN,
+        loadComponent: () => import('./financeiro/plano-de-contas').then((m) => m.PlanoDeContas),
+      },
+    ],
   },
   {
     path: 'configuracoes',

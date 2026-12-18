@@ -41,6 +41,12 @@ public final class Permissoes {
     public static final String TELEFONIA_USAR = "telefonia:usar";
     /** Ver a receita no painel (aba Números). */
     public static final String PAINEL_FINANCEIRO = "painel:financeiro";
+    /** Ver o financeiro: cobranças, despesas, lançamentos, adimplência e relatórios contábeis. */
+    public static final String FINANCEIRO_LER = "financeiro:ler";
+    /** Lançar, receber, pagar, cancelar e estornar. */
+    public static final String FINANCEIRO_EDITAR = "financeiro:editar";
+    /** Mexer no plano de contas e nas regras do faturamento. */
+    public static final String FINANCEIRO_CONFIGURAR = "financeiro:configurar";
     /** Gerenciar os usuários do time Performa. A regra vale no Auth Server (papel PERFORMA_ADMIN); aqui serve à tela. */
     public static final String USUARIOS_GERENCIAR = "usuarios:gerenciar";
 
@@ -48,11 +54,13 @@ public final class Permissoes {
             "PERFORMA_ADMIN", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
                     AUDITORIA_LER, CONTRATOS_LER, CONTRATOS_EDITAR, CONTRATOS_ATIVAR, MODELOS_LER, MODELOS_EDITAR,
                     CONFIGURACOES_LER, CONFIGURACOES_EDITAR, USUARIOS_GERENCIAR, CATALOGO_LER, CATALOGO_EDITAR, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR,
-                    VENDAS_LER, VENDAS_EDITAR, PAINEL_FINANCEIRO),
+                    VENDAS_LER, VENDAS_EDITAR, PAINEL_FINANCEIRO, FINANCEIRO_LER, FINANCEIRO_EDITAR,
+                    FINANCEIRO_CONFIGURAR),
             "PERFORMA_COMERCIAL", Set.of(CLIENTES_LER, CLIENTES_CRIAR, CLIENTES_EDITAR, CONTATOS_LER, CONTATOS_EDITAR,
                     CONTRATOS_LER, CONTRATOS_EDITAR, MODELOS_LER, CATALOGO_LER, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR,
                     VENDAS_LER, VENDAS_EDITAR),
-            "PERFORMA_FINANCEIRO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, CATALOGO_LER, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR),
+            "PERFORMA_FINANCEIRO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, CATALOGO_LER, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR,
+                    FINANCEIRO_LER, FINANCEIRO_EDITAR, FINANCEIRO_CONFIGURAR),
             "PERFORMA_JURIDICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, MODELOS_LER, MODELOS_EDITAR, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR),
             "PERFORMA_TECNICO", Set.of(CLIENTES_LER, CONTATOS_LER, CONTRATOS_LER, CATALOGO_LER, LEMBRETES_USAR, AGENDA_USAR, TELEFONIA_USAR),
             "CLIENTE_ADMIN", Set.of(MINHA_EMPRESA_LER, MINHA_EMPRESA_EDITAR, CONTRATOS_ACEITAR),

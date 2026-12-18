@@ -41,6 +41,11 @@ compartilhada: um contato criado no Service Manager aparece no Smart Cloud. Ctrl
 - Vendas: 10 leads em todos os estágios do funil (LinkedIn, Instagram, WhatsApp, indicação...), com tarefas
   atrasadas, de hoje e próximas, e linha do tempo. Thiago e Mariana são os responsáveis. Converter um lead
   (ficha do lead › Converter em empresa) cria a empresa e o contato. Código em `vendas-simuladas.mjs`.
+- Financeiro (`financeiro-simulado.mjs`): o plano de contas sai da própria migração V18. Três contratos
+  (Beta, Delta e a Maria Aparecida, suspensa) faturam há três meses; a Maria ficou devendo, para ver a
+  inadimplência. Há capital integralizado, despesas pagas e a pagar, e os relatórios fecham (débitos =
+  créditos, ativo = passivo + PL). O Asaas fica desligado: enviar ao banco mostra o erro de banco não
+  configurado e a baixa é à mão. Thiago (Administrador) vê tudo; Mariana (Comercial) não vê o módulo.
 - Alertas e lembretes (`notificacoes-simuladas.mjs`): Slack ligado em Integrações, três alertas ligados e
   um histórico com um envio que falhou, para ver o "Reenviar". Nada sai de verdade: "Enviar teste", suspender
   ou encerrar uma empresa e os lembretes só aparecem no histórico de Configurações > Alertas.

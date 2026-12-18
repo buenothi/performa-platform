@@ -60,6 +60,13 @@ tags:
       Auth Server (ADR-0004): ver `usuarios-auth-server.yaml`.
   - name: Telefonia
     description: Softphone do Service Manager (WebRTC) e ramais do time na central em nuvem.
+  - name: Financeiro
+    description: |
+      Escrituração em partidas dobradas (ITG 2000), plano de contas livre (Ativo, Passivo e PL, Receitas, Custos e
+      despesas), faturamento automático dos contratos ativos com cobrança no Asaas, adimplência, despesas e os
+      relatórios (livro-caixa, razão, balancete, balanço, DRE e fluxo de caixa). Ler exige `financeiro:ler`;
+      lançar, cobrar e pagar, `financeiro:editar`; mudar o plano e as regras, `financeiro:configurar`
+      (PERFORMA_ADMIN e PERFORMA_FINANCEIRO). Ver docs/financeiro.md.
 paths:
   /api/v1/me:
     get:
@@ -2140,6 +2147,558 @@ paths:
               schema: { $ref: '#/components/schemas/RodizioDeLeads' }
         '400': { $ref: '#/components/responses/Invalido' }
         '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/resumo:
+    get:
+      tags: [Financeiro]
+      operationId: resumoFinanceiro
+      summary: 'Números do dia: caixa, a receber, vencido, a pagar e o resultado do mês'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResumoFinanceiro' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/contas:
+    get:
+      tags: [Financeiro]
+      operationId: listarContas
+      summary: 'Plano de contas em ordem de código'
+      parameters:
+        - { name: saldos, in: query, description: 'Inclui o saldo de cada conta', schema: { type: boolean } }
+        - { name: ate, in: query, description: 'Data do saldo (padrão hoje)', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Conta' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Financeiro]
+      operationId: criarConta
+      summary: 'Cria uma conta sob uma conta sintética (código = código da mãe + "." + número)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosConta' }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conta' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { description: Código já usado }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/contas/{id}:
+    put:
+      tags: [Financeiro]
+      operationId: atualizarConta
+      summary: 'Edita nome, caixa e bancos, linha da DRE, atividade do fluxo e se está ativa'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DadosConta' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conta' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    delete:
+      tags: [Financeiro]
+      operationId: excluirConta
+      summary: 'Exclui uma conta sem lançamentos, sem subcontas e fora da automação'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Feito }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/contas/papeis/{papel}:
+    put:
+      tags: [Financeiro]
+      operationId: definirPapelDaConta
+      summary: 'Troca a conta que a automação usa num papel (CLIENTES, BANCO_COBRANCA, RECEITA_MENSALIDADE...)'
+      parameters:
+        - { name: papel, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [contaId], properties: { contaId: { type: string, format: uuid } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conta' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/lancamentos:
+    get:
+      tags: [Financeiro]
+      operationId: listarLancamentos
+      summary: 'Diário: lançamentos do período, os mais novos primeiro (até 500)'
+      parameters:
+        - { name: de, in: query, schema: { type: string, format: date } }
+        - { name: ate, in: query, schema: { type: string, format: date } }
+        - { name: contaId, in: query, schema: { type: string, format: uuid } }
+        - { name: origem, in: query, schema: { type: string } }
+        - { name: busca, in: query, description: 'Histórico, documento ou número', schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Lancamento' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Financeiro]
+      operationId: lancarManual
+      summary: 'Lançamento manual em partidas dobradas (débitos = créditos, só contas analíticas ativas)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovoLancamento' }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lancamento' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/lancamentos/{id}:
+    get:
+      tags: [Financeiro]
+      operationId: buscarLancamento
+      summary: 'Um lançamento com as partidas'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lancamento' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/lancamentos/{id}/acoes/estornar:
+    post:
+      tags: [Financeiro]
+      operationId: estornarLancamento
+      summary: 'Estorna um lançamento manual com um lançamento inverso (ITG 2000)'
+      description: 'Lançamentos da automação se desfazem cancelando a cobrança ou a despesa.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [motivo], properties: { motivo: { type: string, maxLength: 500 }, data: { type: [string, 'null'], format: date } } }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lancamento' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/cobrancas:
+    get:
+      tags: [Financeiro]
+      operationId: listarCobrancas
+      summary: 'Cobranças por situação, cliente e vencimento'
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: empresaId, in: query, schema: { type: string, format: uuid } }
+        - { name: de, in: query, schema: { type: string, format: date } }
+        - { name: ate, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Cobranca' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Financeiro]
+      operationId: criarCobrancaAvulsa
+      summary: 'Cobrança avulsa: lança a receita na competência e, se pedido, envia ao banco'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovaCobranca' }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/cobrancas/{id}:
+    get:
+      tags: [Financeiro]
+      operationId: buscarCobranca
+      summary: 'Uma cobrança'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/cobrancas/{id}/acoes/receber:
+    post:
+      tags: [Financeiro]
+      operationId: receberCobranca
+      summary: 'Baixa manual: dinheiro no banco, juros/multa a mais, desconto a menos e a tarifa'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Recebimento' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/cobrancas/{id}/acoes/cancelar:
+    post:
+      tags: [Financeiro]
+      operationId: cancelarCobranca
+      summary: 'Cancela no banco e estorna a receita'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '502': { description: O banco recusou o cancelamento }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/cobrancas/{id}/acoes/enviar:
+    post:
+      tags: [Financeiro]
+      operationId: enviarCobrancaAoBanco
+      summary: 'Envia (ou reenvia) a cobrança ao banco configurado'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/faturamento/acoes/executar:
+    post:
+      tags: [Financeiro]
+      operationId: executarRotinaFinanceira
+      summary: 'Roda agora a rotina diária: fatura os contratos, envia, traz os pagamentos e marca os vencidos'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResumoDaRotina' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/adimplencia:
+    get:
+      tags: [Financeiro]
+      operationId: adimplencia
+      summary: 'Adimplentes e inadimplentes, por cliente'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SituacaoDoCliente' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/despesas:
+    get:
+      tags: [Financeiro]
+      operationId: listarDespesas
+      summary: 'Contas a pagar'
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: de, in: query, schema: { type: string, format: date } }
+        - { name: ate, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Despesa' } }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Financeiro]
+      operationId: registrarDespesa
+      summary: 'Registra a despesa (D conta, C fornecedores) e, se já paga, o pagamento'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovaDespesa' }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Despesa' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/despesas/{id}/acoes/pagar:
+    post:
+      tags: [Financeiro]
+      operationId: pagarDespesa
+      summary: 'Paga a despesa (D fornecedores, C banco)'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [data], properties: { data: { type: string, format: date }, contaId: { type: [string, 'null'], format: uuid } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Despesa' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/despesas/{id}/acoes/cancelar:
+    post:
+      tags: [Financeiro]
+      operationId: cancelarDespesa
+      summary: 'Cancela uma despesa a pagar e estorna o lançamento'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Despesa' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '422': { $ref: '#/components/responses/TransicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/configuracao:
+    get:
+      tags: [Financeiro]
+      operationId: configuracaoFinanceira
+      summary: 'Regras do faturamento'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfiguracaoFinanceira' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    put:
+      tags: [Financeiro]
+      operationId: salvarConfiguracaoFinanceira
+      summary: 'Muda as regras do faturamento (multa até 2%, CDC art. 52)'
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfiguracaoFinanceira' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfiguracaoFinanceira' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '412': { $ref: '#/components/responses/VersaoDesatualizada' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/relatorios/livro-caixa:
+    get:
+      tags: [Financeiro]
+      operationId: livroCaixa
+      summary: 'Livro-caixa: entradas e saídas de caixa e bancos (ou de uma conta de disponibilidade)'
+      parameters:
+        - { name: de, in: query, schema: { type: string, format: date } }
+        - { name: ate, in: query, schema: { type: string, format: date } }
+        - { name: contaId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Razao' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/relatorios/razao:
+    get:
+      tags: [Financeiro]
+      operationId: razao
+      summary: 'Razão de uma conta (sintética soma as de baixo)'
+      parameters:
+        - { name: de, in: query, schema: { type: string, format: date } }
+        - { name: ate, in: query, schema: { type: string, format: date } }
+        - { name: contaId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Razao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/relatorios/balancete:
+    get:
+      tags: [Financeiro]
+      operationId: balancete
+      summary: 'Balancete de verificação'
+      parameters:
+        - { name: de, in: query, schema: { type: string, format: date } }
+        - { name: ate, in: query, schema: { type: string, format: date } }
+        - { name: comZeradas, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Balancete' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/relatorios/balanco:
+    get:
+      tags: [Financeiro]
+      operationId: balanco
+      summary: 'Balanço patrimonial (Lei 6.404, art. 178) numa data, com o resultado ainda não apurado no PL'
+      parameters:
+        - { name: ate, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Balanco' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/relatorios/dre:
+    get:
+      tags: [Financeiro]
+      operationId: dre
+      summary: 'DRE do período (Lei 6.404, art. 187; NBC TG 26)'
+      parameters:
+        - { name: de, in: query, schema: { type: string, format: date } }
+        - { name: ate, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dre' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/financeiro/relatorios/fluxo-de-caixa:
+    get:
+      tags: [Financeiro]
+      operationId: fluxoDeCaixa
+      summary: 'Fluxo de caixa pelo método direto (NBC TG 03), por atividade e mês a mês'
+      parameters:
+        - { name: de, in: query, schema: { type: string, format: date } }
+        - { name: ate, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FluxoDeCaixa' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+  /api/v1/publico/financeiro/asaas:
+    post:
+      tags: [Financeiro]
+      operationId: avisoDoAsaas
+      summary: 'Webhook de cobranças do Asaas (sem login; confere o cabeçalho asaas-access-token)'
+      parameters:
+        - { name: asaas-access-token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: 'Evento do Asaas (event + payment)' }
+      responses:
+        '200': { description: Recebido }
+        '401': { description: Token do webhook inválido }
 components:
   securitySchemes:
     bearer:
@@ -3098,3 +3657,265 @@ components:
           required: [pendencias]
           properties:
             pendencias: { type: array, items: { type: string } }
+    Conta:
+      type: object
+      required: [id, codigo, nome, grupo, tipo, natureza, nivel, ativa, versao]
+      properties:
+        id: { type: string, format: uuid }
+        codigo: { type: string }
+        nome: { type: string }
+        grupo: { type: string, enum: [ATIVO, PASSIVO, PATRIMONIO_LIQUIDO, RECEITA, DESPESA] }
+        tipo: { type: string, enum: [SINTETICA, ANALITICA] }
+        natureza: { type: string, enum: [DEVEDORA, CREDORA] }
+        contaPaiId: { type: [string, 'null'], format: uuid }
+        nivel: { type: integer }
+        papel: { type: [string, 'null'] }
+        disponibilidade: { type: boolean }
+        classeDre: { type: [string, 'null'] }
+        atividadeFluxo: { type: [string, 'null'] }
+        classeDreEfetiva: { type: [string, 'null'] }
+        atividadeFluxoEfetiva: { type: string }
+        descricao: { type: [string, 'null'] }
+        ativa: { type: boolean }
+        saldo: { type: [number, 'null'] }
+        versao: { type: integer, format: int64 }
+    DadosConta:
+      type: object
+      required: [nome]
+      properties:
+        contaPaiId: { type: string, format: uuid, description: 'Só na criação' }
+        codigo: { type: string, description: 'Só na criação' }
+        tipo: { type: string, enum: [SINTETICA, ANALITICA] }
+        natureza: { type: [string, 'null'], enum: [DEVEDORA, CREDORA, null], description: 'Só na criação; nulo = a da mãe' }
+        nome: { type: string }
+        disponibilidade: { type: boolean }
+        classeDre: { type: [string, 'null'] }
+        atividadeFluxo: { type: [string, 'null'] }
+        descricao: { type: [string, 'null'] }
+        ativa: { type: boolean }
+    Lancamento:
+      type: object
+      required: [id, numero, data, historico, origem, valor, partidas]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: integer, format: int64 }
+        data: { type: string, format: date }
+        historico: { type: string }
+        documento: { type: [string, 'null'] }
+        origem: { type: string, enum: [MANUAL, FATURAMENTO, RECEBIMENTO, DESPESA, PAGAMENTO, ESTORNO] }
+        origemId: { type: [string, 'null'], format: uuid }
+        estornoDe: { type: [string, 'null'], format: uuid }
+        estornadoPor: { type: [string, 'null'], format: uuid }
+        valor: { type: number }
+        partidas: { type: array, minItems: 2, items: { type: object, required: [contaId, lado, valor], properties: { contaId: { type: string, format: uuid }, contaCodigo: { type: string }, contaNome: { type: string }, lado: { type: string, enum: [D, C] }, valor: { type: number, exclusiveMinimum: 0 } } } }
+        criadoEm: { type: string, format: date-time }
+        criadoPor: { type: string }
+    NovoLancamento:
+      type: object
+      required: [data, historico, partidas]
+      properties:
+        data: { type: string, format: date }
+        historico: { type: string, maxLength: 500 }
+        documento: { type: [string, 'null'] }
+        partidas: { type: array, minItems: 2, items: { type: object, required: [contaId, lado, valor], properties: { contaId: { type: string, format: uuid }, contaCodigo: { type: string }, contaNome: { type: string }, lado: { type: string, enum: [D, C] }, valor: { type: number, exclusiveMinimum: 0 } } } }
+    Cobranca:
+      type: object
+      required: [id, empresaId, tipo, competencia, valor, vencimento, status]
+      properties:
+        id: { type: string, format: uuid }
+        empresaId: { type: string, format: uuid }
+        empresaNome: { type: [string, 'null'] }
+        contratoId: { type: [string, 'null'], format: uuid }
+        contratoNumero: { type: [string, 'null'] }
+        tipo: { type: string, enum: [MENSALIDADE, IMPLANTACAO, AVULSA] }
+        competencia: { type: string, description: 'AAAA-MM' }
+        descricao: { type: string }
+        valor: { type: number }
+        vencimento: { type: string, format: date }
+        status: { type: string, enum: [PENDENTE, VENCIDA, RECEBIDA, CANCELADA] }
+        diasDeAtraso: { type: integer }
+        forma: { type: string, enum: [BOLETO, PIX, CARTAO, INDEFINIDA] }
+        gateway: { type: string, enum: [MANUAL, ASAAS] }
+        idExterno: { type: [string, 'null'] }
+        linkPagamento: { type: [string, 'null'] }
+        enviadaEm: { type: [string, 'null'], format: date-time }
+        erroEnvio: { type: [string, 'null'] }
+        recebidaEm: { type: [string, 'null'], format: date }
+        valorRecebido: { type: [number, 'null'] }
+        tarifa: { type: [number, 'null'] }
+        motivoCancelamento: { type: [string, 'null'] }
+        lancamentoEmissaoId: { type: [string, 'null'], format: uuid }
+        lancamentoBaixaId: { type: [string, 'null'], format: uuid }
+        criadoEm: { type: string, format: date-time }
+        versao: { type: integer, format: int64 }
+    NovaCobranca:
+      type: object
+      required: [empresaId, descricao, valor, vencimento]
+      properties:
+        empresaId: { type: string, format: uuid }
+        descricao: { type: string }
+        valor: { type: number }
+        vencimento: { type: string, format: date }
+        competencia: { type: [string, 'null'], format: date }
+        forma: { type: string, enum: [BOLETO, PIX, CARTAO, INDEFINIDA] }
+        contaReceitaId: { type: [string, 'null'], format: uuid }
+        enviarAoBanco: { type: boolean }
+    Recebimento:
+      type: object
+      required: [data]
+      properties:
+        data: { type: string, format: date }
+        valorRecebido: { type: [number, 'null'] }
+        tarifa: { type: [number, 'null'] }
+        contaId: { type: [string, 'null'], format: uuid }
+    SituacaoDoCliente:
+      type: object
+      required: [empresaId, inadimplente]
+      properties:
+        empresaId: { type: string, format: uuid }
+        razaoSocial: { type: [string, 'null'] }
+        inadimplente: { type: boolean }
+        emAberto: { type: number }
+        vencido: { type: number }
+        cobrancasVencidas: { type: integer }
+        maiorAtrasoDias: { type: integer }
+        proximoVencimento: { type: [string, 'null'], format: date }
+        recebido12Meses: { type: number }
+        ultimoRecebimento: { type: [string, 'null'], format: date }
+    ResumoDaRotina:
+      type: object
+      properties:
+        geradas: { type: integer }
+        enviadas: { type: integer }
+        errosDeEnvio: { type: integer }
+        recebidas: { type: integer }
+        canceladas: { type: integer }
+        vencidas: { type: integer }
+        bancoConfigurado: { type: boolean }
+    Despesa:
+      type: object
+      required: [id, descricao, contaId, vencimento, valor, status]
+      properties:
+        id: { type: string, format: uuid }
+        descricao: { type: string }
+        fornecedor: { type: [string, 'null'] }
+        documento: { type: [string, 'null'] }
+        contaId: { type: string, format: uuid }
+        contaCodigo: { type: [string, 'null'] }
+        contaNome: { type: [string, 'null'] }
+        competencia: { type: string, format: date }
+        vencimento: { type: string, format: date }
+        valor: { type: number }
+        status: { type: string, enum: [PENDENTE, PAGA, CANCELADA] }
+        atrasada: { type: boolean }
+        pagaEm: { type: [string, 'null'], format: date }
+        contaPagamentoId: { type: [string, 'null'], format: uuid }
+        observacoes: { type: [string, 'null'] }
+        criadoEm: { type: string, format: date-time }
+        versao: { type: integer, format: int64 }
+    NovaDespesa:
+      type: object
+      required: [descricao, contaId, vencimento, valor]
+      properties:
+        descricao: { type: string }
+        fornecedor: { type: [string, 'null'] }
+        documento: { type: [string, 'null'] }
+        contaId: { type: string, format: uuid }
+        competencia: { type: [string, 'null'], format: date }
+        vencimento: { type: string, format: date }
+        valor: { type: number }
+        observacoes: { type: [string, 'null'] }
+        pagaEm: { type: [string, 'null'], format: date, description: 'Preenchido = já paga' }
+        contaPagamentoId: { type: [string, 'null'], format: uuid }
+    ConfiguracaoFinanceira:
+      type: object
+      required: [diaVencimento, antecedenciaDias, forma, multaPercentual, jurosMensal, faturarDesde, envioAutomatico]
+      properties:
+        diaVencimento: { type: integer, minimum: 1, maximum: 28 }
+        antecedenciaDias: { type: integer, minimum: 0, maximum: 60 }
+        forma: { type: string, enum: [BOLETO, PIX, CARTAO, INDEFINIDA] }
+        multaPercentual: { type: number, maximum: 2 }
+        jurosMensal: { type: number }
+        faturarDesde: { type: string, description: 'AAAA-MM' }
+        envioAutomatico: { type: boolean }
+        bancoConfigurado: { type: boolean, readOnly: true }
+        atualizadoEm: { type: [string, 'null'], format: date-time, readOnly: true }
+        atualizadoPor: { type: [string, 'null'], readOnly: true }
+        versao: { type: integer, format: int64 }
+    ResumoFinanceiro:
+      type: object
+      properties:
+        saldoDisponivel: { type: number }
+        aReceber: { type: number }
+        vencido: { type: number }
+        clientesInadimplentes: { type: integer }
+        aPagar: { type: number }
+        aPagarVencido: { type: number }
+        receitaDoMes: { type: number }
+        despesasDoMes: { type: number }
+        resultadoDoMes: { type: number }
+        recebidoNoMes: { type: number }
+        pagoNoMes: { type: number }
+    Razao:
+      type: object
+      description: 'Razão de uma conta; também é o formato do livro-caixa.'
+      required: [de, ate, linhas]
+      properties:
+        de: { type: string, format: date }
+        ate: { type: string, format: date }
+        natureza: { type: string }
+        saldoInicial: { type: number }
+        linhas: { type: array, items: { type: object, properties: { lancamentoId: { type: string, format: uuid }, numero: { type: integer }, data: { type: string, format: date }, historico: { type: string }, documento: { type: [string, 'null'] }, origem: { type: string }, contrapartida: { type: string }, entrada: { type: number }, saida: { type: number }, saldo: { type: number } } } }
+        totalEntradas: { type: number }
+        totalSaidas: { type: number }
+        saldoFinal: { type: number }
+    Balancete:
+      type: object
+      required: [de, ate, linhas, fechado]
+      properties:
+        de: { type: string, format: date }
+        ate: { type: string, format: date }
+        linhas: { type: array, items: { type: object, properties: { contaId: { type: string, format: uuid }, codigo: { type: string }, nome: { type: string }, nivel: { type: integer }, tipo: { type: string }, grupo: { type: string }, natureza: { type: string }, saldoAnterior: { type: number }, debitos: { type: number }, creditos: { type: number }, saldoAtual: { type: number } } } }
+        totalDebitos: { type: number }
+        totalCreditos: { type: number }
+        saldosDevedores: { type: number }
+        saldosCredores: { type: number }
+        fechado: { type: boolean }
+    Balanco:
+      type: object
+      required: [ate, fechado]
+      properties:
+        ate: { type: string, format: date }
+        ativo: { type: array, items: { type: object, properties: { contaId: { type: string, format: uuid }, codigo: { type: string }, nome: { type: string }, nivel: { type: integer }, tipo: { type: string }, valor: { type: number } } } }
+        passivo: { type: array, items: { type: object, properties: { contaId: { type: string, format: uuid }, codigo: { type: string }, nome: { type: string }, nivel: { type: integer }, tipo: { type: string }, valor: { type: number } } } }
+        patrimonioLiquido: { type: array, items: { type: object, properties: { contaId: { type: string, format: uuid }, codigo: { type: string }, nome: { type: string }, nivel: { type: integer }, tipo: { type: string }, valor: { type: number } } } }
+        resultadoDoPeriodo: { type: number }
+        totalAtivo: { type: number }
+        totalPassivo: { type: number }
+        totalPatrimonioLiquido: { type: number }
+        totalPassivoEPatrimonio: { type: number }
+        fechado: { type: boolean }
+    Dre:
+      type: object
+      description: 'Valores com sinal: receitas positivas, custos e despesas negativos.'
+      required: [de, ate, secoes]
+      properties:
+        de: { type: string, format: date }
+        ate: { type: string, format: date }
+        secoes: { type: array, items: { type: object, properties: { classe: { type: string }, rotulo: { type: string }, total: { type: number }, contas: { type: array, items: { type: object, properties: { contaId: { type: string, format: uuid }, codigo: { type: string }, nome: { type: string }, valor: { type: number } } } } } } }
+        receitaLiquida: { type: number }
+        lucroBruto: { type: number }
+        resultadoOperacional: { type: number }
+        resultadoAntesDosTributos: { type: number }
+        resultadoLiquido: { type: number }
+    FluxoDeCaixa:
+      type: object
+      required: [de, ate, atividades]
+      properties:
+        de: { type: string, format: date }
+        ate: { type: string, format: date }
+        saldoInicial: { type: number }
+        atividades: { type: array, items: { type: object, properties: { atividade: { type: string, enum: [OPERACIONAL, INVESTIMENTO, FINANCIAMENTO] }, rotulo: { type: string }, entradas: { type: array, items: { type: object, properties: { contaId: { type: string, format: uuid }, codigo: { type: string }, nome: { type: string }, valor: { type: number } } } }, saidas: { type: array, items: { type: object, properties: { contaId: { type: string, format: uuid }, codigo: { type: string }, nome: { type: string }, valor: { type: number } } } }, totalEntradas: { type: number }, totalSaidas: { type: number }, liquido: { type: number } } } }
+        variacao: { type: number }
+        saldoFinal: { type: number }
+        meses: { type: array, items: { type: object, properties: { mes: { type: string }, entradas: { type: number }, saidas: { type: number }, saldoFinal: { type: number } } } }
