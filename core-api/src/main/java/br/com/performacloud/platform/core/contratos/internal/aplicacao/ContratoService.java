@@ -422,6 +422,16 @@ public class ContratoService implements Contratos {
 
     @Override
     @Transactional(readOnly = true)
+    public List<ContratoEmVigor> emVigor() {
+        return contratos.listar(null, StatusContrato.ATIVO, 10_000).stream()
+                .map(c -> new ContratoEmVigor(c.id(), c.empresaId(), c.numero(), c.condicoes().vigenciaInicio(),
+                        c.condicoes().vigenciaFim(), c.condicoes().renovacaoAutomatica(), c.valorMensalTotal(),
+                        c.valorImplantacaoTotal()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<AguardandoAceite> aguardandoAceite() {
         return contratos.listar(null, StatusContrato.AGUARDANDO_ASSINATURA, 1000).stream()
                 .map(c -> new AguardandoAceite(c.id(), c.empresaId(), c.numero(), c.historico().stream()

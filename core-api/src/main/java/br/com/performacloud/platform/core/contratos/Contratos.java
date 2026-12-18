@@ -21,6 +21,21 @@ public interface Contratos {
     /** Contratos enviados ao cliente que ainda esperam o aceite, do que espera há mais tempo para o mais novo. */
     List<AguardandoAceite> aguardandoAceite();
 
+    /**
+     * Contratos em vigor (ATIVO), para o faturamento mensal do módulo Financeiro.
+     */
+    List<ContratoEmVigor> emVigor();
+
+    /**
+     * @param vigenciaFim          último dia da vigência; com renovação automática, o faturamento continua depois dele
+     * @param valorMensal          soma dos itens (valor mensal × quantidade)
+     * @param valorImplantacao     soma das implantações, cobrada uma vez
+     */
+    record ContratoEmVigor(UUID contratoId, UUID empresaId, String numero, java.time.LocalDate vigenciaInicio,
+                           java.time.LocalDate vigenciaFim, boolean renovacaoAutomatica,
+                           java.math.BigDecimal valorMensal, java.math.BigDecimal valorImplantacao) {
+    }
+
     /** @param desde quando o contrato foi enviado para aceite pela última vez */
     record AguardandoAceite(UUID contratoId, UUID empresaId, String numero, Instant desde) {
     }

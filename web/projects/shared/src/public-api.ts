@@ -16,6 +16,7 @@ export * from './lib/notificacoes';
 export * from './lib/telefonia';
 export * from './lib/vendas';
 export * from './lib/captura';
+export * from './lib/financeiro';
 export * from './lib/contratos/dialogo-motivo';
 export * from './lib/icone/icone';
 export * from './lib/trilha/trilha';
