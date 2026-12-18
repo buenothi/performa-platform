@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Balancete;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Balanco;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Cobranca;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.CobrancaRepositorio;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Conta;
@@ -124,7 +125,7 @@ public class RelatorioService {
     }
 
     public Resumo resumo() {
-        LocalDate hoje = LocalDate.now(clock);
+        LocalDate hoje = CalendarioDeFaturamento.hoje(clock);
         LocalDate inicioMes = hoje.withDayOfMonth(1);
         LocalDate fimMes = hoje.withDayOfMonth(hoje.lengthOfMonth());
         PlanoDeContas plano = planoService.plano();

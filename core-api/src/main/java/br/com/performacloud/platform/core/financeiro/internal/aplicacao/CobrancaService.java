@@ -256,7 +256,7 @@ public class CobrancaService {
         if (!destino.disponibilidade()) {
             throw new br.com.performacloud.platform.core.financeiro.internal.dominio.RegraContabilException("O recebimento precisa entrar numa conta de caixa ou banco");
         }
-        return baixar(c, data == null ? LocalDate.now(clock) : data,
+        return baixar(c, data == null ? CalendarioDeFaturamento.hoje(clock) : data,
                 valorRecebido == null ? c.valor() : valorRecebido, tarifa, destino, autor);
     }
 
@@ -296,7 +296,7 @@ public class CobrancaService {
         Cobranca c = buscar(id);
         c.cancelar(motivo, autor, clock.instant());
         if (c.lancamentoEmissaoId() != null) {
-            escrituracao.estornar(c.lancamentoEmissaoId(), LocalDate.now(clock), "cobrança cancelada: " + motivo, autor);
+            escrituracao.estornar(c.lancamentoEmissaoId(), CalendarioDeFaturamento.hoje(clock), "cobrança cancelada: " + motivo, autor);
         }
         return cobrancas.salvar(c, false);
     }
@@ -312,7 +312,7 @@ public class CobrancaService {
                 BigDecimal pago = s.valorPago() == null ? c.valor() : s.valorPago();
                 BigDecimal liquido = s.valorLiquido() == null ? pago : s.valorLiquido();
                 BigDecimal tarifa = pago.subtract(liquido).max(BigDecimal.ZERO);
-                baixar(c, s.pagoEm() == null ? LocalDate.now(clock) : s.pagoEm(), pago, Dinheiro.duasCasas(tarifa),
+                baixar(c, s.pagoEm() == null ? CalendarioDeFaturamento.hoje(clock) : s.pagoEm(), pago, Dinheiro.duasCasas(tarifa),
                         plano.doPapel(PapelDaConta.BANCO_COBRANCA), "sistema");
                 return Optional.of(StatusDaCobranca.RECEBIDA);
             }
@@ -321,7 +321,7 @@ public class CobrancaService {
                 return Optional.of(StatusDaCobranca.CANCELADA);
             }
             case VENCIDA -> {
-                LocalDate hoje = LocalDate.now(clock);
+                LocalDate hoje = CalendarioDeFaturamento.hoje(clock);
                 boolean mudou = c.conferirVencimento(hoje.isAfter(c.vencimento()) ? hoje : c.vencimento().plusDays(1),
                         clock.instant());
                 if (mudou) {

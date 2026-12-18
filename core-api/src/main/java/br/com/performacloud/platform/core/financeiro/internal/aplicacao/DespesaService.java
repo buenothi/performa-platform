@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Conta;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Despesa;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.DespesaRepositorio;
@@ -67,7 +68,7 @@ public class DespesaService {
         if (!banco.disponibilidade()) {
             throw new RegraContabilException("O pagamento precisa sair de uma conta de caixa ou banco");
         }
-        LocalDate quando = data == null ? LocalDate.now(clock) : data;
+        LocalDate quando = data == null ? CalendarioDeFaturamento.hoje(clock) : data;
         Lancamento l = escrituracao.lancar(quando, "Pagamento: " + historico(d), d.documento(),
                 OrigemDoLancamento.PAGAMENTO, d.id(),
                 List.of(Partida.debito(plano.doPapel(PapelDaConta.FORNECEDORES).id(), d.valor()),
@@ -81,7 +82,7 @@ public class DespesaService {
         Despesa d = buscar(id);
         d.cancelar(autor, clock.instant());
         if (d.lancamentoRegistroId() != null) {
-            escrituracao.estornar(d.lancamentoRegistroId(), LocalDate.now(clock), "despesa cancelada", autor);
+            escrituracao.estornar(d.lancamentoRegistroId(), CalendarioDeFaturamento.hoje(clock), "despesa cancelada", autor);
         }
         return despesas.salvar(d, false);
     }

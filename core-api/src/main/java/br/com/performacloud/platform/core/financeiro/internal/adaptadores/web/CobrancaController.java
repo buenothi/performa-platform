@@ -26,6 +26,7 @@ import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Js
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.CobrancaService;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.CobrancaService.SituacaoDoCliente;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.RotinaDeCobranca;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Cobranca;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.FormaDePagamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.StatusDaCobranca;
@@ -54,7 +55,7 @@ class CobrancaController {
         List<Cobranca> lista = service.listar(Json.enumeracao(StatusDaCobranca.class, status, "Status"), empresaId, de,
                 ate);
         Map<UUID, String> nomes = service.nomes(lista);
-        LocalDate hoje = LocalDate.now(clock);
+        LocalDate hoje = CalendarioDeFaturamento.hoje(clock);
         return lista.stream().map(c -> CobrancaResponse.de(c, nomes.get(c.empresaId()), hoje)).toList();
     }
 
@@ -111,10 +112,10 @@ class CobrancaController {
     @GetMapping("/adimplencia")
     @PreAuthorize("hasAuthority('financeiro:ler')")
     List<SituacaoDoCliente> adimplencia() {
-        return service.adimplencia(LocalDate.now(clock));
+        return service.adimplencia(CalendarioDeFaturamento.hoje(clock));
     }
 
     private CobrancaResponse resposta(Cobranca c) {
-        return CobrancaResponse.de(c, service.nomes(List.of(c)).get(c.empresaId()), LocalDate.now(clock));
+        return CobrancaResponse.de(c, service.nomes(List.of(c)).get(c.empresaId()), CalendarioDeFaturamento.hoje(clock));
     }
 }

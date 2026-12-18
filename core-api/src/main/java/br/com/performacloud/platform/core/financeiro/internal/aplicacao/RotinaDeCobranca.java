@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.GatewayDeCobranca.FalhaNoGateway;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.GatewayDeCobranca.Situacao;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Cobranca;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Gateway;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.StatusDaCobranca;
@@ -45,7 +46,7 @@ public class RotinaDeCobranca {
 
     /** Faturar os contratos, enviar ao banco, buscar os pagamentos e marcar os vencidos. */
     public Resumo executar() {
-        LocalDate hoje = LocalDate.now(clock);
+        LocalDate hoje = CalendarioDeFaturamento.hoje(clock);
         Optional<GatewayDeCobranca> banco = banco();
         int geradas = cobrancas.faturarContratos(hoje, banco.map(GatewayDeCobranca::tipo));
         int enviadas = 0;

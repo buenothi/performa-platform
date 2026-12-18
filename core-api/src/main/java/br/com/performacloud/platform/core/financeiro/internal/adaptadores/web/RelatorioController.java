@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.RelatorioService;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Balancete;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Balanco;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Dre;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.FluxoDeCaixa;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Razao;
@@ -61,7 +62,7 @@ class RelatorioController {
     @PreAuthorize("hasAuthority('financeiro:ler')")
     Balanco balanco(@RequestParam(required = false) LocalDate ate,
                     @RequestParam(defaultValue = "false") boolean comZeradas) {
-        return service.balanco(ate == null ? LocalDate.now(clock) : ate, comZeradas);
+        return service.balanco(ate == null ? CalendarioDeFaturamento.hoje(clock) : ate, comZeradas);
     }
 
     @GetMapping("/relatorios/dre")
@@ -77,11 +78,11 @@ class RelatorioController {
     }
 
     private LocalDate inicio(LocalDate de) {
-        return de == null ? LocalDate.now(clock).withDayOfMonth(1) : de;
+        return de == null ? CalendarioDeFaturamento.hoje(clock).withDayOfMonth(1) : de;
     }
 
     private LocalDate fim(LocalDate ate) {
-        LocalDate hoje = LocalDate.now(clock);
+        LocalDate hoje = CalendarioDeFaturamento.hoje(clock);
         return ate == null ? hoje.withDayOfMonth(hoje.lengthOfMonth()) : ate;
     }
 }

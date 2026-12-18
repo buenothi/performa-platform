@@ -23,6 +23,7 @@ import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Js
 import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Json.PagarRequest;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.DespesaService;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.PlanoDeContasService;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Despesa;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.PlanoDeContas;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.StatusDaDespesa;
@@ -48,7 +49,7 @@ class DespesaController {
                                  @RequestParam(required = false) LocalDate de,
                                  @RequestParam(required = false) LocalDate ate) {
         PlanoDeContas p = plano.plano();
-        LocalDate hoje = LocalDate.now(clock);
+        LocalDate hoje = CalendarioDeFaturamento.hoje(clock);
         return service.listar(Json.enumeracao(StatusDaDespesa.class, status, "Status"), de, ate).stream()
                 .map(d -> DespesaResponse.de(d, p, hoje)).toList();
     }
@@ -73,6 +74,6 @@ class DespesaController {
     }
 
     private DespesaResponse resposta(Despesa d) {
-        return DespesaResponse.de(d, plano.plano(), LocalDate.now(clock));
+        return DespesaResponse.de(d, plano.plano(), CalendarioDeFaturamento.hoje(clock));
     }
 }

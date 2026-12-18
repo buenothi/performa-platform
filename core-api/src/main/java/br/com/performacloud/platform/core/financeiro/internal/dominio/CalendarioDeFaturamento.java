@@ -1,6 +1,8 @@
 package br.com.performacloud.platform.core.financeiro.internal.dominio;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +14,15 @@ import java.util.List;
  */
 public final class CalendarioDeFaturamento {
 
+    /** Fuso dos vencimentos, da competência e do "hoje" do financeiro (o relógio da aplicação é UTC). */
+    public static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
+
     private CalendarioDeFaturamento() {
+    }
+
+    /** A data de hoje em Brasília: das 21h às 24h o UTC já está no dia seguinte. */
+    public static LocalDate hoje(Clock clock) {
+        return LocalDate.now(clock.withZone(FUSO));
     }
 
     public static List<YearMonth> competenciasDevidas(LocalDate vigenciaInicio, LocalDate vigenciaFim,

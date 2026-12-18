@@ -28,6 +28,7 @@ import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Js
 import br.com.performacloud.platform.core.financeiro.internal.adaptadores.web.Json.PapelRequest;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.PlanoDeContasService;
 import br.com.performacloud.platform.core.financeiro.internal.aplicacao.RelatorioService;
+import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Conta;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.PapelDaConta;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.PlanoDeContas;
@@ -54,7 +55,7 @@ class PlanoDeContasController {
     List<ContaResponse> listar(@RequestParam(defaultValue = "false") boolean saldos,
                                @RequestParam(required = false) LocalDate ate) {
         PlanoDeContas plano = service.plano();
-        Map<UUID, BigDecimal> s = saldos ? relatorios.saldos(ate == null ? LocalDate.now(clock) : ate) : null;
+        Map<UUID, BigDecimal> s = saldos ? relatorios.saldos(ate == null ? CalendarioDeFaturamento.hoje(clock) : ate) : null;
         return plano.contas().stream().map(c -> ContaResponse.de(c, plano, s)).toList();
     }
 

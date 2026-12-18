@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.performacloud.platform.core.financeiro.internal.dominio.CalendarioDeFaturamento;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Conta;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.ContaRepositorio;
 import br.com.performacloud.platform.core.financeiro.internal.dominio.Lancamento;
@@ -71,7 +72,7 @@ public class EscrituracaoService {
     public Lancamento estornar(UUID id, LocalDate data, String motivo, String autor) {
         Lancamento original = buscar(id);
         Instant agora = clock.instant();
-        LocalDate quando = data == null ? LocalDate.now(clock) : data;
+        LocalDate quando = data == null ? CalendarioDeFaturamento.hoje(clock) : data;
         if (quando.isBefore(original.data())) {
             quando = original.data();
         }
